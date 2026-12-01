@@ -11,12 +11,13 @@
 | geoserver | `docker.osgeo.org/geoserver:3.0.2` | GeoServer 官方（OSGeo registry） | 只有 dev 開 8080 |
 | martin | `ghcr.io/maplibre/martin:1.16.1` | MapLibre 官方（GitHub Container Registry） | 只有 dev 開 3000 |
 | nginx | `nginx:1.30-alpine` | Docker 官方映像 | 唯一對外入口 `HTTP_PORT` |
+| backend | `fgis-backend:local` | 本專案 `backend/`，部署時在主機上建置（`node:22-alpine`） | 不對外，經 nginx 的 `/api/` |
 | tools | `curlimages/curl:8.22.0` | curl 官方 | 不常駐，部署腳本用 |
 | cloudflared | `cloudflare/cloudflared:2026.9.3` | Cloudflare 官方（Docker Hub） | 選用（`COMPOSE_PROFILES=tunnel`）；主動連出到 Cloudflare，不開埠 |
 
-- 版本在 2026-10-06 查過；GeoServer 2026-10-20 改用 3.0.2（決策紀錄第 21 條）。PostGIS 與 GeoServer 的映像**只有 amd64**，NAS 或主機必須是 x86_64。
-- GeoServer 已有 3.0.x，這裡先用 2.28 維護版（教學與擴充套件資料較多）；要升 3.x 時另外評估。
-- 應用程式後端（認證、後台管理 API）技術棧未定，定案後加入 compose。
+- 版本在 2026-10-06 查過；GeoServer 2026-10-20 改用 3.0.2（決策紀錄第 21 條）。各映像的標籤可以在 `.env` 用 `POSTGIS_TAG`、`GEOSERVER_TAG`、`MARTIN_TAG`、`NGINX_TAG`、`CLOUDFLARED_TAG`、`CURL_TAG` 覆寫。
+- PostGIS 與 GeoServer 的映像**只有 amd64**，NAS 或主機必須是 x86_64。
+- 應用程式後端（認證、帳號、後台與編輯 API）是 Node.js＋TypeScript（Fastify），決策紀錄第 15 條；nginx 以 `auth_request` 接後端做統一認證。
 
 ## 檔案
 
@@ -25,7 +26,7 @@
 | `compose.yaml` | 服務定義（正式、測試共用） |
 | `compose.dev.yaml` | 測試環境覆寫：開放 5433／8080／3000 |
 | `env.example` | 環境變數範本；主機上複製成 `.env` 填值 |
-| `nginx/default.conf` | 反向代理：`/`、`/edit/`、`/admin/`、`/tiles/`、`/geoserver/` |
+| `nginx/default.conf` | 反向代理：`/`、`/edit/`、`/admin/`、`/about/`（前端）、`/api/`（後端）、`/tiles/`、`/tiles-r/`（Martin；`tiles-r` 是機敏版，要權限）、`/geoserver/`；`/edit/`、`/admin/` 經 `auth_request` 擋 |
 | `nginx/admin-allow.conf` | 可進 GeoServer 管理介面與 REST 的內網網段 |
 | `nginx/real-ip.none.conf`、`real-ip.proxy.conf`、`real-ip.cloudflare.conf` | 前置代理的真實來源 IP（`.env` 的 `NGINX_REAL_IP` 選用；預設不信任任何代理；Cloudflare Tunnel 用 `real-ip.cloudflare.conf`） |
 | `共用主機部署.md`、`examples/host-nginx-fgis.conf` | 與既有 nginx（已佔用 80／443）共用同一台主機時的步驟與既有 nginx 的站台範例 |
@@ -34,10 +35,15 @@
 | `scripts/deploy.sh` | 主機執行：預檢 → 拉映像 → PostGIS → 備份 → migration → 其餘服務 → GeoServer 初始化 → 驗收 |
 | `scripts/migrate.sh` | 套用 `db/migrations/*.sql`（`--dry-run` 只列出） |
 | `scripts/smoke.sh` | 唯讀驗收（通過／失敗／無法驗證） |
+| `scripts/gdal-check.sh` | 後端容器的 GDAL 驗收（向量檔匯入匯出用），deploy.sh 第 8 步呼叫 |
+| `scripts/smoke-breaks.sh` | 資料庫冒煙測試＋逐一改壞（開發用；`--pre` 可以先試跑還沒套用的 migration） |
+| `scripts/common.sh` | 上面幾支共用的函式 |
 
 相關：`../db/init/`（第一次初始化建角色）、`../db/migrations/`、`../martin/config.yaml`、`../geoserver/init.sh`。
 
 ## 常用指令
+
+沒有 Windows 開發機時（例如從公開的原始碼部署），在主機上自己建置前端、放進 `web/html/` 再執行 `deploy.sh`，步驟見專案根目錄的 README.md。
 
 從 Windows 部署到 NAS（測試）：
 
