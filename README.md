@@ -1,4 +1,4 @@
-# fGIS — 地標圖徵 Web 地圖系統
+# fGIS 圖徵 Web GIS
 
 > **f** is for **F**eature, **F**uture, and **F**un.  
 > fGIS 的 f 是圖徵（Feature），也是未來（Future）與有趣（Fun）。
@@ -6,7 +6,17 @@
 fGIS 是一套以「圖徵（feature）」為核心的 Web 地圖系統：在網頁上瀏覽、查詢、編輯建物、地標、道路、水系等地物，
 並把每一筆圖徵的分類、屬性、關係與歷史都保存在資料庫裡。
 
-> English summary: fGIS is a web mapping system built around ISO 19109-style features (buildings, landmarks, roads, water, …),
+## 目的
+
+這個專案的目的是**技術的研究與交流**：
+
+1. 研究以圖徵為核心的資料模型（幾何與圖徵分開存放、一個圖徵多種幾何、分類與屬性可擴充、歷史不刪除）在 Web GIS 上的做法。
+2. 實際驗證 PostGIS、向量圖磚（Martin）、OGC 服務（GeoServer）與網頁前端怎麼分工、怎麼保持一致。
+3. 公開完整的程式與部署方式，和對 GIS、開放原始碼有興趣的人交流。
+
+歡迎參考、試用與討論（見[貢獻](#貢獻)）。
+
+> English summary: fGIS is a feature-centric web GIS, built as a project for technical research and exchange. It is built around ISO 19109-style features (buildings, landmarks, roads, water, …),
 > with a Vue 3 + OpenLayers front end, a PostgreSQL/PostGIS database as the single source of truth, Martin vector tiles,
 > GeoServer for OGC services, and a Node.js back end. Deployed with Docker Compose. Licensed under AGPL-3.0-only;
 > commercial licenses are available. See [Deployment](#部署) and [License](#授權).

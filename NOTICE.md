@@ -1,6 +1,6 @@
 # NOTICE
 
-fGIS（地標圖徵 Web 地圖系統）
+fGIS（圖徵 Web GIS）
 Copyright (C) 2026 許展祥
 
 ## 1. 授權
