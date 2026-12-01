@@ -1,0 +1,25 @@
+# Martin 設定（由 deploy/compose.yaml 掛進容器）
+# Martin 以唯讀角色 martin_ro 連線，只看得到 pub schema；
+# 要發布的圖層一律做成 pub 裡的圖磚函式（pub.tile_*），不直接讀底表。
+listen_addresses: '0.0.0.0:3000'
+
+postgres:
+  connection_string: ${DATABASE_URL}
+  # 啟動時不掃描資料計算範圍：view 沒有統計可估，Martin 會對整個 view 跑 ST_Extent，
+  # 試作 31 萬棟建物就要數秒，全市 126 萬棟更久，而且失敗時整個 Martin 起不來。
+  # 圖磚函式的範圍寫在函式註解（0007，臺灣服務範圍）
+  auto_bounds: skip
+  # 只發布圖磚函式（pub 裡參數為 z, x, y、回傳 bytea 的函式）。
+  # pub 的 view 是給 GeoServer 的，不經比例尺篩選：A05 實測 building view 在 z14 一張 1.24 MB、1.2 s，
+  # 所以不讓 Martin 發布（tables: false）。
+  auto_publish:
+    from_schemas:
+      - pub
+    tables: false
+    functions: true
+
+# 編輯後清除圖磚快取（決策紀錄第 17 條）：DELETE /cache/{來源} 清掉該來源的記憶體快取。
+# 這個端點沒有認證：只有後端（內部網路）會呼叫；nginx 的 /tiles/ 只放行 GET、HEAD，外部打不到。
+# 待驗證：1.16.1 是否支援這個設定（不支援時 Martin 可能起不來，部署驗收的「Martin 健康檢查」會失敗）
+endpoints:
+  purge_cache: true

@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import XYZ from 'ol/source/XYZ'
+import { BASEMAP_OPACITY, BASEMAP_URL, BASEMAPS, basemapDef, createBasemapLayer, createBasemapSource, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
+
+type Fake = { crossOrigin: string | null; onload: (() => void) | null; onerror: (() => void) | null; src: string }
+const fake = (): Fake => ({ crossOrigin: null, onload: null, onerror: null, src: '' })
+
+afterEach(() => vi.useRealTimers())
+
+describe('probeCrossOrigin', () => {
+  it('探測圖載入成功 → 帶 CORS（anonymous），而且探測時有設 crossOrigin', async () => {
+    const img = fake()
+    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
+    expect(img.crossOrigin).toBe('anonymous')
+    expect(img.src).toBe('https://example.test/t.jpg')
+    img.onload!()
+    await expect(p).resolves.toBe('anonymous')
+  })
+
+  it('探測圖載入失敗（對方拿掉 CORS 標頭）→ 退回一般載入', async () => {
+    const img = fake()
+    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
+    img.onerror!()
+    await expect(p).resolves.toBeUndefined()
+  })
+
+  it('逾時 → 退回一般載入，不會一直等', async () => {
+    vi.useFakeTimers()
+    const img = fake()
+    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
+    vi.advanceTimersByTime(1000)
+    await expect(p).resolves.toBeUndefined()
+  })
+
+  it('逾時之後才成功，不會改變結果', async () => {
+    vi.useFakeTimers()
+    const img = fake()
+    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
+    const onload = img.onload!
+    vi.advanceTimersByTime(1000)
+    onload()
+    await expect(p).resolves.toBeUndefined()
+  })
+})
+
+describe('createBasemapLayer', () => {
+  it('灰階 EMAP01、不透明度 0.6、依探測結果設 crossOrigin', () => {
+    const withCors = createBasemapLayer('anonymous')
+    expect(withCors.getOpacity()).toBe(BASEMAP_OPACITY)
+    expect(BASEMAP_OPACITY).toBe(0.6)
+    const src = withCors.getSource() as XYZ
+    expect(src.getUrls()).toEqual([BASEMAP_URL])
+    expect(BASEMAP_URL).toContain('/EMAP01/')
+    // WMTS 的順序是 z／y（列）／x（行），寫反了圖磚會錯位
+    expect(BASEMAP_URL).toMatch(/\{z\}\/\{y\}\/\{x\}$/)
+    expect((src as unknown as { crossOrigin: unknown }).crossOrigin).toBe('anonymous')
+    const noCors = createBasemapLayer(undefined).getSource() as XYZ
+    expect((noCors as unknown as { crossOrigin: unknown }).crossOrigin).toBeNull()
+  })
+
+  it('底圖在最下層（zIndex 低於三個圖磚圖層）', () => {
+    expect(createBasemapLayer(undefined).getZIndex()).toBeLessThan(10)
+  })
+})
+
+describe('可切換的底圖（使用者 2026-10-20）', () => {
+  it('四種底圖；國土測繪中心是 z／y／x、OSM 是 z／x／y（寫反了圖磚會錯位）', () => {
+    expect(BASEMAPS.map((b) => b.key)).toEqual(['emap_gray', 'emap', 'photo', 'osm'])
+    for (const b of BASEMAPS.filter((x) => x.url.includes('nlsc'))) expect(b.url).toMatch(/GoogleMapsCompatible\/\{z\}\/\{y\}\/\{x\}$/)
+    expect(basemapDef('osm').url).toMatch(/\/\{z\}\/\{x\}\/\{y\}\.png$/)
+    expect(basemapDef('photo').url).toContain('/PHOTO2/')
+    expect(basemapDef('emap').url).toContain('/EMAP/')
+    // 2026-10-20 實測：OSM 到 z19、國土測繪中心到 z20
+    expect([basemapDef('osm').maxZoom, basemapDef('photo').maxZoom]).toEqual([19, 20])
+  })
+  it('縮圖：地圖中心那一張圖磚；國土測繪中心 z／y／x、OSM z／x／y；級數捨去、不超過最大級', () => {
+    // 臺中車站 z7 是 (x 106, y 55)：與探測圖同一張（x、y 不同，寫反了看得出來）
+    expect(tileOf(120.6869, 24.1373, 7)).toEqual({ z: 7, x: 106, y: 55 })
+    const c: [number, number] = [120.6869, 24.1373]
+    expect(basemapThumbUrl('emap_gray', c, 7.9)).toBe('https://wmts.nlsc.gov.tw/wmts/EMAP01/default/GoogleMapsCompatible/7/55/106')
+    expect(basemapThumbUrl('osm', c, 7.2)).toBe('https://tile.openstreetmap.org/7/106/55.png')
+    // z16：x 是 floor((300.6869/360)·65536)
+    const t16 = tileOf(120.6869, 24.1373, 16)
+    expect(t16.x).toBe(Math.floor((300.6869 / 360) * 65536))
+    expect(basemapThumbUrl('photo', c, 16.5)).toBe(`https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/16/${t16.y}/${t16.x}`)
+    // OSM 只到 z19；瀏覽頁最大 20
+    expect(basemapThumbUrl('osm', c, 20)).toMatch(/^https:\/\/tile\.openstreetmap\.org\/19\//)
+    expect(basemapThumbUrl('emap', c, 20)).toContain('/GoogleMapsCompatible/20/')
+    // 超出範圍夾在邊上
+    expect(tileOf(180, -85.1, 2)).toEqual({ z: 2, x: 3, y: 3 })
+  })
+  it('瀏覽頁記住的底圖：認得的照用，不認得、讀不到（私密視窗丟例外）退回灰階', () => {
+    expect(readBasemapKey(() => 'photo')).toBe('photo')
+    expect(readBasemapKey(() => 'osm')).toBe('osm')
+    expect(readBasemapKey(() => null)).toBe('emap_gray')
+    expect(readBasemapKey(() => 'google')).toBe('emap_gray')
+    expect(readBasemapKey(() => { throw new Error('SecurityError') })).toBe('emap_gray')
+  })
+  it('建立時用指定的底圖與它的預設不透明度；不認得的 key 退回灰階', () => {
+    const l = createBasemapLayer('anonymous', 'photo')
+    expect((l.getSource() as XYZ).getUrls()?.[0]).toContain('/PHOTO2/')
+    expect(l.getOpacity()).toBe(1)
+    expect(basemapDef('nope' as never).key).toBe('emap_gray')
+    expect((createBasemapSource('osm', undefined) as unknown as { crossOrigin: unknown }).crossOrigin).toBeNull()
+  })
+})

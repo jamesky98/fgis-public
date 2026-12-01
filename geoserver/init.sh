@@ -1,0 +1,118 @@
+#!/bin/sh
+# GeoServer 初始化（REST API），由 deploy.sh 在 tools 容器裡執行。可重複執行。
+# 原則：先查現況，已存在的一律保留不覆寫，只補缺的。
+# 圖層也一律在這裡（或同資料夾的腳本）用 REST 建，不要在管理介面手動點。
+set -eu
+
+GS="${GEOSERVER_REST_URL:-http://geoserver:8080/geoserver/rest}"
+WS="${GEOSERVER_WORKSPACE:-fgis}"
+STORE="postgis"
+
+# 帳密寫進暫存的 curl 設定檔，不出現在指令列。
+# 不可以用 `-K -` 從 stdin 讀：stdin 要留給 `--data-binary @-` 送 JSON，
+# 兩者共用時 JSON 被蓋掉、POST 送出空內容（實測：建資料儲存時靜靜失敗）。
+CURL_CFG="$(mktemp)"
+trap 'rm -f "$CURL_CFG" /tmp/gs_resp' EXIT
+chmod 600 "$CURL_CFG"
+printf 'user = "%s:%s"\n' "$GEOSERVER_ADMIN_USER" "$GEOSERVER_ADMIN_PASSWORD" > "$CURL_CFG"
+
+curl_gs() { curl -sS -K "$CURL_CFG" "$@"; }
+status() { curl_gs -o /dev/null -w '%{http_code}' "$1"; }
+
+# 從 stdin 讀 JSON 並 POST；非 2xx 時印出狀態碼與回應內容再中止，不要靜靜失敗
+post_json() {
+  code=$(curl_gs -o /tmp/gs_resp -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary @- "$1")
+  case "$code" in
+    2??) ;;
+    *) echo "[失敗] POST $1 回應 $code：$(head -c 500 /tmp/gs_resp)" >&2; exit 1 ;;
+  esac
+}
+
+# 確認帳密正確
+c=$(status "$GS/about/version.json")
+[ "$c" = 200 ] || { echo "[失敗] GeoServer REST 無法登入（回應 $c），檢查 .env 的管理者帳密" >&2; exit 1; }
+
+# 工作區
+c=$(status "$GS/workspaces/$WS.json")
+case "$c" in
+  200) echo "[保留] 工作區 $WS" ;;
+  404)
+    printf '{"workspace":{"name":"%s"}}' "$WS" | post_json "$GS/workspaces"
+    echo "[新增] 工作區 $WS" ;;
+  *) echo "[失敗] 查詢工作區回應 $c" >&2; exit 1 ;;
+esac
+
+# PostGIS 資料儲存（只讀 pub schema，以 geoserver_rw 連線）
+c=$(status "$GS/workspaces/$WS/datastores/$STORE.json")
+case "$c" in
+  200) echo "[保留] 資料儲存 $WS:$STORE（既有連線參數不覆寫）" ;;
+  404)
+    cat <<JSON | post_json "$GS/workspaces/$WS/datastores"
+{"dataStore": {
+  "name": "$STORE",
+  "connectionParameters": {"entry": [
+    {"@key": "dbtype",   "\$": "postgis"},
+    {"@key": "host",     "\$": "postgis"},
+    {"@key": "port",     "\$": "5432"},
+    {"@key": "database", "\$": "$POSTGRES_DB"},
+    {"@key": "schema",   "\$": "pub"},
+    {"@key": "user",     "\$": "geoserver_rw"},
+    {"@key": "passwd",   "\$": "$GEOSERVER_DB_PASSWORD"},
+    {"@key": "Expose primary keys", "\$": "true"}
+  ]}
+}}
+JSON
+    echo "[新增] 資料儲存 $WS:$STORE" ;;
+  *) echo "[失敗] 查詢資料儲存回應 $c" >&2; exit 1 ;;
+esac
+
+# 圖層：pub 的 view（查 → 不存在才建；已存在的不覆寫）
+# - 主鍵靠 pub.gt_pk_metadata（0005），feature id 才固定；新增 view 時兩邊都要補
+# - 範圍用固定的臺灣服務範圍（118～124°E、21～27°N，與 Martin 圖磚函式相同），不讓 GeoServer 掃整個 view 計算
+#   （3826 外框由 pyproj 以邊界每 0.1° 取點換算：-61987, 2322845, 561987, 2990873，取整）
+# - maxFeatures：單次查詢上限，避免一個 GetFeature 把 30 萬棟建物整包吐出來；以 id 或範圍查詢不受影響
+# - 只讀：geoserver_rw 對 pub 只有 SELECT，這些圖層不能經 WFS-T 寫入；編輯走之後的 edit schema（決策第 9 條）
+add_layer() {
+  name="$1"; title="$2"; abstract="$3"
+  c=$(status "$GS/workspaces/$WS/datastores/$STORE/featuretypes/$name.json")
+  case "$c" in
+    200) echo "[保留] 圖層 $WS:$name" ;;
+    404)
+      cat <<JSON | post_json "$GS/workspaces/$WS/datastores/$STORE/featuretypes"
+{"featureType": {
+  "name": "$name", "nativeName": "$name",
+  "title": "$title", "abstract": "$abstract",
+  "srs": "EPSG:3826", "projectionPolicy": "FORCE_DECLARED", "enabled": true,
+  "maxFeatures": 10000,
+  "nativeBoundingBox": {"minx": -62000, "maxx": 562000, "miny": 2322000, "maxy": 2991000, "crs": "EPSG:3826"},
+  "latLonBoundingBox": {"minx": 118, "maxx": 124, "miny": 21, "maxy": 27, "crs": "EPSG:4326"}
+}}
+JSON
+      echo "[新增] 圖層 $WS:$name" ;;
+    *) echo "[失敗] 查詢圖層 $name 回應 $c" >&2; exit 1 ;;
+  esac
+}
+
+add_layer building       "建物"   "建物面；已是營業中地標範圍的面不在此圖層（由 landmark_area 顯示）"
+add_layer landmark_point "地標點" "地標的代表點：有主點用主點，否則由範圍或區塊面推導；含主點分類是地標的建物（如古蹟）"
+add_layer landmark_area  "地標面" "地標的範圍面（專用建物）與區塊面；主鍵為 (id, geom_id)"
+# 0032：交通與水系（決策紀錄第 20 條補充）；主鍵都是 (id, geom_id)
+add_layer transport_line "交通（線）" "道路中心線、鐵路、捷運；主鍵為 (id, geom_id)"
+add_layer transport_area "交通（面）" "道路面等交通的面；主鍵為 (id, geom_id)"
+add_layer water_line     "水系（線）" "河川、溝渠中心線；主鍵為 (id, geom_id)"
+add_layer water_area     "水系（面）" "河道面、湖泊、埤塘等水域；主鍵為 (id, geom_id)"
+# 0049：單線（標為形狀的中心線，決策紀錄第 23 條）；主鍵都是 (id, geom_id)
+add_layer transport_single "交通（單線）" "標為形狀的中心線：鐵路、捷運、沒有路面的道路；主鍵為 (id, geom_id)"
+add_layer water_single     "水系（單線）" "標為形狀的中心線：沒有水域面的溝渠、小河；主鍵為 (id, geom_id)"
+# 0072：後台新增的圖層（界線、控制點、管線…；決策紀錄第 33 條）共用一個圖層，以 layer 欄位區分；點、線、面都有。
+# 後台新增圖層時不用再改這裡
+add_layer extra_feature    "其他圖層" "後台新增的圖層（界線、控制點、管線…）的點、線、面，layer＝圖層代碼；主鍵為 (id, geom_id)"
+
+# 重設 GeoServer 的資源快取：圖層的欄位清單取自資料庫並快取起來，migration 改了 pub view 的欄位之後
+# （例如 0009 的 landmark_point.is_featured），不重設就看不到新欄位，WFS 靜靜少一欄（一致性驗收會抓到）。
+# 部署時本腳本在 migration 之後執行，所以每次都重設；只清快取，不動設定。
+code=$(curl_gs -o /tmp/gs_resp -w '%{http_code}' -X POST "$GS/reset")
+case "$code" in
+  2??) echo "[重設] GeoServer 資源快取（讀取最新的 view 欄位）" ;;
+  *) echo "[失敗] POST $GS/reset 回應 $code：$(head -c 300 /tmp/gs_resp)" >&2; exit 1 ;;
+esac

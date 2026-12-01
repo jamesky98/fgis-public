@@ -1,0 +1,21 @@
+# 測試環境（NAS）專用的覆寫：開放各服務的埠
+#   PostGIS  → 區網：QGIS／DBeaver／psql、執行 migration（要帳密）
+#   GeoServer → 只給 NAS 本機：REST 除錯（管理介面要從 nginx 的 PUBLIC_ORIGIN 進，從 8080 登入會被 CSP 擋）
+#   Martin   → 只給 NAS 本機：/catalog、圖磚
+# GeoServer 靠 nginx 送來的 X-Fgis-User 標頭認人，Martin 有不需認證的清快取端點：對區網開放就能冒用編輯者寫入、
+# 一直清快取（決策紀錄第 17 條，使用者決定）。從 Windows 除錯時用 SSH 通道：ssh -L 8080:localhost:8080 nas
+# 正式環境不要疊這個檔。
+services:
+  postgis:
+    ports:
+      - "${PG_PORT:-5433}:5432"
+  geoserver:
+    ports:
+      - "127.0.0.1:${GEOSERVER_PORT:-8080}:8080"
+  martin:
+    ports:
+      - "127.0.0.1:${MARTIN_PORT:-3000}:3000"
+  nginx:
+    volumes:
+      # 同一個掛載點會覆蓋 compose.yaml 的設定：測試環境不限制 GeoServer 管理介面的來源
+      - ./nginx/admin-allow.dev.conf:/etc/nginx/snippets/admin-allow.conf:ro

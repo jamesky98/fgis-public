@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# 產生公開用的乾淨原始碼（決策紀錄第 47 條決定一第 4、6 點；開發期程第 16 項）
+#
+# 用法（Git Bash，專案根目錄）：bash tools/release/export-public.sh <輸出目錄> [commit，預設 HEAD]
+#   1. 用 git archive 取出指定 commit 的檔案（只有已提交的；工作目錄裡沒提交的改動不會帶出去），放到 <輸出目錄>（必須不存在或是空的）。
+#   2. 拿掉不公開的：docs/designs/（論文材料，含 NAS、網域等內部細節）、db/seed/（試作資料，圖徵 id 是這個資料庫專屬的）、
+#      CLAUDE.md、.claude/（開發助手的設定與內部環境說明）、deploy-nas.cmd（NAS 專用）。
+#   3. 掃描剩下的檔案有沒有內部資訊：NAS 的實際位址、測試站網域、個人帳號與 email（從 git config 取，不寫在這裡）、測試帳號名稱、金鑰與權杖的樣式。
+#      有找到就列出「檔案:行號: 符合的樣式」並以結束碼 1 結束——要逐一看過、改掉或確認沒問題，再重新產生。
+#   4. 沒有歷史紀錄：輸出目錄不是 git repo，公開時在那裡 git init、第一個 commit，推到新的 repo（不要推現在這個 repo 的歷史，
+#      commit 歷史裡有 NAS 細節、內部網域、測試帳號名稱與 email）。
+#
+# 只讀不改這個 repo；不連網路、不推送。
+set -euo pipefail
+
+out=${1:?用法：bash tools/release/export-public.sh <輸出目錄> [commit]}
+rev=${2:-HEAD}
+root=$(git rev-parse --show-toplevel)
+
+if [ -e "$out" ] && [ -n "$(ls -A "$out" 2>/dev/null)" ]; then
+  echo "輸出目錄不是空的：$out" >&2
+  exit 2
+fi
+mkdir -p "$out"
+commit=$(git -C "$root" rev-parse --short "$rev")
+echo "==> 取出 $commit 的檔案到 $out"
+git -C "$root" archive --format=tar "$rev" | tar -x -C "$out"
+
+echo "==> 拿掉不公開的檔案"
+for p in docs/designs db/seed CLAUDE.md .claude deploy-nas.cmd; do
+  if [ -e "$out/$p" ]; then
+    rm -rf "${out:?}/$p"
+    echo "    - $p"
+  fi
+done
+
+echo "==> 掃描內部資訊"
+# 帳號名稱、email 不寫死在這支腳本裡（腳本本身也會公開）：執行時從 git 設定取
+me_name=$(git -C "$root" config user.name || true)
+me_mail=$(git -C "$root" config user.email || true)
+me_local=${me_mail%@*}
+# 樣式（延伸正規表示式，不分大小寫）。誤判可以在這裡加註解說明後調整，不要直接拿掉整條
+patterns=(
+  '192\.168\.0\.103'                         # NAS 的實際位址（文件的範例位址 192.168.1.20 不算）
+  'fgis\.win'                                # 測試站的網域
+  '[A-Za-z0-9._%+-]+@gmail\.com'             # 個人 email（範例 xxx@gmail.com、mock.sender@ 也會列出，看過即可）
+  '\bmail-[acde]\b|\btest[AB]\b'             # 保留的測試帳號
+  'BEGIN [A-Z ]*PRIVATE KEY'                 # 私鑰
+  'ghp_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[bp]-'   # 權杖
+  'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}'   # JWT（兩段以上，以點分開；package-lock 的雜湊不算）
+  '(PASSWORD|SECRET)=[^ $<{]+'               # 寫死的密碼（範本的空值、${VAR} 不算）
+)
+for v in "$me_name" "$me_local"; do
+  [ -n "$v" ] && patterns+=("$(printf '%s' "$v" | sed 's/[.[\*^$()+?{|]/\\&/g')")   # git 的帳號名稱、email 的帳號部分
+done
+hits=0
+for re in "${patterns[@]}"; do
+  if found=$(grep -rInE --exclude-dir=node_modules --exclude=export-public.sh -- "$re" "$out" 2>/dev/null); then
+    echo "--- 樣式：$re"
+    echo "$found" | sed "s|^$out/||" | head -50
+    n=$(echo "$found" | wc -l)
+    hits=$((hits + n))
+    [ "$n" -gt 50 ] && echo "    （另外 $((n - 50)) 處沒列出）"
+  fi
+done
+
+files=$(find "$out" -type f | wc -l)
+if [ "$hits" -gt 0 ]; then
+  echo "==> 找到 $hits 處要看過（共 $files 個檔）。改掉或確認沒問題後重新產生" >&2
+  exit 1
+fi
+echo "==> 沒有找到內部資訊（共 $files 個檔）。公開前還要：NOTICE.md 填著作權人、git init 後推到新的 repo"

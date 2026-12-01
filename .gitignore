@@ -1,0 +1,44 @@
+# 機密
+.env
+.env.*
+
+# Node / Vite
+node_modules/
+dist/
+*.local
+.vite/
+coverage/
+
+# Claude Code 個人設定
+.claude/settings.local.json
+
+# 編輯器／系統
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 部署主機產生的檔
+deploy/backups/
+deploy/logs/
+REVISION
+# 前端建置產物：publish.ps1 建置後上傳到主機，不進版控
+deploy/web/html/
+
+# 下載的原始資料與處理中間檔（不進版控；來源紀錄見 docs/designs/資料來源紀錄.md）
+/data/
+
+# Python 虛擬環境
+/.venv/
+__pycache__/
+
+# QGIS 專案檔：個人工作環境，可能存有資料庫連線密碼（建立步驟見 docs/教學_服務建置.md 第 10 節）
+*.qgz
+*.qgs
+*.qgd
+
+# 本機開發伺服器設定（含 NAS 內網位址）
+.claude/launch.json

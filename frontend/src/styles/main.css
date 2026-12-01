@@ -1,0 +1,220 @@
+@import "tailwindcss";
+@plugin "flyonui";
+@import "ol/ol.css";
+
+html, body, #app {
+  height: 100%;
+  margin: 0;
+}
+
+/* 實心按鈕：bg-primary＋text-primary-content 不保證讀得清楚（CLAUDE.md 第七節），底色壓暗、字用白色。
+   前一行是不支援相對色彩語法時的退路；不寫進自訂變數（整個變數失效會讓底色變透明） */
+.btn-solid {
+  background-color: var(--color-primary);
+  background-color: oklch(from var(--color-primary) min(l, 0.5) c h);
+  color: #fff;
+}
+.btn-solid:disabled {
+  opacity: 0.6;
+}
+
+/* 屬性格線（使用者 2026-10-19：編輯側邊欄的屬性像 VBA／Excel 的屬性視窗）：兩欄，左邊欄位名、右邊值，細格線、列緊湊。
+   值的輸入框不另加框，融在格子裡，取得焦點時才畫框。顏色都從 base-content 調透明度導出（明暗主題都讀得清楚，CLAUDE.md 第七節）
+   - .prop-section：分段標題列（跨兩欄）；.prop-full：跨兩欄的內容（說明、清單）
+   - 欄位名用 <label for>，id 各自不同（同 id 會互相切換，CLAUDE.md 第七節） */
+.prop-grid {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 36%) minmax(0, 1fr);
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 28%, transparent);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+.prop-grid > .prop-name,
+.prop-grid > .prop-value,
+.prop-grid > .prop-section,
+.prop-grid > .prop-full {
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  min-height: 1.625rem;
+}
+.prop-grid > .prop-name {
+  display: flex;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-right: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
+  overflow-wrap: anywhere;
+}
+.prop-grid > .prop-value {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0;
+}
+.prop-grid > .prop-value > span,
+.prop-grid > .prop-value > .prop-text {
+  padding: 0 0.375rem;
+  min-width: 0;
+}
+.prop-grid > .prop-value input:not([type='checkbox']),
+.prop-grid > .prop-value select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1.625rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 0.375rem;
+}
+.prop-grid > .prop-value input:focus,
+.prop-grid > .prop-value select:focus {
+  outline: 2px solid color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  outline-offset: -2px;
+}
+.prop-grid > .prop-value input[type='checkbox'] {
+  margin-left: 0.375rem;
+}
+.prop-grid > .prop-value button {
+  flex: none;
+  margin-right: 0.25rem;
+  padding: 0 0.375rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 30%, transparent);
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+.prop-grid > .prop-section {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.375rem;
+  font-weight: 600;
+  background: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
+}
+.prop-grid > .prop-full {
+  grid-column: 1 / -1;
+  padding: 0.25rem 0.375rem;
+}
+/* 可收合的分段列（分類屬性）：按鈕不要瀏覽器預設的框 */
+.prop-grid > button.prop-section {
+  width: 100%;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  cursor: pointer;
+}
+
+/* 黃色便利貼（圖層清單的影像資訊與區塊說明、對位側邊欄的區塊說明共用；2026-11-22 從 LayerList.vue 搬來） */
+/* 影像資訊的黃色便利貼：顏色寫死（不跟主題換），文字對比另外量過 */
+/* 底色 2026-11-24 改淡（使用者：黃色太深）：原本 #fff59d → #fff176、上緣 #f6e05e */
+.sticky-note {
+  background:
+    linear-gradient(to bottom, #f9e9a0 0, #f9e9a0 6px, transparent 6px),
+    linear-gradient(135deg, #fffbe3 0%, #fff6cc 100%);
+  color: #2b2a1f;
+  border-radius: 2px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.15), 3px 6px 12px rgb(0 0 0 / 0.28);
+}
+.sticky-note dt {
+  color: #5c5630;
+}
+.note-warn {
+  width: fit-content;
+  font-weight: 600;
+  color: #9a3412;
+}
+.note-close {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: #c81e1e;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+}
+.note-close:hover {
+  background: #9b1515;
+}
+.note-close-btn {
+  background: #c81e1e;
+  color: #fff;
+}
+.note-close-btn:hover {
+  background: #9b1515;
+}
+.note-close:focus-visible {
+  outline: 2px solid #2b2a1f;
+  outline-offset: 1px;
+}
+
+/* 圖示按鈕（使用者 2026-11-22：按鈕都用圖示，說明在提示文字；對位側欄、圖層側欄共用）。明亮主題的 base-300 是深色、btn-outline 對比不足（CLAUDE.md 第七節），直接寫底色與邊框 */
+.ib {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 30%, transparent);
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+}
+.ib:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-base-content) 8%, var(--color-base-100));
+}
+.ib:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ib-sm {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-color: color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+/* 開著的開關、有未儲存變更的儲存：實心（底色壓暗，同 .btn-solid） */
+.ib.ib-solid,
+.ib.ib-solid:hover:not(:disabled) {
+  background: var(--color-primary);
+  background: oklch(from var(--color-primary) min(l, 0.5) c h);
+  border-color: transparent;
+  color: #fff;
+}
+
+/* 臨時圖層的框選（使用者 2026-11-25，照 AutoCAD）：由左往右拉＝實線藍框（整個在框內才選）、由右往左拉＝虛線綠框（框線碰到就選） */
+.ol-box.fgis-box {
+  border: 1.5px solid #2563eb;
+  border-radius: 0;
+  background: rgb(37 99 235 / 0.08);
+}
+.fgis-crossing .ol-box.fgis-box {
+  border-style: dashed;
+  border-color: #16a34a;
+  background: rgb(22 163 74 / 0.08);
+}
+
+/* 地圖左下角的 fGIS 標示與原始碼連結（0128；決策紀錄第 47 條，AGPL 第 7 條的附加條件：要保留）：比例尺上面，樣式同右下角的來源標示 */
+.fgis-mark {
+  left: 0.5em;
+  bottom: 2.75em;
+  padding: 0 0.4em;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  background: rgb(255 255 255 / 0.8);
+  color: #1f2937;
+  border-radius: 4px;
+}
+.fgis-mark a {
+  color: #1d4ed8;
+  text-decoration: none;
+}
+.fgis-mark a:hover {
+  text-decoration: underline;
+}
