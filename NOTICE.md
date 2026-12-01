@@ -13,6 +13,10 @@ This program is licensed under the GNU Affero General Public License version 3 o
 
 ## 2. 附加條件（AGPL-3.0 第 7 條）／Additional terms under section 7
 
+> 這一節的附加條件是著作權人自己擬的，**尚未經過法律專業人士審閱，之後可能修訂**；`LICENSE` 的 AGPL-3.0 原文不受影響。
+> The additional terms in this section were drafted by the copyright holder and **have not yet been reviewed by a legal
+> professional; they may be revised later**. The AGPL-3.0 text in `LICENSE` is not affected.
+
 1. 第 7 條第 (b) 款：畫面上的「fGIS」標示與原始碼連結（各頁標題前面的 fGIS 標誌、標題列右上角的「關於與原始碼」選單（圓圈問號按鈕，
    選單裡的「關於」與「公開原始碼」）、「關於」頁的程式授權一節）必須保留，修改後的版本也要在相同位置顯示，且原始碼連結要指向該修改版本的原始碼。
    Section 7(b): the "fGIS" mark and the source code link shown on screen (the fGIS logo before the page title, the "About and
