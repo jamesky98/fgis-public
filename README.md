@@ -45,63 +45,74 @@ fGIS 是一套以「圖徵（feature）」為核心的 Web 地圖系統：在網
 
 ## 部署
 
-### 需求
+### 適用範圍
 
-- 一台 **x86_64（amd64）** 的 Linux 主機，裝好 Docker 與 Docker Compose v2（PostGIS、GeoServer 的官方映像只有 amd64）。
-- 建置前端用的 Node.js（建議 22，與後端映像相同；可以在另一台電腦建置後再上傳）。
-- 記憶體建議 8 GB 以上（GeoServer 的 Java 堆積大小在 `GEOSERVER_JAVA_OPTS` 調整）。
+- **目前只適用於臺灣地區**：資料以 EPSG:3826（TWD97 TM2）儲存，這是臺灣專用的投影；臺灣以外的地方面積、距離、吸附都會不準。
+  改成全世界通用（WGS84 經緯度）列在之後的開發計畫。
+- **部署後地圖是空的**：程式不含地圖資料，資料表、分類、樣式、系統參數由 migration 建好，圖徵是 0 筆。
+  登入後到 `/edit/` 開始畫；大量匯入向量檔的功能之後提供。
+- **行政區界要另外匯入**：沒匯入時圖徵的鄉鎮市區代碼是空的，地圖照常可以用。
+- 地圖的起始位置預設是臺灣全島，管理者可以在後台「系統參數」改（`view.home_*`）。
 
-### 步驟
+### 方法一：Linux 主機（建議，適合長期對外服務）
 
-1. **取得原始碼**
+需求：一台 **x86_64（amd64）** 的 Linux 主機（PostGIS、GeoServer 的官方映像只有 amd64），記憶體建議 8 GB 以上。
+Docker 還沒裝也可以：Ubuntu、Debian 上安裝腳本會問你要不要照 Docker 官方文件安裝，其他系統會告訴你去哪裡裝。
 
-   ```bash
-   git clone https://github.com/jamesky98/fgis-public.git fgis
-   cd fgis
-   ```
+```bash
+git clone https://github.com/jamesky98/fgis-public.git fgis
+cd fgis
+bash deploy/scripts/install.sh
+```
 
-2. **建置前端**，把產物放到 nginx 讀取的目錄
+安裝腳本會依序：
 
-   ```bash
-   npm --prefix frontend ci
-   npm --prefix frontend run build
-   mkdir -p deploy/web/html && cp -r frontend/dist/. deploy/web/html/
-   ```
+1. 檢查環境（CPU 架構、記憶體、磁碟、Docker、Compose v2、埠有沒有被佔用）。
+2. 產生 `deploy/.env`：資料庫與各服務的密碼自動隨機產生，只問你對外網址與埠（都有預設值，直接按 Enter 就好）。
+3. 部署：拉映像 → 啟動 PostGIS → 套用 migration → 啟動其餘服務 → 初始化 GeoServer → 驗收。
+4. 系統裡還沒有帳號時，問你要不要建立第一個系統管理者。你輸入帳號與顯示名稱，畫面會顯示一組臨時密碼（只顯示這一次），
+   第一次登入時會要求你改密碼。
 
-3. **設定環境變數**：複製範本後逐項填寫（資料庫與各服務帳號的密碼、對外網址、埠等，說明在範本的註解裡）。
-   `.env` 含有密碼，不要提交到版本控制。
+完成後用瀏覽器開畫面上顯示的網址就可以用了。前端已經建好放在 `deploy/web/html`，主機不用裝 Node.js。
 
-   ```bash
-   cp deploy/env.example deploy/.env
-   ```
+### 方法二：Windows（適合試用、展示、個人使用）
 
-4. **部署**：腳本會依序預檢 → 拉映像 → 啟動 PostGIS → 備份 → 套用 migration → 啟動其餘服務 → 初始化 GeoServer → 驗收。
-   可以重複執行，既有資料與設定會保留。
+需求：64 位元的 Windows（x86_64）、[Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)、
+[Git for Windows](https://git-scm.com/download/win)（部署腳本用它附的 Git Bash 執行）。記憶體建議 8 GB 以上。
 
-   ```bash
-   bash deploy/scripts/deploy.sh prod
-   ```
+在 PowerShell 裡：
 
-   結果寫在 `deploy/logs/last-deploy.txt`。驗收的每一項會標示「通過／失敗／無法驗證」；資料庫還沒有資料時，部分項目會是「無法驗證」。
+```powershell
+git clone https://github.com/jamesky98/fgis-public.git fgis
+cd fgis
+powershell -ExecutionPolicy Bypass -File .\deploy\scripts\install.ps1
+```
 
-5. **建立第一個管理者帳號**（在 `deploy/` 目錄下）
+- 沒有 Docker Desktop 時，腳本會問你要不要用 winget 安裝。裝完要重新開機、打開 Docker Desktop 等它顯示「Engine running」，再執行一次。
+- 之後的步驟（產生 `.env`、部署、建立第一個管理者）和方法一相同。
+- Docker Desktop 的授權：個人、教育、小型企業（員工少於 250 人且年營收低於 1,000 萬美元）免費，更大的組織要付費訂閱。
+- Windows 電腦通常不是一直開著的伺服器，長期對外服務建議用方法一。
 
-   ```bash
-   docker compose -f compose.yaml exec backend \
-     node dist/cli/create-user.js --username <帳號> --name <顯示名稱> --group sysadmin
-   ```
+### 部署之後
 
-   之後的帳號、群組與權限都在後台 `/admin/` 管理。
+- **更新版本**：取得新的原始碼（`git pull`）後執行 `bash deploy/scripts/deploy.sh prod`（Windows 在 Git Bash 裡執行）。
+  migration 會自動套用，已套用的不會重跑；`.env` 改過的服務密碼也會在這時同步。
+- **https**：nginx 本身只提供 http。對外服務一定要有 https（瀏覽頁的定位功能也只能在 https 下使用），兩種做法：
+  1. **Cloudflare Tunnel**：主機在內網、不想開路由器的埠時用。網域要由 Cloudflare 管 DNS，做法見 [deploy/README.md](deploy/README.md)。
+  2. **接在既有的反向代理後面**（主機上已經有 nginx、Caddy 等）：做法見 [deploy/共用主機部署.md](deploy/共用主機部署.md)。
+- **備份**：`bash deploy/scripts/backup.sh prod` 備份資料庫與 GeoServer 設定到 `deploy/backups/daily`（保留 14 天）。用 cron 每天執行：
 
-6. 用瀏覽器開 `.env` 裡設定的對外網址，登入後就可以在後台設定分類、樣式與圖層，到 `/edit/` 開始編輯。
+  ```
+  0 3 * * * bash /<部署目錄>/deploy/scripts/backup.sh prod >/dev/null 2>&1
+  ```
 
-### 注意
-
+  **備份和資料在同一顆硬碟上時，硬碟壞了會一起不見**：請另外把備份目錄複製到別的地方（另一顆硬碟、另一台機器、雲端）。
+- **服務停掉時寄信**：在 `deploy/.env` 設好寄信（`SMTP_*`）與收件人 `FGIS_ALERT_EMAIL`，用 cron 每 15 分鐘執行
+  `bash /<部署目錄>/deploy/scripts/health-watch.sh`（主機要有 python3）。
 - **不要執行 `docker compose down -v`**：`-v` 會刪掉資料庫與 GeoServer 設定的 volume。
 - GeoServer 管理介面只開放給 `deploy/nginx/admin-allow.conf` 列出的網段，不要對外開放。
-- 想用 https 對外又不開路由器的埠，可以選用 Cloudflare Tunnel（`COMPOSE_PROFILES=tunnel`），做法見 [deploy/README.md](deploy/README.md)。
-- 第一次從零建立服務的詳細步驟見 [docs/教學_服務建置.md](docs/教學_服務建置.md)。
-- 更新版本：取得新的原始碼、重新建置前端，再執行一次 `deploy.sh`。資料庫的 migration 會自動套用；已套用的 migration 不會重跑。
+- 同一台主機要另開一套（例如測試）：安裝時加 `--project <名稱>`，否則會接管既有那一套的容器與資料。
+- 從零手動建立各個服務的詳細步驟見 [docs/教學_服務建置.md](docs/教學_服務建置.md)。
 
 ## 開發
 

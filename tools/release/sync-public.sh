@@ -6,7 +6,7 @@
 #
 #   1. 公開版資料夾不存在就 clone（網址：https://github.com/<git config user.name>/fgis-public.git，不寫死帳號；
 #      可以用環境變數 FGIS_PUBLIC_REPO 指定別的網址）。存在時先確認沒有未提交的改動、與遠端同步（pull --ff-only）。
-#   2. 用 export-public.sh 匯出到暫存資料夾並掃描。**掃描有發現就停**，公開版資料夾不動。
+#   2. 用 export-public.sh 匯出到暫存資料夾、建置前端放進 deploy/web/html（對方不用建置），再掃描。**掃描有發現就停**，公開版資料夾不動。需要 Node.js。
 #   3. 公開版資料夾裡除了 .git 全部換成匯出的內容（刪掉的檔也會刪掉），列出這次改了哪些檔。
 #   4. 用 GitHub 的匿名信箱 commit（<id>+<帳號>@users.noreply.github.com，從 gh 取；拿不到就停，不用 git 設定的 email）。
 #      commit 訊息預設「同步 <日期>」（不用主 repo 的 commit 標題：那裡常寫 NAS、部署驗收等內部細節），用環境變數 FGIS_PUBLIC_MSG 指定。
@@ -50,7 +50,7 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-if ! bash "$here/export-public.sh" "$tmp/out" "$rev"; then
+if ! FGIS_EXPORT_WEB=1 bash "$here/export-public.sh" "$tmp/out" "$rev"; then
   echo "==> 掃描有發現或匯出失敗，公開版資料夾沒有動。改掉之後提交，再重跑" >&2
   exit 1
 fi

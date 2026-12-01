@@ -9439,6 +9439,18 @@ srv.db.setting.publicAccountApplications:
 srv.db.setting.maxPendingApplications:
   en: "Maximum number of applications waiting for approval: new applications are paused when full (against automated mass applications)"
   text: "待核准的申請最多幾件：滿了就暫停受理新的申請（防機器大量申請）"
+srv.db.setting.homeLon:
+  en: "Longitude of the map's starting position (the center all three pages show when opened without a view in the address; takes effect after reloading)"
+  text: "地圖起始位置的經度（網址沒帶畫面時，三個頁面一打開看到的中心；重新整理後生效）"
+srv.db.setting.homeLat:
+  en: "Latitude of the map's starting position (the center all three pages show when opened without a view in the address; takes effect after reloading)"
+  text: "地圖起始位置的緯度（網址沒帶畫面時，三個頁面一打開看到的中心；重新整理後生效）"
+srv.db.setting.homeZoom:
+  en: "Zoom level of the map's starting position (on the editing page, the minimum editable level is used when this is lower)"
+  text: "地圖起始位置的縮放級數（編輯頁小於它能編輯的最小級數時，改用編輯頁的最小級數）"
+srv.db.setting.degrees:
+  en: "degrees"
+  text: "度"
 srv.signup.pendingApproval:
   en: "Your application is waiting for an administrator to approve it; after approval you can sign in with this username and password"
   text: "申請尚待管理者核准，核准後就能用這組帳號密碼登入"

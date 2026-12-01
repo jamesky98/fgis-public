@@ -45,7 +45,24 @@ esac
 # PostGIS 資料儲存（只讀 pub schema，以 geoserver_rw 連線）
 c=$(status "$GS/workspaces/$WS/datastores/$STORE.json")
 case "$c" in
-  200) echo "[保留] 資料儲存 $WS:$STORE（既有連線參數不覆寫）" ;;
+  200)
+    # 既有連線參數保留，只同步密碼（.env 改了 GEOSERVER_DB_PASSWORD，deploy.sh 會改資料庫角色的密碼；這裡不跟著換，GeoServer 就連不上）。
+    # 讀出現在的設定、只換 passwd 那一欄再 PUT 回去；GeoServer 存的是加密後的值，比不出有沒有變，所以每次都設
+    case "$GEOSERVER_DB_PASSWORD" in
+      *[!0-9A-Za-z]*) echo "[失敗] GEOSERVER_DB_PASSWORD 只能用英數字（env.example 建議 hex）" >&2; exit 1 ;;
+    esac
+    curl_gs -o /tmp/gs_ds "$GS/workspaces/$WS/datastores/$STORE.json"
+    sed 's/"@key":"passwd","\$":"[^"]*"/"@key":"passwd","$":"'"$GEOSERVER_DB_PASSWORD"'"/' /tmp/gs_ds > /tmp/gs_ds2
+    if grep -q "\"@key\":\"passwd\",\"\\$\":\"$GEOSERVER_DB_PASSWORD\"" /tmp/gs_ds2; then
+      code=$(curl_gs -o /tmp/gs_resp -w '%{http_code}' -X PUT -H 'Content-Type: application/json' --data-binary @/tmp/gs_ds2 "$GS/workspaces/$WS/datastores/$STORE.json")
+      case "$code" in
+        2??) echo "[保留] 資料儲存 $WS:$STORE（既有連線參數不覆寫；密碼依 .env 同步）" ;;
+        *) echo "[失敗] PUT 資料儲存回應 $code：$(head -c 500 /tmp/gs_resp)" >&2; exit 1 ;;
+      esac
+    else
+      echo "[警告] 資料儲存 $WS:$STORE 的設定裡找不到密碼欄位，沒有同步密碼；改過 .env 的 GEOSERVER_DB_PASSWORD 時 GeoServer 會連不上資料庫" >&2
+    fi
+    rm -f /tmp/gs_ds /tmp/gs_ds2 ;;
   404)
     cat <<JSON | post_json "$GS/workspaces/$WS/datastores"
 {"dataStore": {

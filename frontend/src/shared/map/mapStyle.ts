@@ -37,7 +37,21 @@ export type MapStyleEntry =
 export type MapLayerDef = { code: string; name: string; order: number; defaultOn: boolean; builtin: boolean; mains: string[] }
 
 /** icons：上傳的點圖示（0048；代碼 → 清理過的單色 SVG，顏色寫成 currentColor）；layers：圖層清單（0072，沒給時照內建的順序） */
-export type MapStyleConfig = { styles: Record<string, MapStyleEntry>; icons?: Record<string, string>; layers?: MapLayerDef[] }
+/** 地圖的起始位置（0129；系統參數 view.home_*）：網址沒帶畫面（#map=…）時用 */
+export type MapHome = { center: [number, number]; zoom: number }
+/** 後端沒給起始位置（舊版後端、讀取失敗）時用：臺灣全島（同 0129 的預設） */
+export const DEFAULT_HOME: MapHome = { center: [120.97, 23.7], zoom: 8 }
+export type MapStyleConfig = { styles: Record<string, MapStyleEntry>; icons?: Record<string, string>; layers?: MapLayerDef[]; home?: MapHome }
+
+/** /api/map-style 的 home（{ lon, lat, zoom }）轉成前端用的形狀；不完整或超出範圍就當作沒有 */
+export function parseHome(h: unknown): MapHome | undefined {
+  if (!h || typeof h !== 'object') return undefined
+  const o = h as Record<string, unknown>
+  const lon = o.lon, lat = o.lat, zoom = o.zoom
+  if (typeof lon !== 'number' || typeof lat !== 'number' || typeof zoom !== 'number') return undefined
+  if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 85 && zoom >= 0 && zoom <= 24)) return undefined
+  return { center: [lon, lat], zoom }
+}
 
 export const MAP_STYLE_URL = '/api/map-style'
 
@@ -51,5 +65,6 @@ export async function loadMapStyle(url = MAP_STYLE_URL): Promise<MapStyleConfig>
     icons: json.icons && typeof json.icons === 'object' ? json.icons : {},
     // 英文介面：圖層名稱換成英文（0109；後台「圖層」分頁填）
     layers: Array.isArray(json.layers) ? json.layers.map((l) => ({ ...l, name: dbName('layers', l.code, l.name) })) : undefined,
+    home: parseHome((json as { home?: unknown }).home),
   }
 }

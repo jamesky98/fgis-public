@@ -26,7 +26,6 @@ deploy/backups/
 deploy/logs/
 REVISION
 # 前端建置產物：publish.ps1 建置後上傳到主機，不進版控
-deploy/web/html/
 
 # 下載的原始資料與處理中間檔（不進版控；來源紀錄見 docs/designs/資料來源紀錄.md）
 /data/

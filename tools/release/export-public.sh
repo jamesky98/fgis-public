@@ -2,6 +2,7 @@
 # 產生公開用的乾淨原始碼（決策紀錄第 47 條決定一第 4、6 點；開發期程第 16 項）
 #
 # 用法（Git Bash，專案根目錄）：bash tools/release/export-public.sh <輸出目錄> [commit，預設 HEAD]
+#   環境變數 FGIS_EXPORT_WEB=1：一併建置前端、放進 deploy/web/html（sync-public.sh 會設）。
 #   1. 用 git archive 取出指定 commit 的檔案（只有已提交的；工作目錄裡沒提交的改動不會帶出去），放到 <輸出目錄>（必須不存在或是空的）。
 #   2. 拿掉不公開的：docs/designs/（論文材料，含 NAS、網域等內部細節）、db/seed/（試作資料，圖徵 id 是這個資料庫專屬的）、
 #      CLAUDE.md、.claude/（開發助手的設定與內部環境說明）、deploy-nas.cmd（NAS 專用）。
@@ -34,21 +35,38 @@ for p in docs/designs db/seed CLAUDE.md .claude deploy-nas.cmd; do
   fi
 done
 
+# 前端建置產物（開發期程第 20 項第 1 點：對方 clone 後不用建置就能部署）：FGIS_EXPORT_WEB=1 時在匯出的檔案裡建置，
+# 放到 deploy/web/html（deploy.sh 從那裡讀），並讓公開版追蹤它。建置在掃描之前，打包後的檔案也會被掃到。
+# 用匯出的那一份原始碼建置，所以和公開的原始碼一定是同一版；需要 Node.js（npm）
+if [ "${FGIS_EXPORT_WEB:-0}" = 1 ]; then
+  echo "==> 建置前端（$commit）"
+  ( cd "$out/frontend" && npm ci --no-audit --no-fund >/dev/null && FGIS_REV="$commit" npm run build >/dev/null )     || { echo "前端建置失敗" >&2; exit 2; }
+  rm -rf "${out:?}/deploy/web/html"
+  mkdir -p "$out/deploy/web"
+  mv "$out/frontend/dist" "$out/deploy/web/html"
+  rm -rf "${out:?}/frontend/node_modules"
+  # 主 repo 不追蹤建置產物；公開版要追蹤，拿掉那一行
+  sed -i '/^deploy\/web\/html\/\?$/d' "$out/.gitignore"
+  grep -q '^deploy/web/html' "$out/.gitignore" && { echo ".gitignore 還排除 deploy/web/html" >&2; exit 2; }
+  echo "    deploy/web/html：$(find "$out/deploy/web/html" -type f | wc -l) 個檔"
+fi
+
 echo "==> 掃描內部資訊"
 # 帳號名稱、email 不寫死在這支腳本裡（腳本本身也會公開）：執行時從 git 設定取
 me_name=$(git -C "$root" config user.name || true)
 me_mail=$(git -C "$root" config user.email || true)
 me_local=${me_mail%@*}
 # 樣式（延伸正規表示式，不分大小寫）。誤判可以在這裡加註解說明後調整，不要直接拿掉整條
+gmail_re='[A-Za-z0-9._%+-]+@gmail\.com'
 patterns=(
   '192\.168\.0\.103'                         # NAS 的實際位址（文件的範例位址 192.168.1.20 不算）
   'fgis\.win'                                # 測試站的網域
-  '[A-Za-z0-9._%+-]+@gmail\.com'             # 個人 email（範例請寫成 <你的帳號>@gmail.com 或 @example.com，才不會被列出）
+  "$gmail_re"                                # 個人 email（範例請寫成 <你的帳號>@gmail.com 或 @example.com，才不會被列出）
   '\bmail-[acde]\b|\btest[AB]\b'             # 保留的測試帳號
   'BEGIN [A-Z ]*PRIVATE KEY'                 # 私鑰
   'ghp_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[bp]-'   # 權杖
   'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}'   # JWT（兩段以上，以點分開；package-lock 的雜湊不算）
-  '(PASSWORD|SECRET)=[^ $<{]+'               # 寫死的密碼（範本的空值、${VAR} 不算）
+  '(PASSWORD|SECRET)=[^ $<{*]+'              # 寫死的密碼（範本的空值、${VAR}、腳本裡 case 比對的 PASSWORD=*) 不算）
 )
 for v in "$me_name" "$me_local"; do
   [ -n "$v" ] && patterns+=("$(printf '%s' "$v" | sed 's/[.[\*^$()+?{|]/\\&/g')")   # git 的帳號名稱、email 的帳號部分
@@ -66,11 +84,12 @@ strip_allowed() {   # 讀「檔案:行號:內容」，公開檔裡拿掉放行�
     case "$file" in
       README.md|NOTICE.md)
         for a in "${allow[@]}"; do rest=${rest//"$a"/}; done
-        printf '%s
-' "$rest" | grep -qE -- "$re" || continue ;;
+        printf '%s\n' "$rest" | grep -qE -- "$re" || continue ;;
+      deploy/web/html/third-party-licenses.txt)
+        # 第三方套件的授權條文（建置時產生），裡面是原作者的 email，條文要原樣保留；只對 email 這條樣式放行
+        [ "$re" = "$gmail_re" ] && continue ;;
     esac
-    printf '%s
-' "$line"
+    printf '%s\n' "$line"
   done
   return 0
 }

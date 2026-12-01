@@ -463,7 +463,8 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     reply.header('ETag', tag).header('Cache-Control', 'no-cache')
     if (req.headers['if-none-match'] === tag) return reply.code(304).send()
     // 圖示（0048）：上傳的 SVG（已清理、單色），樣式以 svg:<代碼> 引用；圖層清單與套疊順序（0072）
-    return { styles: doc.styles, icons: doc.icons, layers: doc.layers }
+    // 起始位置（0129）：網址沒帶畫面時三個頁面用它
+    return { styles: doc.styles, icons: doc.icons, layers: doc.layers, home: doc.home }
   })
 
   // ---- 資料來源標示與「關於」頁（0128；決策紀錄第 47 條決定二第 2 點）：訪客也要。帶版本標記，沒變時回 304 ----

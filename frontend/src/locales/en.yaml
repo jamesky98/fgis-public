@@ -6329,6 +6329,14 @@ srv.db.setting.publicAccountApplications:
   text: "Public account applications: 1 = open (the sign-in dialog on the map page shows “Apply for an account”; applicants can sign in after an administrator approves), 0 = closed; invitation links are not affected"
 srv.db.setting.maxPendingApplications:
   text: "Maximum number of applications waiting for approval: new applications are paused when full (against automated mass applications)"
+srv.db.setting.homeLon:
+  text: "Longitude of the map's starting position (the center all three pages show when opened without a view in the address; takes effect after reloading)"
+srv.db.setting.homeLat:
+  text: "Latitude of the map's starting position (the center all three pages show when opened without a view in the address; takes effect after reloading)"
+srv.db.setting.homeZoom:
+  text: "Zoom level of the map's starting position (on the editing page, the minimum editable level is used when this is lower)"
+srv.db.setting.degrees:
+  text: "degrees"
 srv.signup.pendingApproval:
   text: "Your application is waiting for an administrator to approve it; after approval you can sign in with this username and password"
 srv.signup.notEnabled:

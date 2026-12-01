@@ -8,6 +8,16 @@ export PATH="/usr/local/bin:$PATH"
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 
+# Windows 的 Git Bash（install.ps1 呼叫）：Git Bash 會把以 / 開頭的參數自動改寫成 Windows 路徑
+# （容器裡的 /work/scripts/smoke.sh 會變成 C:/Program Files/Git/work/...），所以關掉改寫；
+# 關掉之後 docker.exe 看不懂 /e/... 這種路徑，部署目錄改用 Windows 形式（E:/...）
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+    DEPLOY_DIR="$(cd "$DEPLOY_DIR" && pwd -W)"
+    REPO_DIR="$(cd "$REPO_DIR" && pwd -W)" ;;
+esac
+
 case "${ENV_NAME:-}" in
   dev)  COMPOSE_ARGS=(-f "$DEPLOY_DIR/compose.yaml" -f "$DEPLOY_DIR/compose.dev.yaml") ;;
   prod) COMPOSE_ARGS=(-f "$DEPLOY_DIR/compose.yaml") ;;

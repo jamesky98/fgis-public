@@ -312,6 +312,7 @@
 --   attribution_no_geom         來源標示不看幾何的來源（0128）             → 第 333 項應 FAIL
 --   attribution_no_external     來源標示不看外部識別碼的來源（0128）       → 第 333 項應 FAIL
 --   attribution_all_status      來源標示把不可見（規劃、歇業）的圖徵也算進來（0128） → 第 333 項應 FAIL
+--   home_setting_rebuilds       改起始位置（view.*）的系統參數也讓圖磚全部重做（0129） → 第 334 項應 FAIL
 --   （0085 拿掉的開關：route_frozen_off、search_member_hidden 改的路線成員表不在了；generic_gate_open、options_water_lmk
 --     0085 起內建圖層全部打開，沒有「還沒改走通用編輯」的對象）
 --   located_in_ignored          修改時不寫坐落於（0082）               → 第 239 項應 FAIL
@@ -709,6 +710,7 @@ BEGIN
     WHEN 'invite_escalate' THEN PERFORM pg_temp.break_func('auth.invite_redeem(bytea, text, text, text, text)',
       $b$PERFORM auth.require_grantable(i.created_by, ARRAY(SELECT gp.permission FROM auth.group_permission gp WHERE gp.group_id = ANY (grp)));$b$, 'NULL;');
     WHEN 'signup_setting_rebuilds' THEN PERFORM pg_temp.break_func('auth.trg_setting_tile_dirty()', 'IF other THEN', 'IF true THEN');
+    WHEN 'home_setting_rebuilds' THEN PERFORM pg_temp.break_func('auth.trg_setting_tile_dirty()', $b$AND k NOT LIKE 'view.%'$b$, '');
     WHEN 'signup_tables_readable' THEN EXECUTE 'GRANT SELECT ON auth.signup_application, auth.signup_invite TO fgis_app';
     WHEN 'email_direct_ok' THEN PERFORM pg_temp.break_func('auth.trg_email_confirmed_only()',
       $b$RAISE EXCEPTION 'email 要經過確認信才能設定' USING ERRCODE = 'insufficient_privilege';$b$, 'NULL;');
@@ -10750,6 +10752,26 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   RESET ROLE;
   INSERT INTO t_result VALUES (333, '地圖上的資料來源標示', false, SQLERRM);
+END $$;
+
+-- 334. 地圖的起始位置是系統參數（0129）：預設臺灣全島、api.map_home() 回傳三個值；改它不讓預先做好的圖磚全部重做
+DO $$
+DECLARE h jsonb; a1 boolean;
+BEGIN
+  IF to_regprocedure('api.map_home()') IS NULL THEN
+    INSERT INTO t_result VALUES (334, '起始位置的系統參數', NULL, '0129 還沒套用');
+    RETURN;
+  END IF;
+  h := api.map_home();
+  UPDATE tile.state SET all_requested_at = NULL;
+  UPDATE core.app_setting SET value = value + 1 WHERE key = 'view.home_zoom';
+  SELECT bool_or(all_requested_at IS NOT NULL) INTO a1 FROM tile.state;
+  INSERT INTO t_result VALUES (334, '起始位置的系統參數：回傳經緯度與縮放；改它不重做圖磚',
+    COALESCE((h ->> 'lon')::numeric BETWEEN 119 AND 123 AND (h ->> 'lat')::numeric BETWEEN 21 AND 26
+             AND (h ->> 'zoom')::numeric BETWEEN 2 AND 18 AND NOT a1, false),
+    format('api.map_home()＝%s；改 view.home_zoom 後要求重做 %s（應 false）', h, a1));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (334, '起始位置的系統參數', false, SQLERRM);
 END $$;
 
 -- ok 為 NULL＝無法驗證（不算通過）

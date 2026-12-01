@@ -249,19 +249,27 @@ c=$(get /tiles-r/tile_landmark_point/14/13684/7059)
 # ---- 地圖搜尋（決策紀錄第 16 條；訪客可用）----
 # 中文搜尋取名稱「中段」查（CLAUDE.md 第五節）：臺中車站是精選地標（db/seed），試作資料一定有
 search() { curl -s -o /tmp/body -w '%{http_code} %{time_total}' -G --data-urlencode "q=$1" "$BASE/api/search"; }
+search_data=1
 set -- $(search '中車')
 if [ "$1" != 200 ]; then
   bad "訪客搜尋「中車」回應 $1（應為 200）"
 elif grep -q '"results":\[\]' /tmp/body; then
   skip "訪客搜尋「中車」沒有結果：資料未匯入或搜尋函式壞掉，無法區分"
+  search_data=0
 elif grep -q '"name":"臺中車站"' /tmp/body; then
   ok "訪客搜尋名稱中段「中車」找得到臺中車站（$2 s）"
 else
   bad "訪客搜尋「中車」找不到臺中車站：$(head -c 200 /tmp/body)"
 fi
 set -- $(search '台中車站')
-[ "$1" = 200 ] && grep -q '"name":"臺中車站"' /tmp/body && ok "搜尋「台中車站」找得到「臺中車站」（台／臺視為相同）" \
-  || bad "搜尋「台中車站」找不到「臺中車站」（回應 $1）"
+if [ "$1" = 200 ] && grep -q '"name":"臺中車站"' /tmp/body; then
+  ok "搜尋「台中車站」找得到「臺中車站」（台／臺視為相同）"
+elif [ "$1" = 200 ] && [ "$search_data" = 0 ]; then
+  # 從零部署（地圖是空的）：上面「中車」也沒有結果，找不到是因為沒有資料，不是台／臺的判斷壞掉（2026-12-01 從零部署實測誤判成失敗）
+  skip "搜尋「台中車站」：沒有資料（同上），無法驗證台／臺視為相同"
+else
+  bad "搜尋「台中車站」找不到「臺中車站」（回應 $1）"
+fi
 # 回應時間，兩種最慢的情況（決策紀錄第 16 條）：
 #   「店」：1 個字取不出 trigram，要掃全部有名稱的圖徵
 #   「地標」：命中地標分類的根節點，全部地標都是候選，每筆都要查 pub view

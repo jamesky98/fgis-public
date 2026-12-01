@@ -4,6 +4,7 @@
 #   GeoServer 設定   fgis_gsdata volume 打包        geoserver-<時間>.tgz
 #   EMap MySQL       mysqldump --all-databases      emap-<時間>.sql.gz
 # 每份都驗證讀得回來（pg_restore -l、gzip -t、結尾標記），保留 14 天。
+# fGIS、GeoServer 由通用的 deploy/scripts/backup.sh 做（2026-12-01 搬過去），這支加上 EMap 並合併結果、失敗時寄信。
 #
 # 設定（DSM）：控制台 → 任務排程表 → 新增 → 排定的任務 → 使用者定義的指令碼
 #   一般：使用者 root；排程：每天（例如 03:00）
@@ -40,36 +41,16 @@ failed() {   # 名稱 原因 [暫存檔]
   [ -n "${3:-}" ] && rm -f "$3"
 }
 
-# ---- fGIS 資料庫 ----
-f="$DEST/fgis-$STAMP.dump"
-if [ ! -f "$FGIS_DIR/deploy/scripts/common.sh" ]; then
-  failed fGIS "找不到 $FGIS_DIR/deploy/scripts/common.sh"
+# ---- fGIS 資料庫、GeoServer 設定：通用的 deploy/scripts/backup.sh（2026-12-01，從零部署第 7 點）----
+# 同一個備份目錄、同樣的檔名與保留天數；它不寄信（這裡合併 EMap 的結果後一起寄），結果一行寫在它的 LAST_STATUS，這裡讀回來
+if [ ! -f "$FGIS_DIR/deploy/scripts/backup.sh" ]; then
+  failed fGIS "找不到 $FGIS_DIR/deploy/scripts/backup.sh"
 else
-  ENV_NAME=dev
-  # shellcheck source=../../deploy/scripts/common.sh
-  source "$FGIS_DIR/deploy/scripts/common.sh"   # dc
-  if ! dc exec -T postgis sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$f.part" 2> "$f.err"; then
-    failed fGIS "pg_dump 失敗：$(head -c 300 "$f.err")" "$f.part"
-  elif [ "$(dc exec -T postgis pg_restore -l < "$f.part" 2>/dev/null | grep -c ' TABLE DATA ' || true)" -eq 0 ]; then
-    failed fGIS "匯出檔讀不回來（pg_restore -l 沒有任何資料表）" "$f.part"
-  else
-    finish fGIS "$f.part" "$f"
-  fi
-  rm -f "$f.err"
+  FGIS_BACKUP_DIR="$DEST" FGIS_BACKUP_KEEP_DAYS="$KEEP_DAYS" FGIS_BACKUP_NO_MAIL=1 bash "$FGIS_DIR/deploy/scripts/backup.sh" dev
+  rc=$?
+  r=$(cut -d' ' -f3- "$STATUS" 2>/dev/null)
+  if [ "$rc" = 0 ]; then ok+=("fGIS、GeoServer（${r#成功：}）"); else bad+=("fGIS／GeoServer（${r:-見上方輸出}）"); fi
 fi
-
-# ---- GeoServer 設定（資料目錄 volume；小，直接打包）----
-f="$DEST/geoserver-$STAMP.tgz"
-if ! mp=$(docker volume inspect -f '{{.Mountpoint}}' fgis_gsdata 2>/dev/null); then
-  failed GeoServer "找不到 volume fgis_gsdata"
-elif ! tar --numeric-owner -czf "$f.part" -C "$mp" . 2> "$f.err"; then
-  failed GeoServer "打包失敗：$(head -c 300 "$f.err")" "$f.part"
-elif ! gzip -t "$f.part"; then
-  failed GeoServer "壓縮檔驗證失敗" "$f.part"
-else
-  finish GeoServer "$f.part" "$f"
-fi
-rm -f "$f.err"
 
 # ---- EMap MySQL ----
 f="$DEST/emap-$STAMP.sql.gz"
@@ -85,8 +66,8 @@ else
 fi
 rm -f "$f.err"
 
-# ---- 清掉超過保留天數的舊備份（只動這支腳本產生的檔名）----
-find "$DEST" -maxdepth 1 -type f \( -name 'fgis-*.dump' -o -name 'geoserver-*.tgz' -o -name 'emap-*.sql.gz' \) \
+# ---- 清掉超過保留天數的舊 EMap 備份（fGIS、GeoServer 的由 backup.sh 清）----
+find "$DEST" -maxdepth 1 -type f -name 'emap-*.sql.gz' \
   -mtime +"$((KEEP_DAYS - 1))" -print -delete | sed 's/^/  刪除過期：/'
 
 # ---- 結果 ----
@@ -99,7 +80,7 @@ fi
 line="失敗：${bad[*]}；成功：${ok[*]:-無}"
 note "$line" | tee "$STATUS" >&2
 # 寄信通知（0125）：寄不出去不改變結束碼，原因留在 LAST_MAIL
-if [ -f "$(dirname "$0")/fgis-mail.sh" ]; then
+if [ -f "$(dirname "$0")/fgis-mail.sh" ]; then   # NAS 的路徑設定＋deploy/scripts/mail.sh
   FGIS_ENV_FILE="$FGIS_DIR/deploy/.env"
   FGIS_MAIL_STATUS="$DEST/LAST_MAIL"
   # shellcheck source=fgis-mail.sh

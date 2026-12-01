@@ -4,7 +4,9 @@
 #
 # 不要直接 docker compose up；用 scripts/deploy.sh，它會依序做健康檢查、備份、migration、GeoServer 初始化與驗收。
 
-name: fgis
+# 專案名稱：預設 fgis（容器、volume、網路都以它開頭）。同一台主機另開一套（例如從零部署的測試）時在 .env 設 COMPOSE_PROJECT_NAME，
+# 否則會接管既有那一套的容器與 volume
+name: ${COMPOSE_PROJECT_NAME:-fgis}
 
 # 容器記錄檔輪替：json-file 預設不限大小，而且記錄是 dockerd 代寫的（NAS 實測 dockerd 是寫硬碟最多的程序，踩過的坑第五節）
 x-logging: &logging
@@ -90,7 +92,7 @@ services:
   # 應用程式後端（決策紀錄第 15 條）：登入、帳號、給 nginx auth_request 的 /auth/check。只在內部網路，經 nginx 的 /api/ 對外
   backend:
     build: ../backend
-    image: fgis-backend:local
+    image: ${COMPOSE_PROJECT_NAME:-fgis}-backend:local   # 跟著專案名稱：另一套建置時不會蓋掉這一套的映像
     restart: unless-stopped
     logging: *logging
     depends_on:

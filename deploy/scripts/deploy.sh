@@ -47,7 +47,7 @@ if [ "$TUNNEL" = 1 ]; then
 fi
 # 前端建置產物不在 git 裡，由 publish.ps1 建置後上傳到 deploy/web/html（直接在主機上跑 deploy.sh 時要先放好）
 for f in index.html edit/index.html admin/index.html; do
-  [ -f "$DEPLOY_DIR/web/html/$f" ] || fail "缺少前端：deploy/web/html/$f（用 publish.ps1 部署會自動建置上傳）"
+  [ -f "$DEPLOY_DIR/web/html/$f" ] || fail "缺少前端：deploy/web/html/$f（從 GitHub 取得的公開版已附上建好的前端；用 publish.ps1 部署會自動建置上傳；自己建置見 README）"
 done
 
 # 2. 拉映像
@@ -109,14 +109,20 @@ if [ "$fp_after" != "$fp_before" ]; then
                                  ELSE '已要求全部重做（後端背景補做）' || left(tile.invalidate_all()::text, 0) END"
 fi
 
-# 5a. 後端角色的密碼（migration 0015 只建角色、不設密碼）：每次部署依 .env 設定，改 .env 就會同步。
-#     密碼只在 postgis 容器裡以 psql 變數帶入（不出現在指令列）；log_statement 先關掉，明文不進伺服器紀錄
-STEP="設定後端資料庫角色密碼"; log "$STEP"
-dc exec -T postgis sh -c 'exec psql -X -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v pw="$FGIS_APP_DB_PASSWORD"' <<'SQL'
+# 5a. 服務角色的密碼：每次部署依 .env 設定，改 .env 就會同步。
+#     fgis_app：migration 0015 只建角色、不設密碼。geoserver_rw、martin_ro：db/init 只在資料庫第一次建立時設一次，
+#     之後改 .env 不會同步（GeoServer、Martin 會用新密碼去連而連不上），所以這裡也每次設。
+#     Martin 的連線字串在 compose 的環境變數，.env 改了 compose 會重建它；GeoServer 的密碼另外存在資料儲存，由 geoserver/init.sh 同步。
+#     已連線的不會斷（ALTER ROLE 只影響之後的登入）。密碼只在 postgis 容器裡以 psql 變數帶入（不出現在指令列）；
+#     log_statement 先關掉，明文不進伺服器紀錄。postgis 容器的環境變數在上面 up -d postgis 時已依 .env 更新
+STEP="設定服務資料庫角色密碼"; log "$STEP"
+dc exec -T postgis sh -c 'exec psql -X -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v pw="$FGIS_APP_DB_PASSWORD" -v gs_pw="$GEOSERVER_DB_PASSWORD" -v martin_pw="$MARTIN_DB_PASSWORD"' <<'SQL'
 SET log_statement = 'none';
 ALTER ROLE fgis_app PASSWORD :'pw';
+ALTER ROLE geoserver_rw PASSWORD :'gs_pw';
+ALTER ROLE martin_ro PASSWORD :'martin_pw';
 SQL
-echo "fgis_app：已依 .env 設定密碼"
+echo "fgis_app、geoserver_rw、martin_ro：已依 .env 設定密碼"
 
 # 6. 其餘服務
 STEP="建置後端"; log "$STEP"
@@ -148,6 +154,35 @@ docker builder prune -f --filter until=168h || echo "（清理建置快取失敗
 # 7. GeoServer 初始化
 STEP="GeoServer 初始化"; log "$STEP"
 tools_run /work/geoserver/init.sh || fail "GeoServer 初始化失敗（原因見上方 [失敗] 訊息）"
+
+# 7a. 第一個管理者：一個帳號都沒有時（從零部署）問要不要現在建立。帳號已存在就不問（既有環境照舊）。
+#     密碼不經過這裡：create-user 產生臨時密碼、只印一次，第一次登入一定要改。
+#     沒有人看著（stdin 不是終端機，例如排程）或不建就跳過，最後印出指令
+users=$(psql_owner -At -c "SELECT count(*) FROM auth.app_user" | tr -d '[:space:]')
+if [ "$users" = 0 ]; then
+  STEP="建立第一個管理者"; log "$STEP"
+  create_cmd="cd $DEPLOY_DIR && docker compose ${COMPOSE_ARGS[*]} exec backend node dist/cli/create-user.js --username <帳號> --name <顯示名稱> --group sysadmin"
+  made=0
+  if [ -t 0 ]; then
+    read -r -p "系統裡還沒有任何帳號，現在建立第一個系統管理者嗎？[Y/n] " ans || ans=n
+    if [ "${ans:-Y}" != n ] && [ "${ans:-Y}" != N ]; then
+      while :; do
+        read -r -p "帳號（小寫英數字開頭，可用 . _ -，3～32 字）：" u || break
+        printf '%s' "$u" | grep -qE '^[a-z0-9][a-z0-9._-]{2,31}$' && break
+        echo "格式不對，再輸入一次"
+      done
+      read -r -p "顯示名稱（例：系統管理者）：" nm || nm=
+      if [ -n "${u:-}" ]; then
+        dc exec -T backend node dist/cli/create-user.js --username "$u" --name "${nm:-系統管理者}" --group sysadmin && made=1
+      fi
+    fi
+  fi
+  if [ "$made" = 1 ]; then
+    echo "上面是臨時密碼（只顯示這一次）：用它登入後會要求改密碼"
+  else
+    echo "[提醒] 還沒有任何帳號，之後在主機上執行（docker 需要 root 時前面加 sudo）：$create_cmd"
+  fi
+fi
 
 # 8. 驗收：後端容器的 GDAL（讀入向量檔；smoke.sh 在 tools 容器裡看不到後端容器）＋ smoke.sh
 STEP="驗收"; log "$STEP"

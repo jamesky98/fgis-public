@@ -14,7 +14,7 @@ import Point from 'ol/geom/Point'
 import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import { createExtraLayers, createTileLayers, setSensitiveTiles, type LayerKey, type QueryLayer, type TileLayers } from '../map/layers'
 import type VectorTileLayer from 'ol/layer/VectorTile'
-import type { MapStyleConfig } from '../map/mapStyle'
+import { DEFAULT_HOME, type MapStyleConfig } from '../map/mapStyle'
 import { basemapDef, createBasemapLayer, createBasemapSource, type BasemapKey } from '../map/basemap'
 import { formatViewHash, parseViewHash } from '../map/viewState'
 import type TileLayer from 'ol/layer/Tile'
@@ -120,6 +120,7 @@ const markControl = new FgisMarkControl()
 
 onMounted(() => {
   const initial = props.syncHash === false ? null : parseViewHash(window.location.hash)
+  const home = props.mapStyle?.home ?? DEFAULT_HOME
   layers = createTileLayers(props.mapStyle, dimTest)
   extraLayers = createExtraLayers(props.mapStyle, dimTest)
   matchLayer.setZIndex((layers.landmark_point.getZIndex() ?? 29) - 0.05)
@@ -132,10 +133,10 @@ onMounted(() => {
     // 右下角：底圖與自家圖層的來源（自家圖層依資料算、只列顯示中的，0128）；左下角：比例尺、fGIS 標示與原始碼連結
     controls: defaultControls({ attribution: true, attributionOptions: { collapsible: false } }).extend([new ScaleLine(), markControl]),
     view: new View({
-      // 網址帶著畫面（#map=…，從另一頁過來或重新整理）就用它；否則預設臺中車站一帶（試作範圍，決策紀錄第 2 條）
-      center: fromLonLat(initial?.center ?? props.center ?? [120.6869, 24.1373]),
+      // 網址帶著畫面（#map=…，從另一頁過來或重新整理）就用它；否則用系統參數的起始位置（0129，後台「系統參數」；預設臺灣全島）
+      center: fromLonLat(initial?.center ?? props.center ?? home.center),
       // 超過 maxZoom 的初始縮放由 OpenLayers 夾回（2026-10-11 實測：zoom 23、maxZoom 20 → 20）：編輯頁 z23 的網址帶回瀏覽頁時停在 z20
-      zoom: Math.max(initial?.zoom ?? props.zoom ?? 15, props.minInitialZoom ?? 0),
+      zoom: Math.max(initial?.zoom ?? props.zoom ?? home.zoom, props.minInitialZoom ?? 0),
       maxZoom: props.maxZoom ?? 20,
     }),
   })

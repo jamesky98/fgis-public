@@ -9,7 +9,7 @@ import LoginDialog from '@/shared/components/LoginDialog.vue'
 import SignupDialog from '@/shared/components/SignupDialog.vue'
 import AccountMailDialog from '@/shared/components/AccountMailDialog.vue'
 import SearchBox from '@/shared/components/SearchBox.vue'
-import { loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
+import { DEFAULT_HOME, loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
 import { LAYER_GROUPS, LAYER_TITLES, defaultGroupOn, extraLayerDefs, layerVisibility, pickRank, type LayerGroupKey, type QueryLayer } from '@/shared/map/layers'
 import { accountLabel, can, canQuery, safeNext, splitHashToken, useAuth, type HashTokenKey } from '@/shared/auth'
 import { BASEMAPS, BROWSE_BASEMAP_STORE, basemapDef, probeCrossOrigin, readBasemapKey, type BasemapKey } from '@/shared/map/basemap'
@@ -75,7 +75,8 @@ watch(() => basemap.key, (k) => {
   }
 })
 /** 底圖縮圖用的地圖中心與縮放（網址 hash 跟著地圖走；還沒有 hash 時用 MapView 的預設畫面） */
-const thumbView = computed(() => parseViewHash(viewHash.value) ?? { center: [120.6869, 24.1373] as [number, number], zoom: 15 })
+// 網址沒帶畫面時用起始位置（0129，同 MapView）
+const thumbView = computed(() => parseViewHash(viewHash.value) ?? mapStyle.value?.home ?? DEFAULT_HOME)
 
 // ---- 登入對話框 ----
 // nginx 擋下 /edit/、/admin/ 時導回 /?login=1&next=原網址（未登入）或 /?forbidden=1&next=（權限不夠或須先改密碼）
