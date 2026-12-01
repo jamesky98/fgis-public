@@ -200,21 +200,3 @@ html, body, #app {
   background: rgb(22 163 74 / 0.08);
 }
 
-/* 地圖左下角的 fGIS 標示與原始碼連結（0128；決策紀錄第 47 條，AGPL 第 7 條的附加條件：要保留）：比例尺上面，樣式同右下角的來源標示 */
-.fgis-mark {
-  left: 0.5em;
-  bottom: 2.75em;
-  padding: 0 0.4em;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  background: rgb(255 255 255 / 0.8);
-  color: #1f2937;
-  border-radius: 4px;
-}
-.fgis-mark a {
-  color: #1d4ed8;
-  text-decoration: none;
-}
-.fgis-mark a:hover {
-  text-decoration: underline;
-}

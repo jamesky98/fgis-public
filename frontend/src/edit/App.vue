@@ -23,6 +23,8 @@ import { createEditingStyle } from 'ol/style/Style'
 import { toLonLat, transformExtent } from 'ol/proj'
 import { Circle, Fill, Stroke, Style } from 'ol/style'
 import MapView from '@/shared/components/MapView.vue'
+import AppLogo from '@/shared/components/AppLogo.vue'
+import SiteLinks from '@/shared/components/SiteLinks.vue'
 import SearchBox from '@/shared/components/SearchBox.vue'
 import { loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
 import { basemapDef, BASEMAPS, probeCrossOrigin, type BasemapKey } from '@/shared/map/basemap'
@@ -4257,7 +4259,7 @@ watch(
 <template>
   <div class="flex h-full flex-col bg-base-100 text-base-content">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-content/15 px-4 py-2">
-      <h1 class="shrink-0 text-lg font-semibold">{{ t('browse.toEdit') }}</h1>
+      <h1 class="flex shrink-0 items-center gap-2 text-lg font-semibold"><AppLogo />{{ t('browse.toEdit') }}</h1>
       <div class="order-last basis-full sm:order-none sm:basis-auto sm:flex-1">
         <SearchBox :get-near="() => mapView?.getCenterLonLat()" :search="editSearch" @select="onSearchSelect">
           <!-- 篩選：漏斗圖示，緊貼搜尋框右邊（使用者 2026-11-24：比照地圖瀏覽頁） -->
@@ -4278,6 +4280,7 @@ watch(
            :title="t('edit.backMap')" :aria-label="t('edit.backMap')" data-testid="to-browse"><MapIcon :size="17" aria-hidden="true" /></a>
         <AccountMenu v-if="user" :user="{ displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending }" can-email @email="mailOpen = true" :georef-files="layerPerms.tempUse"
                      @georef-files="georefFilesOpen = true" @change="pwDialog = true" @logout="logout" />
+        <SiteLinks />
       </div>
     </header>
 

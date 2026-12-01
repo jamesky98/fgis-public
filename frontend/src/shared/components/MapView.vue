@@ -20,7 +20,7 @@ import { formatViewHash, parseViewHash } from '../map/viewState'
 import type TileLayer from 'ol/layer/Tile'
 import { createOutlineStyle, outlineFeatures, type Outline } from '../map/outline'
 import { isDimmed, MATCH_DOT_STYLE, type MapMatch } from '../map/filterMap'
-import { applyAttribution, FgisMarkControl, loadAttribution } from '../map/attribution'
+import { applyAttribution, loadAttribution } from '../map/attribution'
 
 /**
  * layer：查詢用的圖層（後台新增的圖層都是 extra_feature，0072）；title：圖層名稱；zIndex：點到的那個圖層的疊放順序
@@ -116,7 +116,6 @@ let match: MapMatch | null = null
 const dimTest = (f: FeatureLike) => isDimmed(match, f)
 const matchSource = new VectorSource()
 const matchLayer = new VectorLayer({ source: matchSource, style: MATCH_DOT_STYLE })
-const markControl = new FgisMarkControl()
 
 onMounted(() => {
   const initial = props.syncHash === false ? null : parseViewHash(window.location.hash)
@@ -130,8 +129,8 @@ onMounted(() => {
   map = new OlMap({
     target: target.value!,
     layers: [...(basemapLayer ? [basemapLayer] : []), ...Object.values(layers), ...Object.values(extraLayers), matchLayer, filterLayer, markerLayer],
-    // 右下角：底圖與自家圖層的來源（自家圖層依資料算、只列顯示中的，0128）；左下角：比例尺、fGIS 標示與原始碼連結
-    controls: defaultControls({ attribution: true, attributionOptions: { collapsible: false } }).extend([new ScaleLine(), markControl]),
+    // 右下角：底圖與自家圖層的來源（自家圖層依資料算、只列顯示中的，0128）；左下角：比例尺（fGIS 標示與原始碼連結 2026-12-01 移到標題列，SiteLinks.vue）
+    controls: defaultControls({ attribution: true, attributionOptions: { collapsible: false } }).extend([new ScaleLine()]),
     view: new View({
       // 網址帶著畫面（#map=…，從另一頁過來或重新整理）就用它；否則用系統參數的起始位置（0129，後台「系統參數」；預設臺灣全島）
       center: fromLonLat(initial?.center ?? props.center ?? home.center),
@@ -154,7 +153,6 @@ onMounted(() => {
   void loadAttribution().then((a) => {
     if (!a || !map) return
     applyAttribution([...Object.values(layers ?? {}), ...Object.values(extraLayers)], a)
-    markControl.setSourceUrl(a.site.sourceUrl)
   })
   // 開發模式：讓瀏覽器主控台與自動化測試可以檢查地圖（正式打包不含）
   if (import.meta.env.DEV) (window as unknown as { __fgisMap?: OlMap }).__fgisMap = map

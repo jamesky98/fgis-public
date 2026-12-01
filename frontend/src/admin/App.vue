@@ -4,6 +4,8 @@
 // 分頁記在網址的 #（重新整理後停在同一頁）。
 import { t } from '@/shared/i18n'
 import LanguageMenu from '@/shared/components/LanguageMenu.vue'
+import AppLogo from '@/shared/components/AppLogo.vue'
+import SiteLinks from '@/shared/components/SiteLinks.vue'
 import AccountMenu from '@/shared/components/AccountMenu.vue'
 import LoginDialog from '@/shared/components/LoginDialog.vue'
 import AccountMailDialog from '@/shared/components/AccountMailDialog.vue'
@@ -80,7 +82,7 @@ onMounted(async () => {
        分頁要占滿內容區時（重要地標的地圖）用 h-full -->
   <div class="flex h-dvh flex-col bg-base-100 text-base-content">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-content/15 px-4 py-2">
-      <h1 class="text-lg font-semibold">{{ t('admin.administration') }}</h1>
+      <h1 class="flex items-center gap-2 text-lg font-semibold"><AppLogo />{{ t('admin.administration') }}</h1>
       <!-- 圖示按鈕，順序同瀏覽頁、編輯頁：語言 → 換頁 → 帳號選單（使用者 2026-11-30） -->
       <div class="ms-auto flex items-center gap-2 text-sm" data-testid="account">
         <LanguageMenu :logged-in="!!user" />
@@ -90,6 +92,7 @@ onMounted(async () => {
            :title="t('edit.backMap')" :aria-label="t('edit.backMap')" data-testid="to-browse"><MapIcon :size="17" aria-hidden="true" /></a>
         <AccountMenu v-if="user" :user="{ displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending }"
                      can-email @email="mailOpen = true" @change="pwDialog = true" @logout="logout" />
+        <SiteLinks />
       </div>
     </header>
 

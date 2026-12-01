@@ -6,6 +6,8 @@ import { filledGroups, queryAttrs, type ClassAttrs } from '@/shared/attrs'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import MapView, { type PickedFeature } from '@/shared/components/MapView.vue'
 import LoginDialog from '@/shared/components/LoginDialog.vue'
+import AppLogo from '@/shared/components/AppLogo.vue'
+import SiteLinks from '@/shared/components/SiteLinks.vue'
 import SignupDialog from '@/shared/components/SignupDialog.vue'
 import AccountMailDialog from '@/shared/components/AccountMailDialog.vue'
 import SearchBox from '@/shared/components/SearchBox.vue'
@@ -491,7 +493,7 @@ async function showFeature(target: PickedFeature) {
 <template>
   <div class="flex h-full flex-col bg-base-100 text-base-content">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-content/15 px-4 py-2">
-      <h1 class="shrink-0 text-lg font-semibold">{{ t('browse.title') }}</h1>
+      <h1 class="flex shrink-0 items-center gap-2 text-lg font-semibold"><AppLogo />{{ t('browse.title') }}</h1>
       <!-- 窄螢幕（手機）搜尋框自成一列放在最下面，否則會被擠到幾乎看不到 -->
       <div class="order-last basis-full sm:order-none sm:basis-auto sm:flex-1">
         <SearchBox :get-near="() => mapView?.getCenterLonLat()" @select="onSearchSelect">
@@ -514,6 +516,8 @@ async function showFeature(target: PickedFeature) {
            :title="t('browse.toEdit')" :aria-label="t('browse.toEdit')" data-testid="to-edit"><SquarePen :size="17" aria-hidden="true" /></a>
         <AccountMenu v-if="ready" :user="user ? { displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending } : null"
                      can-email @login="(notice = ''), (dialog = 'login')" @change="dialog = 'change'" @email="mailDialog = 'email'" @logout="logout" />
+        <!-- 關於、原始碼（使用者 2026-12-01：原本在地圖左下角；AGPL 第 7 條的附加條件要保留，NOTICE.md 第 2 節） -->
+        <SiteLinks />
       </div>
     </header>
 

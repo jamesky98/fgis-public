@@ -13,11 +13,11 @@ This program is licensed under the GNU Affero General Public License version 3 o
 
 ## 2. 附加條件（AGPL-3.0 第 7 條）／Additional terms under section 7
 
-1. 第 7 條第 (b) 款：畫面上的「fGIS」標示與原始碼連結（地圖左下角的「fGIS・關於・原始碼」、「關於」頁的程式授權一節）必須保留，
-   修改後的版本也要在相同位置顯示，且原始碼連結要指向該修改版本的原始碼。
-   Section 7(b): the "fGIS" mark and the source code link shown on screen (the "fGIS · About · Source code" control at the lower
-   left of the map and the software license section of the About page) must be preserved in modified versions, and the source code
-   link must point to the source code of the modified version.
+1. 第 7 條第 (b) 款：畫面上的「fGIS」標示與原始碼連結（各頁標題前面的 fGIS 標誌、標題列右上角的「關於與原始碼」選單（圓圈問號按鈕，
+   選單裡的「關於」與「公開原始碼」）、「關於」頁的程式授權一節）必須保留，修改後的版本也要在相同位置顯示，且原始碼連結要指向該修改版本的原始碼。
+   Section 7(b): the "fGIS" mark and the source code link shown on screen (the fGIS logo before the page title, the "About and
+   source code" menu at the upper right of the title bar (the circled question mark button with its "About" and "Public source code" items), and the software license section of the About page) must be preserved
+   in modified versions, and the source code link must point to the source code of the modified version.
 2. 第 7 條第 (e) 款：「fGIS」名稱與圖示不在授權範圍內；修改後的版本不得以「fGIS」作為產品或服務名稱，但可以說明「以 fGIS 為基礎」。
    Section 7(e): this license does not grant rights to the "fGIS" name or logo. Modified versions may not use "fGIS" as the name of
    a product or service, but may state that they are based on fGIS.

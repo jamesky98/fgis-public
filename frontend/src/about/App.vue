@@ -2,6 +2,7 @@
 // 「關於」頁（0128；決策紀錄第 47 條決定一、決定二第 2、4 點）：
 // 資料來源（只列地圖上用到的，依資料算；政府資料附完整的顯名聲明）、程式授權（AGPL-3.0-only＋附加條件）、隱私權政策、服務條款。
 // 營運者、聯絡信箱、原始碼網址來自部署的環境變數（/api/attribution 的 site），沒設定時寫「尚未設定」
+import AppLogo from '@/shared/components/AppLogo.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { englishNames, t } from '@/shared/i18n'
 import { loadAttribution, OSM_COPYRIGHT_URL, type Attribution } from '@/shared/map/attribution'
@@ -56,7 +57,7 @@ onMounted(async () => {
   <div class="min-h-screen bg-base-100 text-base-content">
     <header class="border-b border-base-content/15 bg-base-100">
       <div class="mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-        <h1 class="text-lg font-semibold">{{ t('about.title') }}</h1>
+        <h1 class="flex items-center gap-2 text-lg font-semibold"><AppLogo />{{ t('about.title') }}</h1>
         <nav class="flex flex-wrap gap-x-3 text-sm">
           <a v-for="s in SECTIONS" :key="s" :href="`#${s}`" class="text-primary hover:underline">{{ sectionTitle[s] }}</a>
         </nav>

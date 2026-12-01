@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import VectorTileLayer from 'ol/layer/VectorTile'
 import VectorTileSource from 'ol/source/VectorTile'
 import MVT from 'ol/format/MVT'
-import { applyAttribution, attributionHtml, FgisMarkControl, loadAttribution, resetAttributionForTest, sourceHtml, tileFunctionOf, type Attribution, type AttributionSource } from './attribution'
+import { applyAttribution, attributionHtml, loadAttribution, resetAttributionForTest, sourceHtml, tileFunctionOf, type Attribution, type AttributionSource } from './attribution'
 import { ogdlNotice } from '@/about/notice'
 
 const src = (code: string, license: string, label: string, labelEn = label): AttributionSource => ({
@@ -82,18 +82,6 @@ describe('loadAttribution', () => {
     resetAttributionForTest()
     expect(await loadAttribution((async () => { throw new Error('斷線') }) as typeof fetch)).toBeNull()
     resetAttributionForTest()
-  })
-})
-
-describe('FgisMarkControl', () => {
-  it.skipIf(typeof document === 'undefined')('原始碼網址有設才列', () => {
-    const c = new FgisMarkControl()
-    const el = (c as unknown as { element: HTMLElement }).element
-    expect(el.querySelector('[data-testid=fgis-mark-source]')).toBeNull()
-    c.setSourceUrl('https://example.com/fgis')
-    expect(el.querySelector<HTMLAnchorElement>('[data-testid=fgis-mark-source]')?.href).toBe('https://example.com/fgis')
-    c.setSourceUrl(null)
-    expect(el.querySelector('[data-testid=fgis-mark-source]')).toBeNull()
   })
 })
 

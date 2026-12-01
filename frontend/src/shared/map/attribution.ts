@@ -3,10 +3,9 @@
 // 這裡把它設成各圖磚來源的 attributions：OpenLayers 的 Attribution 控制項只列出顯示中的圖層的來源，關掉圖層就不列。
 // OSM 照它的標示指引連到授權頁；政府資料寫提供機關、連到「關於」頁的資料來源（完整的顯名聲明在那裡）。
 // 地圖左下的「fGIS・關於・原始碼」是另一個固定的控制項（AGPL 第 7 條的附加條件：畫面上的標示與原始碼連結要保留）。
-import Control from 'ol/control/Control'
 import type VectorTileLayer from 'ol/layer/VectorTile'
 import type VectorTileSource from 'ol/source/VectorTile'
-import { englishNames, t } from '@/shared/i18n'
+import { englishNames } from '@/shared/i18n'
 
 export type AttributionSource = {
   code: string
@@ -78,45 +77,6 @@ export function applyAttribution(layers: Iterable<VectorTileLayer>, a: Attributi
         attributionHtml(ls.filter((l) => l.getVisible()).map((l) => `extra:${String(l.get('extraCode'))}`), a, english))
     } else {
       s.setAttributions(attributionHtml([fn], a, english))
-    }
-  }
-}
-
-/** 地圖左下角固定的「fGIS・關於・原始碼」（原始碼網址沒設定時不列那一項） */
-export class FgisMarkControl extends Control {
-  private readonly box: HTMLDivElement
-  private readonly src: HTMLAnchorElement
-  private readonly srcSep: HTMLSpanElement
-
-  constructor() {
-    const el = document.createElement('div')
-    el.className = 'fgis-mark ol-unselectable ol-control'
-    super({ element: el })
-    this.box = el
-    const about = document.createElement('a')
-    about.href = ABOUT_URL
-    about.target = '_blank'
-    about.rel = 'noopener'
-    about.textContent = t('about.mark')
-    about.dataset.testid = 'fgis-mark-about'
-    this.srcSep = document.createElement('span')
-    this.srcSep.textContent = t('common.sep')
-    this.src = document.createElement('a')
-    this.src.target = '_blank'
-    this.src.rel = 'noopener'
-    this.src.textContent = t('about.sourceCode')
-    this.src.dataset.testid = 'fgis-mark-source'
-    el.append(about)
-    this.setSourceUrl(null)
-  }
-
-  setSourceUrl(url: string | null) {
-    if (url) {
-      this.src.href = url
-      if (this.src.parentNode !== this.box) this.box.append(this.srcSep, this.src)
-    } else {
-      this.srcSep.remove()
-      this.src.remove()
     }
   }
 }

@@ -9715,12 +9715,15 @@ srv.mail.notConfigured:
 about.pageName:
   en: "About"
   text: "關於"
-about.mark:
-  en: "fGIS · About"
-  text: "fGIS・關於"
+about.menu:
+  en: "About and source code"
+  text: "關於與原始碼"
+about.menuAbout:
+  en: "About"
+  text: "關於"
 about.sourceCode:
-  en: "Source code"
-  text: "原始碼"
+  en: "Public source code"
+  text: "公開原始碼"
 about.title:
   en: "About this site"
   text: "關於這個網站"

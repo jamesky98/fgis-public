@@ -6513,10 +6513,12 @@ srv.mail.notConfigured:
   text: "System mail is not set up (SMTP_USER, SMTP_PASSWORD)"
 about.pageName:
   text: "About"
-about.mark:
-  text: "fGIS · About"
+about.menu:
+  text: "About and source code"
+about.menuAbout:
+  text: "About"
 about.sourceCode:
-  text: "Source code"
+  text: "Public source code"
 about.title:
   text: "About this site"
 about.backToMap:
