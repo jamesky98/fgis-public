@@ -71,7 +71,7 @@ patterns=(
 for v in "$me_name" "$me_local"; do
   [ -n "$v" ] && patterns+=("$(printf '%s' "$v" | sed 's/[.[\*^$()+?{|]/\\&/g')")   # git 的帳號名稱、email 的帳號部分
 done
-# 刻意公開的聯絡資訊（使用者 2026-12-01 決定）：只在 README.md、NOTICE.md 裡放行，其他檔出現照樣列出。
+# 刻意公開的聯絡資訊（使用者 2026-12-01 決定）：只在 README.md、NOTICE.md、SECURITY.md 裡放行，其他檔出現照樣列出。
 # 從 git 設定組出來，不寫死：作者 email、公開 repo 的網址
 allow=()
 [ -n "$me_mail" ] && allow+=("$me_mail")
@@ -82,7 +82,7 @@ strip_allowed() {   # 讀「檔案:行號:內容」，公開檔裡拿掉放行�
     rest=${line#"$out"/}            # 先拿掉輸出目錄（Windows 路徑本身帶冒號），再切「檔案:」
     file=${rest%%:*}; rest=${rest#*:}
     case "$file" in
-      README.md|NOTICE.md)
+      README.md|NOTICE.md|SECURITY.md)
         for a in "${allow[@]}"; do rest=${rest//"$a"/}; done
         printf '%s\n' "$rest" | grep -qE -- "$re" || continue ;;
       deploy/web/html/third-party-licenses.txt)
