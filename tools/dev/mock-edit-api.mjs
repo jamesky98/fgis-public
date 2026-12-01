@@ -450,7 +450,7 @@ const mockSignup = { open: true, pendingMax: 20, applications: [
 // ---- 系統寄信（0125；決策紀錄第 46 條）：信不真的寄，放進假信箱（GET /__mail 看最近的信與連結）。
 //      規則（格式、重複、期限、只能用一次、通知寄給誰）在資料庫，冒煙測試第 326～331 項
 const newToken = () => Array.from({ length: 43 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.floor(Math.random() * 64)]).join('')
-const mockMail = { enabled: true, from: 'mock.sender@gmail.com', linkOrigin: 'http://localhost:5174', box: [], log: [], tokens: new Map() }
+const mockMail = { enabled: true, from: 'mock.sender@example.com', linkOrigin: 'http://localhost:5174', box: [], log: [], tokens: new Map() }
 /** 每個身分的 email（確認過的、待確認的）：editor 待確認、noemail 沒填、其他確認過 */
 const mockEmail = {}
 const emailOf = (role) => (mockEmail[role] ??= role === 'noemail' ? { email: null, pending: null }

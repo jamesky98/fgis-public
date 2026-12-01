@@ -43,7 +43,7 @@ me_local=${me_mail%@*}
 patterns=(
   '192\.168\.0\.103'                         # NAS 的實際位址（文件的範例位址 192.168.1.20 不算）
   'fgis\.win'                                # 測試站的網域
-  '[A-Za-z0-9._%+-]+@gmail\.com'             # 個人 email（範例 xxx@gmail.com、mock.sender@ 也會列出，看過即可）
+  '[A-Za-z0-9._%+-]+@gmail\.com'             # 個人 email（範例請寫成 <你的帳號>@gmail.com 或 @example.com，才不會被列出）
   '\bmail-[acde]\b|\btest[AB]\b'             # 保留的測試帳號
   'BEGIN [A-Z ]*PRIVATE KEY'                 # 私鑰
   'ghp_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[bp]-'   # 權杖
@@ -91,4 +91,4 @@ if [ "$hits" -gt 0 ]; then
   echo "==> 找到 $hits 處要看過（共 $files 個檔）。改掉或確認沒問題後重新產生" >&2
   exit 1
 fi
-echo "==> 沒有找到內部資訊（共 $files 個檔）。公開前還要：NOTICE.md 填著作權人、git init 後推到新的 repo"
+echo "==> 沒有找到內部資訊（共 $files 個檔）。更新公開版用 tools/release/sync-public.sh"
