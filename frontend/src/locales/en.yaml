@@ -6559,6 +6559,8 @@ about.home.fVectorT:
   text: "Vector file editing"
 about.home.fVector:
   text: "Loaded vector files such as Shapefile and DXF can be edited directly: reshape, move, copy, split and join lines, with an attribute table below for searching, filtering and filling columns. Changes are saved automatically in your browser; export to a file when you are done."
+about.nameNote:
+  text: "This project is not affiliated with the \"FGIS\" geographic information system of the Forestry and Nature Conservation Agency (Ministry of Agriculture, Taiwan), nor is it an extension or official version of it. The f in fGIS stands for Feature."
 about.home.link:
   text: "Back to the About home"
 about.home.lead:

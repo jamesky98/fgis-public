@@ -313,6 +313,9 @@
 --   attribution_no_external     來源標示不看外部識別碼的來源（0128）       → 第 333 項應 FAIL
 --   attribution_all_status      來源標示把不可見（規劃、歇業）的圖徵也算進來（0128） → 第 333 項應 FAIL
 --   home_setting_rebuilds       改起始位置（view.*）的系統參數也讓圖磚全部重做（0129） → 第 334 項應 FAIL
+--   local_srid_no_taiwan        當地投影不認臺灣、一律用 UTM（0130）              → 第 335 項應 FAIL
+--   area_planar                 面積改成直接在輸入的坐標上算（4326 時單位變成平方度；0130） → 第 336 項應 FAIL
+--   local_crs_any               帳號的當地坐標系統不檢查（0130）                  → 第 337 項應 FAIL
 --   （0085 拿掉的開關：route_frozen_off、search_member_hidden 改的路線成員表不在了；generic_gate_open、options_water_lmk
 --     0085 起內建圖層全部打開，沒有「還沒改走通用編輯」的對象）
 --   located_in_ignored          修改時不寫坐落於（0082）               → 第 239 項應 FAIL
@@ -711,6 +714,12 @@ BEGIN
       $b$PERFORM auth.require_grantable(i.created_by, ARRAY(SELECT gp.permission FROM auth.group_permission gp WHERE gp.group_id = ANY (grp)));$b$, 'NULL;');
     WHEN 'signup_setting_rebuilds' THEN PERFORM pg_temp.break_func('auth.trg_setting_tile_dirty()', 'IF other THEN', 'IF true THEN');
     WHEN 'home_setting_rebuilds' THEN PERFORM pg_temp.break_func('auth.trg_setting_tile_dirty()', $b$AND k NOT LIKE 'view.%'$b$, '');
+    WHEN 'local_srid_no_taiwan' THEN PERFORM pg_temp.break_func('core.local_srid_at(double precision, double precision)',
+      'WHEN p_lon BETWEEN 118.0', 'WHEN false AND p_lon BETWEEN 118.0');
+    WHEN 'area_planar' THEN PERFORM pg_temp.break_func('core.area_m(geometry)',
+      'ST_Area(ST_Transform(p_geom, 4326)::geography)', 'ST_Area(ST_Transform(p_geom, 4326))');
+    WHEN 'local_crs_any' THEN PERFORM pg_temp.break_func('core.local_crs_ok(integer)',
+      'SELECT p IN (3826, 3828)', 'SELECT true OR p IN (3826, 3828)');
     WHEN 'signup_tables_readable' THEN EXECUTE 'GRANT SELECT ON auth.signup_application, auth.signup_invite TO fgis_app';
     WHEN 'email_direct_ok' THEN PERFORM pg_temp.break_func('auth.trg_email_confirmed_only()',
       $b$RAISE EXCEPTION 'email 要經過確認信才能設定' USING ERRCODE = 'insufficient_privilege';$b$, 'NULL;');
@@ -10772,6 +10781,78 @@ BEGIN
     format('api.map_home()＝%s；改 view.home_zoom 後要求重做 %s（應 false）', h, a1));
 EXCEPTION WHEN OTHERS THEN
   INSERT INTO t_result VALUES (334, '起始位置的系統參數', false, SQLERRM);
+END $$;
+
+-- 335. 平面運算的當地投影（0130）：臺灣（含金門、馬祖）3826，其他地方所在的 UTM 帶；不論輸入是 3826 還是 4326
+DO $$
+DECLARE r text;
+BEGIN
+  IF to_regprocedure('core.local_srid(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (335, '當地投影', NULL, '0130 還沒套用'); RETURN;
+  END IF;
+  SELECT string_agg(format('%s=%s', n, core.local_srid(g)), '、' ORDER BY n) INTO r FROM (VALUES
+    ('1台中', ST_SetSRID(ST_MakePoint(120.6869, 24.1373), 4326)),
+    ('2台中3826', ST_SetSRID(ST_MakePoint(217000, 2670000), 3826)),
+    ('3金門', ST_SetSRID(ST_MakePoint(118.32, 24.44), 4326)),
+    ('4東京', ST_SetSRID(ST_MakePoint(139.69, 35.69), 4326)),
+    ('5倫敦', ST_SetSRID(ST_MakePoint(-0.12, 51.5), 4326)),
+    ('6雪梨', ST_SetSRID(ST_MakePoint(151.2, -33.87), 4326))) v(n, g);
+  INSERT INTO t_result VALUES (335, '當地投影：臺灣 3826、其他地方 UTM 帶',
+    r = '1台中=3826、2台中3826=3826、3金門=3826、4東京=32654、5倫敦=32630、6雪梨=32756', r);
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (335, '當地投影', false, SQLERRM);
+END $$;
+
+-- 336. 量測走 geography、往返精度（0130；決策紀錄第 1 條 2026-12-02 精度實測）：
+--      台中 20×15 m 的面（3826 畫）geography 面積 300.052、周長 70.006；同一個面轉 4326 量一樣；
+--      3826 → 4326 → 3826 往返，1,000 個點最大誤差小於 0.01 mm；經緯度小數 8 位寫出再讀回，誤差小於 1 cm
+DO $$
+DECLARE g3 geometry; g4 geometry; a3 float8; a4 float8; p3 float8; rt float8; r8 float8;
+BEGIN
+  IF to_regprocedure('core.area_m(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (336, '量測與往返精度', NULL, '0130 還沒套用'); RETURN;
+  END IF;
+  g3 := ST_MakeEnvelope(217000, 2670000, 217020, 2670015, 3826);
+  g4 := ST_Transform(g3, 4326);
+  a3 := core.area_m(g3); a4 := core.area_m(g4); p3 := core.perim_m(g3);
+  SELECT max(ST_Distance(p, ST_Transform(ST_Transform(p, 4326), 3826))),
+         max(ST_Distance(p, ST_Transform(ST_GeomFromText(ST_AsText(ST_Transform(p, 4326), 8), 4326), 3826)))
+    INTO rt, r8
+  FROM (SELECT ST_SetSRID(ST_MakePoint(160000 + random() * 200000, 2420000 + random() * 380000), 3826) p
+        FROM generate_series(1, 1000)) s;
+  INSERT INTO t_result VALUES (336, '量測走 geography；往返精度在公分內',
+    abs(a3 - 300.052) < 0.01 AND abs(a4 - a3) < 1e-6 AND abs(p3 - 70.006) < 0.002
+      AND abs(core.len_m(ST_Boundary(g3)) - p3) < 1e-6 AND rt < 1e-5 AND r8 < 0.01,
+    format('面積 %s／%s（應 300.052）、周長 %s（應 70.006）、往返最大 %s m、小數 8 位最大 %s m',
+           round(a3::numeric, 4), round(a4::numeric, 4), round(p3::numeric, 4), rt, round(r8::numeric, 5)));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (336, '量測與往返精度', false, SQLERRM);
+END $$;
+
+-- 337. 帳號的當地坐標系統（0130）：NULL、3826、3828、UTM 各帶可以；4326、3857、UTM 以外的代碼擋下
+DO $$
+DECLARE u bigint; okv int := 0; bad int := 0; v int;
+BEGIN
+  IF to_regprocedure('core.local_crs_ok(integer)') IS NULL THEN
+    INSERT INTO t_result VALUES (337, '帳號的當地坐標系統', NULL, '0130 還沒套用'); RETURN;
+  END IF;
+  SELECT id INTO u FROM auth.app_user ORDER BY id LIMIT 1;
+  IF u IS NULL THEN
+    INSERT INTO t_result VALUES (337, '帳號的當地坐標系統', NULL, '沒有帳號'); RETURN;
+  END IF;
+  FOREACH v IN ARRAY ARRAY[3826, 3828, 32651, 32760] LOOP
+    BEGIN UPDATE auth.app_user SET local_srid = v WHERE id = u; okv := okv + 1;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  UPDATE auth.app_user SET local_srid = NULL WHERE id = u;
+  FOREACH v IN ARRAY ARRAY[4326, 3857, 32661, 32600] LOOP
+    BEGIN UPDATE auth.app_user SET local_srid = v WHERE id = u;
+    EXCEPTION WHEN check_violation THEN bad := bad + 1; END;
+  END LOOP;
+  INSERT INTO t_result VALUES (337, '帳號的當地坐標系統：只收 3826、3828、UTM 各帶',
+    okv = 4 AND bad = 4, format('可以的 %s／4、擋下的 %s／4', okv, bad));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (337, '帳號的當地坐標系統', false, SQLERRM);
 END $$;
 
 -- ok 為 NULL＝無法驗證（不算通過）

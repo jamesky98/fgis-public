@@ -9784,6 +9784,9 @@ about.home.fVectorT:
 about.home.fVector:
   en: "Loaded vector files such as Shapefile and DXF can be edited directly: reshape, move, copy, split and join lines, with an attribute table below for searching, filtering and filling columns. Changes are saved automatically in your browser; export to a file when you are done."
   text: "讀入的 Shapefile、DXF 等向量檔也能直接編輯：改形狀、移動、複製、拆合線段，下方的屬性表可以搜尋、篩選、整欄填值。改的內容會自動存在你的瀏覽器，改完再輸出成檔案。"
+about.nameNote:
+  en: "This project is not affiliated with the \"FGIS\" geographic information system of the Forestry and Nature Conservation Agency (Ministry of Agriculture, Taiwan), nor is it an extension or official version of it. The f in fGIS stands for Feature."
+  text: "本專案與農業部林業及自然保育署的「FGIS」地理資訊系統無關，不是它的延伸或官方版本；fGIS 的 f 是圖徵（Feature）。"
 about.home.link:
   en: "Back to the About home"
   text: "回到關於頁的首頁"

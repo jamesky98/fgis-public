@@ -8,6 +8,9 @@ fGIS 是一套以「圖徵（feature）」為核心的 Web 地圖系統：在網
 
 **示範網址**：<https://map.fgis.win/>（試作資料，範圍是原臺中市 8 區；訪客可以看地圖，查屬性與編輯要登入。功能介紹與操作說明在網站的「關於」頁）
 
+> **名稱說明**：本專案與農業部林業及自然保育署的「FGIS」地理資訊系統無關，不是它的延伸或官方版本；fGIS 的 f 是圖徵（Feature）。
+> This project is not affiliated with the "FGIS" geographic information system of the Forestry and Nature Conservation Agency (Ministry of Agriculture, Taiwan), nor is it an extension or official version of it. The f in fGIS stands for Feature.
+
 ## 目的
 
 這個專案的目的是**技術的研究與交流**：

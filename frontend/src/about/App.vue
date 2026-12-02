@@ -154,12 +154,14 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', applyHash))
         </section>
       </div>
       <p class="muted pt-4">{{ t('about.home.more') }}</p>
+      <p class="name-note" data-testid="about-name-note">{{ t('about.nameNote') }}</p>
     </main>
 
     <!-- 專案介紹 -->
     <main v-else-if="tab === 'intro'" class="page space-y-3" data-testid="about-intro">
       <h2>{{ t('about.nav.intro') }}</h2>
       <p>{{ t('about.home.lead') }}</p>
+      <p class="name-note">{{ t('about.nameNote') }}</p>
       <h3>{{ t('about.intro.purposeH') }}</h3>
       <p>{{ t('about.intro.purpose') }}</p>
       <ol class="list-decimal space-y-1 pl-5">
@@ -359,5 +361,6 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', applyHash))
   .help { grid-template-columns: minmax(0, 1fr); }
   .toc { position: static; flex-direction: row; flex-wrap: wrap; }
 }
+.name-note { margin-top: 1rem; border-left: 3px solid var(--a-line); padding-left: 0.6rem; font-size: 0.8rem; color: var(--a-muted); }
 .updated { border-top: 1px solid var(--a-line); padding-top: 0.75rem; font-size: 0.75rem; color: var(--a-muted); }
 </style>
