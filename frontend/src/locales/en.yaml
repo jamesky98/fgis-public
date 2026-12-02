@@ -6698,7 +6698,7 @@ about.license.p1:
 about.license.p2:
   text: "You may use, modify and distribute it free of charge. If you make a modified version available to users over a network, you must offer the complete modified source code to all of them."
 about.license.p3:
-  text: "Additional terms under section 7 of the license: the \"fGIS\" mark and the source code link shown on screen must be preserved. The \"fGIS\" name and logo are not licensed."
+  text: "Additional terms under section 7 of the license: the \"fGIS\" mark and the source code link shown on screen must be preserved, and modified versions must be marked as modified and may not pose as an official version of this project."
 about.license.p4:
   text: "For uses where you do not want to publish your modified source code (for example a closed commercial service), a commercial license is available: {contact}."
 about.license.source:

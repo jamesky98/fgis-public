@@ -25,9 +25,12 @@ This program is licensed under the GNU Affero General Public License version 3 o
    Section 7(b): the "fGIS" mark and the source code link shown on screen (the fGIS logo before the page title, the "About and
    source code" menu at the upper right of the title bar (the circled question mark button with its "About" and "Public source code" items), and the software license section of the About page) must be preserved
    in modified versions, and the source code link must point to the source code of the modified version.
-2. 第 7 條第 (e) 款：「fGIS」名稱與圖示不在授權範圍內；修改後的版本不得以「fGIS」作為產品或服務名稱，但可以說明「以 fGIS 為基礎」。
-   Section 7(e): this license does not grant rights to the "fGIS" name or logo. Modified versions may not use "fGIS" as the name of
-   a product or service, but may state that they are based on fGIS.
+2. 第 7 條第 (c) 款：修改後的版本必須標示為修改版，並與原版區別；不得表示或暗示為本專案的官方版本，或由原著作權人背書。
+   （著作權人不主張「fGIS」名稱的專用權：在本專案之前已有其他系統使用這個名稱，見本檔開頭的名稱說明。）
+   Section 7(c): modified versions must be marked as modified and distinguished from the original. They may not state or imply
+   that they are an official version of this project or are endorsed by the original copyright holder.
+   (The copyright holder does not claim exclusive rights to the name "fGIS", which other systems used before this project;
+   see the name note at the top of this file.)
 
 ## 3. 夾帶的第三方資料／Third-party data included in this repository
 

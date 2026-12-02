@@ -144,7 +144,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\scripts\install.ps1
 
 - 程式：**GNU Affero General Public License v3.0 only**（`AGPL-3.0-only`），全文見 [LICENSE](LICENSE)。
   修改後的版本放在網路上給人使用時，必須把修改後的完整原始碼提供給使用者。
-- 附加條件（AGPL 第 7 條）：畫面上的「fGIS」標示與原始碼連結要保留；「fGIS」名稱不在授權範圍內。詳見 [NOTICE.md](NOTICE.md)。
+- 附加條件（AGPL 第 7 條）：畫面上的「fGIS」標示與原始碼連結要保留；修改版要標示為修改版，不得冒充本專案的官方版本。詳見 [NOTICE.md](NOTICE.md)。
 - **商用授權**：不想公開修改後原始碼的使用方式（例如封閉的商用服務），可以向著作權人取得商用授權，請來信 jamesky98@gmail.com。
 - 地圖資料不包含在本程式內；營運網站時的資料來源與授權顯示在網站的「關於」頁。程式內夾帶的少量第三方資料見 [NOTICE.md](NOTICE.md)。
 
