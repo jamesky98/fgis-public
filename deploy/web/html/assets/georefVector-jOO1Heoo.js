@@ -1,0 +1,1 @@
+export{t as boxOf,n as mapGeometry,r as planeFeatures,i as transformedFeatures,a as vectorMetaOf,o as vectorSubjectOf}from"./georefVector-fpS3Y4HV.js";

@@ -9724,9 +9724,207 @@ about.menuAbout:
 about.sourceCode:
   en: "Public source code"
   text: "公開原始碼"
-about.title:
-  en: "About this site"
-  text: "關於這個網站"
+about.siteName:
+  en: "fGIS Feature Web GIS"
+  text: "fGIS 圖徵 Web GIS"
+about.tagline:
+  en: "A feature-centric web GIS"
+  text: "一套以圖徵為核心的 Web 地圖系統"
+about.home.tab:
+  en: "Home"
+  text: "回首頁"
+about.home.features:
+  en: "Features"
+  text: "功能特色"
+about.home.fBrowseT:
+  en: "Map browsing"
+  text: "地圖瀏覽"
+about.home.fBrowse:
+  en: "Open the page to view the map, no sign-in needed. Landmarks, buildings, roads, water and boundaries are separate layers you can switch on and off, over the basemap of your choice."
+  text: "打開網頁就能看地圖，不用登入。地標、建物、道路、水系、界線分圖層顯示，可以自己開關、選底圖。"
+about.home.fScaleT:
+  en: "Changes with the scale"
+  text: "依比例尺自動切換"
+about.home.fScale:
+  en: "Zoomed out you see key landmarks and single-line roads; zoom in for building footprints, road areas and more names. The database works out when each feature appears from its density, so the map never gets crowded."
+  text: "縮小時看重要地標與單線道路，放大後換成建物面、道路面與更多名稱。出現的級別依密度由資料庫算好，畫面不會擠成一團。"
+about.home.fSearchT:
+  en: "Search and attributes"
+  text: "搜尋與查屬性"
+about.home.fSearch:
+  en: "Type part of a name to list matching landmarks, roads and villages. Sign in and click a feature to see its name, class, attributes and lifespan."
+  text: "輸入名稱的一部分就列出符合的地標、道路、村里；登入後點圖徵，就能看名稱、分類、屬性與存在時間。"
+about.home.fEditT:
+  en: "Attribute editing"
+  text: "屬性編輯"
+about.home.fEdit:
+  en: "Select a feature and edit its name, English name, status, lifespan and class in the side panel. The attribute fields follow the class automatically, and its shapes are managed in the same panel."
+  text: "點選圖徵後，右側面板就能改名稱、英文名稱、狀態、存在時間與分類；分類的屬性欄位依分類自動列出，形狀也在同一個面板管理。"
+about.home.fRelationT:
+  en: "Feature relations"
+  text: "圖徵的關係"
+about.home.fRelation:
+  en: "Which building a landmark is located in, which buildings make up a department store (a group), and the history before and after a split or merge are all stored as relations between features, which you can view and edit in the panel."
+  text: "地標坐落於哪一棟建物、一個百貨由哪幾棟大樓組成（Group）、拆分合併前後的歷史，都記成圖徵之間的關係，在面板上直接看、直接改。"
+about.home.fGeorefT:
+  en: "Reference image georeferencing"
+  text: "參考影像對位"
+about.home.fGeoref:
+  en: "Load a scanned map or aerial photo into a temporary layer, then click the image on the left and the map on the right to pair control points. Georeference it with TPS, affine and other methods, with a check for misplaced points. The image is processed only in your browser and never uploaded; the result can be saved to the system or exported for others."
+  text: "把掃描圖或航照讀進臨時圖層，左邊點影像、右邊點地圖配成控制點，就能用 TPS、仿射等方法對位，還會檢查點錯的控制點。影像只在你的瀏覽器處理，不會上傳；定位結果可以存進系統或匯出給其他人。"
+about.home.fTempT:
+  en: "Temporary layers"
+  text: "臨時圖層"
+about.home.fTemp:
+  en: "Reference images and loaded vector files go into temporary layers over the main map as a tracing base. Each layer can be switched on or off and its transparency adjusted, so you can compare with the features underneath as you trace."
+  text: "參考影像、讀入的向量檔放在臨時圖層，疊在主地圖上當描繪的底圖；每一層可以開關、調透明度，邊描繪邊對照下面的圖徵。"
+about.home.fVectorT:
+  en: "Vector file editing"
+  text: "向量檔編輯"
+about.home.fVector:
+  en: "Loaded vector files such as Shapefile and DXF can be edited directly: reshape, move, copy, split and join lines, with an attribute table below for searching, filtering and filling columns. Changes are saved automatically in your browser; export to a file when you are done."
+  text: "讀入的 Shapefile、DXF 等向量檔也能直接編輯：改形狀、移動、複製、拆合線段，下方的屬性表可以搜尋、篩選、整欄填值。改的內容會自動存在你的瀏覽器，改完再輸出成檔案。"
+about.home.link:
+  en: "Back to the About home"
+  text: "回到關於頁的首頁"
+about.home.lead:
+  en: "Browse, search and edit buildings, landmarks, roads, water and other features on the web, with every feature’s classification, attributes, relations and history kept in the database."
+  text: "在網頁上瀏覽、查詢、編輯建物、地標、道路、水系等地物，並把每一筆圖徵的分類、屬性、關係與歷史都保存在資料庫裡。"
+about.home.c1t:
+  en: "Feature-centric"
+  text: "以圖徵為核心"
+about.home.c1:
+  en: "Geometry is stored apart from features, so one feature can have points, lines and areas at once; history is never deleted."
+  text: "幾何與圖徵分開存放，一個圖徵可以同時有點、線、面；歷史不刪除。"
+about.home.c2t:
+  en: "One source of truth"
+  text: "資料庫是唯一真相"
+about.home.c2:
+  en: "Display rules live in the database; vector tiles and OGC services read the same data."
+  text: "顯示規則寫在資料庫，向量圖磚與 OGC 服務讀同一份資料。"
+about.home.c3t:
+  en: "Open source"
+  text: "開放原始碼"
+about.home.c3:
+  en: "The code and deployment are fully public, for technical research and exchange."
+  text: "程式與部署方式完整公開，用於技術的研究與交流。"
+about.home.more:
+  en: "Use the bar above for the project introduction, user guide, data sources and licenses."
+  text: "點上方的項目，看專案介紹、操作說明、資料來源與授權。"
+about.nav.intro:
+  en: "About the project"
+  text: "專案介紹"
+about.nav.help:
+  en: "User guide"
+  text: "操作說明"
+about.nav.legal:
+  en: "Privacy and terms"
+  text: "隱私權政策及服務條款"
+about.intro.purposeH:
+  en: "Purpose"
+  text: "目的"
+about.intro.purpose:
+  en: "This project is for technical research and exchange:"
+  text: "這個專案的目的是技術的研究與交流："
+about.intro.purpose1:
+  en: "Study how a feature-centric data model works in a web GIS."
+  text: "研究以圖徵為核心的資料模型在 Web GIS 上的做法。"
+about.intro.purpose2:
+  en: "Verify in practice how PostGIS, vector tiles, OGC services and the web front end divide the work and stay consistent."
+  text: "實際驗證 PostGIS、向量圖磚、OGC 服務與網頁前端怎麼分工、怎麼保持一致。"
+about.intro.purpose3:
+  en: "Publish the complete code and deployment to share with people interested in GIS and open source."
+  text: "公開完整的程式與部署方式，和對 GIS、開放原始碼有興趣的人交流。"
+about.intro.featuresH:
+  en: "Features"
+  text: "特色"
+about.intro.f1:
+  en: "Three entry points: map browsing (open to visitors; sign in to see attributes), map editing, and administration."
+  text: "三個入口：地圖瀏覽（訪客可看，登入後查屬性）、地圖編輯、後台設定與管理。"
+about.intro.f2:
+  en: "A custom classification tree that maps to external classifications; a feature can have several classes."
+  text: "自訂分類樹，可對照外部分類；一個圖徵可以有多個分類。"
+about.intro.f3:
+  en: "Features record their lifespan and status, and every change is logged."
+  text: "圖徵記錄存在時間與狀態，所有異動都留下紀錄。"
+about.intro.f4:
+  en: "Editing: snapping, shared-vertex linking, merge and split, groups, reference-image georeferencing, temporary layers, vector import and export."
+  text: "編輯：吸附、共端點連動、合併與拆分、群組、參考影像對位、臨時圖層、向量檔匯入與匯出。"
+about.intro.f5:
+  en: "Administration: classes and attributes, map styles and icons, layers and drawing order, settings, accounts and permissions, language files."
+  text: "後台：分類與屬性欄位、地圖樣式與圖示、圖層與套疊順序、系統參數、帳號與權限、語言檔。"
+about.intro.f6:
+  en: "The interface is in Traditional Chinese and English; data is stored in TWD97 TM2, so areas and distances are in metres."
+  text: "介面有繁體中文與英文；資料以 TWD97 TM2 儲存，面積與距離以公尺計算。"
+about.intro.archH:
+  en: "Architecture"
+  text: "架構"
+about.intro.arch:
+  en: "The front end uses Vue 3 and OpenLayers. All requests pass through nginx for authentication; Martin serves vector tiles, GeoServer serves feature queries, a Node.js back end handles accounts and editing, and all data lives in one PostgreSQL/PostGIS database."
+  text: "前端是 Vue 3 與 OpenLayers；所有請求經過 nginx 統一認證，向量圖磚由 Martin 提供，圖徵查詢由 GeoServer 提供，帳號與編輯由 Node.js 後端處理，資料都在同一個 PostgreSQL／PostGIS 資料庫。"
+about.help.lead:
+  en: "Follow the steps below. The editing and administration chapters need the matching permissions."
+  text: "照下面的步驟操作。編輯與後台的章節需要對應的權限。"
+about.help.start:
+  en: "Getting started"
+  text: "開始使用"
+about.help.start1:
+  en: "You can view the map without signing in: drag to move, and scroll or pinch to zoom. More landmarks and names appear as you zoom in."
+  text: "你不用登入就能看地圖：拖曳就能移動，用滾輪或兩指縮放，放大後會出現更多地標與名稱。"
+about.help.start2:
+  en: "To see a feature’s attributes, sign in first. If you have no account, apply for one or ask an administrator to create it; you can sign in once it is approved."
+  text: "要點圖徵看屬性，你要先登入。還沒有帳號時，可以申請帳號或請管理者幫你建立，核准後就能登入。"
+about.help.start3:
+  en: "The interface is available in Traditional Chinese and English, and you can switch between them."
+  text: "介面有繁體中文與英文兩種語言，你可以切換。"
+about.help.browse:
+  en: "Browsing the map"
+  text: "地圖瀏覽"
+about.help.browse1:
+  en: "Open the layer list and tick or untick layers to show only what you need. As you zoom, points and areas switch automatically by scale."
+  text: "你打開圖層清單，勾選或取消圖層，地圖就只顯示你要的地物；放大縮小時，點與面會依比例尺自動切換。"
+about.help.browse2:
+  en: "Type part of a name in the search box to list matching features; click one and the map moves to it."
+  text: "你在搜尋框輸入名稱的一部分，就會列出符合的圖徵；點其中一筆，地圖就會移過去。"
+about.help.browse3:
+  en: "After signing in, click a feature to see its name, class, attributes and lifespan. Where several features overlap, a list appears so you can pick one."
+  text: "登入後點地圖上的圖徵，畫面就會顯示它的名稱、分類、屬性與存在時間；同一個位置有好幾筆時，會先列出清單讓你選。"
+about.help.edit:
+  en: "Editing the map"
+  text: "地圖編輯"
+about.help.edit1:
+  en: "With editing permission, open the editor (/edit/), select a feature, and change its name, class, status and attributes in the panel. Nothing is written until you save."
+  text: "有編輯權限時，你進入編輯頁（/edit/），點選圖徵後就能在面板改名稱、分類、狀態與屬性，按儲存才會寫入。"
+about.help.edit2:
+  en: "When you reshape, vertices snap to nearby features and shared vertices move together. You can also cut, join, merge or split shapes."
+  text: "你改形狀時，頂點會吸附到附近的圖徵，相鄰圖徵共用的端點會一起移動；也可以截斷、接合、合併或拆開形狀。"
+about.help.edit3:
+  en: "You can load vector files and reference images, georeference them with control points, and trace over them. You can also export features or temporary layers to files."
+  text: "你可以讀入向量檔、放上參考影像並用控制點對位，當作描繪的底圖；也可以把圖徵或臨時圖層匯出成檔案。"
+about.help.admin:
+  en: "Administration"
+  text: "後台管理"
+about.help.admin1:
+  en: "With administrator permission, open the admin pages (/admin/) to find tabs for classes and attributes, layers and drawing order, map styles and icons, settings and language files."
+  text: "有管理權限時，你進入後台（/admin/），就會看到分類與屬性欄位、圖層與套疊順序、地圖樣式與圖示、系統參數、語言檔等分頁。"
+about.help.admin2:
+  en: "Change colours or line widths on the Styles tab and they apply when the map is reloaded. Change tolerances such as the snapping distance under Settings; they take effect when the editor is reloaded."
+  text: "你在「樣式」分頁改顏色或線寬，地圖重新整理後就會套用；在「系統參數」改吸附距離等容許誤差，編輯頁重新整理後生效。"
+about.help.admin3:
+  en: "System administrators can create accounts, approve applications and set permissions on the Accounts and Groups tabs."
+  text: "系統管理者可以在「帳號」「群組」分頁建立帳號、核准申請、設定權限。"
+about.help.faq:
+  en: "FAQ"
+  text: "常見問題"
+about.help.faq1:
+  en: "Nothing happens when you click a feature: check that you are signed in. Visitors can only view the map."
+  text: "點了圖徵沒有反應：先確認你已經登入，訪客只能看地圖。"
+about.help.faq2:
+  en: "A change does not show on the map yet: tiles are rebuilt in the background, so wait a moment and reload."
+  text: "剛改的資料地圖上還沒出現：圖磚會在背景重做，稍等一下再重新整理。"
+about.help.faq3:
+  en: "Found an error in the data: please report it using the contact in Software license."
+  text: "發現資料有錯：歡迎用「程式授權」裡的聯絡方式回報。"
 about.backToMap:
   en: "Back to the map"
   text: "回地圖"

@@ -76,6 +76,8 @@ done
 allow=()
 [ -n "$me_mail" ] && allow+=("$me_mail")
 [ -n "$me_name" ] && allow+=("github.com/$me_name/fgis-public")
+# 示範網址（使用者 2026-12-02 決定公開）：同樣只在這三個檔放行，程式與其他文件裡出現照樣列出
+allow+=("https://map.fgis.win/")
 strip_allowed() {   # 讀「檔案:行號:內容」，公開檔裡拿掉放行字串後還符合樣式的才留下
   local re=$1 line file rest a
   while IFS= read -r line; do

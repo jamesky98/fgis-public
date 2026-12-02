@@ -6519,8 +6519,140 @@ about.menuAbout:
   text: "About"
 about.sourceCode:
   text: "Public source code"
-about.title:
-  text: "About this site"
+about.siteName:
+  text: "fGIS Feature Web GIS"
+about.tagline:
+  text: "A feature-centric web GIS"
+about.home.tab:
+  text: "Home"
+about.home.features:
+  text: "Features"
+about.home.fBrowseT:
+  text: "Map browsing"
+about.home.fBrowse:
+  text: "Open the page to view the map, no sign-in needed. Landmarks, buildings, roads, water and boundaries are separate layers you can switch on and off, over the basemap of your choice."
+about.home.fScaleT:
+  text: "Changes with the scale"
+about.home.fScale:
+  text: "Zoomed out you see key landmarks and single-line roads; zoom in for building footprints, road areas and more names. The database works out when each feature appears from its density, so the map never gets crowded."
+about.home.fSearchT:
+  text: "Search and attributes"
+about.home.fSearch:
+  text: "Type part of a name to list matching landmarks, roads and villages. Sign in and click a feature to see its name, class, attributes and lifespan."
+about.home.fEditT:
+  text: "Attribute editing"
+about.home.fEdit:
+  text: "Select a feature and edit its name, English name, status, lifespan and class in the side panel. The attribute fields follow the class automatically, and its shapes are managed in the same panel."
+about.home.fRelationT:
+  text: "Feature relations"
+about.home.fRelation:
+  text: "Which building a landmark is located in, which buildings make up a department store (a group), and the history before and after a split or merge are all stored as relations between features, which you can view and edit in the panel."
+about.home.fGeorefT:
+  text: "Reference image georeferencing"
+about.home.fGeoref:
+  text: "Load a scanned map or aerial photo into a temporary layer, then click the image on the left and the map on the right to pair control points. Georeference it with TPS, affine and other methods, with a check for misplaced points. The image is processed only in your browser and never uploaded; the result can be saved to the system or exported for others."
+about.home.fTempT:
+  text: "Temporary layers"
+about.home.fTemp:
+  text: "Reference images and loaded vector files go into temporary layers over the main map as a tracing base. Each layer can be switched on or off and its transparency adjusted, so you can compare with the features underneath as you trace."
+about.home.fVectorT:
+  text: "Vector file editing"
+about.home.fVector:
+  text: "Loaded vector files such as Shapefile and DXF can be edited directly: reshape, move, copy, split and join lines, with an attribute table below for searching, filtering and filling columns. Changes are saved automatically in your browser; export to a file when you are done."
+about.home.link:
+  text: "Back to the About home"
+about.home.lead:
+  text: "Browse, search and edit buildings, landmarks, roads, water and other features on the web, with every feature’s classification, attributes, relations and history kept in the database."
+about.home.c1t:
+  text: "Feature-centric"
+about.home.c1:
+  text: "Geometry is stored apart from features, so one feature can have points, lines and areas at once; history is never deleted."
+about.home.c2t:
+  text: "One source of truth"
+about.home.c2:
+  text: "Display rules live in the database; vector tiles and OGC services read the same data."
+about.home.c3t:
+  text: "Open source"
+about.home.c3:
+  text: "The code and deployment are fully public, for technical research and exchange."
+about.home.more:
+  text: "Use the bar above for the project introduction, user guide, data sources and licenses."
+about.nav.intro:
+  text: "About the project"
+about.nav.help:
+  text: "User guide"
+about.nav.legal:
+  text: "Privacy and terms"
+about.intro.purposeH:
+  text: "Purpose"
+about.intro.purpose:
+  text: "This project is for technical research and exchange:"
+about.intro.purpose1:
+  text: "Study how a feature-centric data model works in a web GIS."
+about.intro.purpose2:
+  text: "Verify in practice how PostGIS, vector tiles, OGC services and the web front end divide the work and stay consistent."
+about.intro.purpose3:
+  text: "Publish the complete code and deployment to share with people interested in GIS and open source."
+about.intro.featuresH:
+  text: "Features"
+about.intro.f1:
+  text: "Three entry points: map browsing (open to visitors; sign in to see attributes), map editing, and administration."
+about.intro.f2:
+  text: "A custom classification tree that maps to external classifications; a feature can have several classes."
+about.intro.f3:
+  text: "Features record their lifespan and status, and every change is logged."
+about.intro.f4:
+  text: "Editing: snapping, shared-vertex linking, merge and split, groups, reference-image georeferencing, temporary layers, vector import and export."
+about.intro.f5:
+  text: "Administration: classes and attributes, map styles and icons, layers and drawing order, settings, accounts and permissions, language files."
+about.intro.f6:
+  text: "The interface is in Traditional Chinese and English; data is stored in TWD97 TM2, so areas and distances are in metres."
+about.intro.archH:
+  text: "Architecture"
+about.intro.arch:
+  text: "The front end uses Vue 3 and OpenLayers. All requests pass through nginx for authentication; Martin serves vector tiles, GeoServer serves feature queries, a Node.js back end handles accounts and editing, and all data lives in one PostgreSQL/PostGIS database."
+about.help.lead:
+  text: "Follow the steps below. The editing and administration chapters need the matching permissions."
+about.help.start:
+  text: "Getting started"
+about.help.start1:
+  text: "You can view the map without signing in: drag to move, and scroll or pinch to zoom. More landmarks and names appear as you zoom in."
+about.help.start2:
+  text: "To see a feature’s attributes, sign in first. If you have no account, apply for one or ask an administrator to create it; you can sign in once it is approved."
+about.help.start3:
+  text: "The interface is available in Traditional Chinese and English, and you can switch between them."
+about.help.browse:
+  text: "Browsing the map"
+about.help.browse1:
+  text: "Open the layer list and tick or untick layers to show only what you need. As you zoom, points and areas switch automatically by scale."
+about.help.browse2:
+  text: "Type part of a name in the search box to list matching features; click one and the map moves to it."
+about.help.browse3:
+  text: "After signing in, click a feature to see its name, class, attributes and lifespan. Where several features overlap, a list appears so you can pick one."
+about.help.edit:
+  text: "Editing the map"
+about.help.edit1:
+  text: "With editing permission, open the editor (/edit/), select a feature, and change its name, class, status and attributes in the panel. Nothing is written until you save."
+about.help.edit2:
+  text: "When you reshape, vertices snap to nearby features and shared vertices move together. You can also cut, join, merge or split shapes."
+about.help.edit3:
+  text: "You can load vector files and reference images, georeference them with control points, and trace over them. You can also export features or temporary layers to files."
+about.help.admin:
+  text: "Administration"
+about.help.admin1:
+  text: "With administrator permission, open the admin pages (/admin/) to find tabs for classes and attributes, layers and drawing order, map styles and icons, settings and language files."
+about.help.admin2:
+  text: "Change colours or line widths on the Styles tab and they apply when the map is reloaded. Change tolerances such as the snapping distance under Settings; they take effect when the editor is reloaded."
+about.help.admin3:
+  text: "System administrators can create accounts, approve applications and set permissions on the Accounts and Groups tabs."
+about.help.faq:
+  text: "FAQ"
+about.help.faq1:
+  text: "Nothing happens when you click a feature: check that you are signed in. Visitors can only view the map."
+about.help.faq2:
+  text: "A change does not show on the map yet: tiles are rebuilt in the background, so wait a moment and reload."
+about.help.faq3:
+  text: "Found an error in the data: please report it using the contact in Software license."
 about.backToMap:
   text: "Back to the map"
 about.nav.sources:
