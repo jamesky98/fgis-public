@@ -6777,3 +6777,11 @@ srv.attributionNotEnabled:
   text: "Data source attribution is not enabled"
 layers.landmarkSites:
   text: "Areas"
+mapMenu.latLon:
+  text: "Latitude, longitude"
+mapMenu.clickToCopy:
+  text: "Click to copy"
+mapMenu.copied:
+  text: "Copied"
+mapMenu.copyFailed:
+  text: "Could not copy. Your browser blocked clipboard access."

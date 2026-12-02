@@ -5,6 +5,7 @@
 import { filledGroups, queryAttrs, type ClassAttrs } from '@/shared/attrs'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import MapView, { type PickedFeature } from '@/shared/components/MapView.vue'
+import MapContextMenu from '@/shared/components/MapContextMenu.vue'
 import LoginDialog from '@/shared/components/LoginDialog.vue'
 import AppLogo from '@/shared/components/AppLogo.vue'
 import SiteLinks from '@/shared/components/SiteLinks.vue'
@@ -536,6 +537,8 @@ async function showFeature(target: PickedFeature) {
       <MapView v-else ref="mapView" :map-style="mapStyle" :visible="visible" :extra-visible="extraOn" :basemap="basemap" :sensitive="can(auth.user.value, 'view_r')" @pick="onPick" @zoom="(z) => (zoom = z)" @view="onView" @match-pick="onMatchPick" />
       <!-- GPS 定位（開發期程第 10 項）：縮放按鈕正下方 -->
       <GeoLocate v-if="mapStyle && !loadError" :get-map="() => mapView?.getMap()" />
+      <!-- 右鍵選單（複製經緯度、當地坐標）與中鍵平移（使用者 2026-12-02） -->
+      <MapContextMenu v-if="mapStyle && !loadError" :get-map="() => mapView?.getMap()" />
       <FilterPanel v-if="filterMounted && mapStyle" v-show="filterOpen" ref="filterPanel" v-model:map-only="mapFilter.mapOnly.value"
                    class="absolute top-3 left-3 z-20 max-h-[70%] w-80 max-w-[calc(100%-1.5rem)]"
                    :edit="false" :can-attrs="canQuery(user)" :get-view="filterView" :map-status="mapFilter.text.value"

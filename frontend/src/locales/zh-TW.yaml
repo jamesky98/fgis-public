@@ -10111,3 +10111,15 @@ srv.attributionNotEnabled:
 layers.landmarkSites:
   en: "Areas"
   text: "區塊範圍"
+mapMenu.latLon:
+  en: "Latitude, longitude"
+  text: "緯度, 經度"
+mapMenu.clickToCopy:
+  en: "Click to copy"
+  text: "點一下複製"
+mapMenu.copied:
+  en: "Copied"
+  text: "已複製"
+mapMenu.copyFailed:
+  en: "Could not copy. Your browser blocked clipboard access."
+  text: "無法複製：瀏覽器不允許存取剪貼簿"
