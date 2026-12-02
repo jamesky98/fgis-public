@@ -3,10 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>圖徵向量地圖｜關於</title>
+    <title>fGIS 圖徵 Web GIS｜關於：專案介紹與操作說明</title>
+    <meta name="description" content="fGIS 圖徵 Web GIS 的專案介紹與操作說明：以圖徵為核心的開放原始碼 Web 地圖系統，支援屬性與關係編輯、臨時圖層、參考影像對位與向量檔編輯。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="fGIS 圖徵 Web GIS" />
+    <meta property="og:title" content="fGIS 圖徵 Web GIS｜專案介紹與操作說明" />
+    <meta property="og:description" content="fGIS 圖徵 Web GIS 的專案介紹與操作說明：以圖徵為核心的開放原始碼 Web 地圖系統，支援屬性與關係編輯、臨時圖層、參考影像對位與向量檔編輯。" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- 給搜尋引擎與沒有 JavaScript 的讀者：程式載入後整段換成關於頁（Vue 掛載時取代 #app 的內容） -->
+      <main style="max-width:52rem;margin:0 auto;padding:2rem 1.25rem;font-family:sans-serif;line-height:1.8">
+        <h1>fGIS 圖徵 Web GIS</h1>
+        <p>f is for Feature, Future, and Fun. 一套以圖徵為核心的開放原始碼 Web 地圖系統：在網頁上瀏覽、查詢、編輯建物、地標、道路、水系等地物，並把每一筆圖徵的分類、屬性、關係與歷史都保存在資料庫裡。目的是技術的研究與交流。</p>
+        <h2>功能特色</h2>
+        <ul>
+          <li>地圖瀏覽：不用登入就能看地圖，地標、建物、道路、水系、界線分圖層開關。</li>
+          <li>依比例尺自動切換：縮小看重要地標與單線道路，放大換成建物面與更多名稱。</li>
+          <li>搜尋與查屬性：輸入名稱的一部分就列出符合的圖徵，登入後點圖徵看屬性。</li>
+          <li>屬性編輯與圖徵的關係：分類、屬性欄位、坐落於、Group 與歷史。</li>
+          <li>臨時圖層：參考影像對位、讀入 Shapefile、DXF 等向量檔並直接編輯。</li>
+        </ul>
+        <p>本專案與農業部林業及自然保育署的「FGIS」、美國威斯康辛州自然資源廳的「Forestry GIS（fGIS）」都無關。</p>
+        <p><a href="/">開啟地圖</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/about/main.ts"></script>
   </body>
 </html>

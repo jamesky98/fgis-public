@@ -3,8 +3,8 @@
 fGIS（圖徵 Web GIS）
 Copyright (C) 2026 許展祥
 
-名稱說明：本專案與農業部林業及自然保育署的「FGIS」地理資訊系統無關，不是它的延伸或官方版本；fGIS 的 f 是圖徵（Feature）。
-This project is not affiliated with the "FGIS" geographic information system of the Forestry and Nature Conservation Agency (Ministry of Agriculture, Taiwan), nor is it an extension or official version of it. The f in fGIS stands for Feature.
+名稱說明：本專案與農業部林業及自然保育署的「FGIS」地理資訊系統、美國威斯康辛州自然資源廳（Wisconsin DNR）的「Forestry GIS（fGIS）」都無關，不是它們的延伸或官方版本；fGIS 的 f 是圖徵（Feature）。
+This project is not affiliated with the "FGIS" geographic information system of the Forestry and Nature Conservation Agency (Ministry of Agriculture, Taiwan) or with "Forestry GIS (fGIS)" by the Wisconsin Department of Natural Resources, nor is it an extension or official version of either. The f in fGIS stands for Feature.
 
 ## 1. 授權
 
