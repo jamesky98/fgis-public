@@ -12,14 +12,12 @@ import type { Geometry as OlGeometry } from 'ol/geom'
 import { containsExtent, type Extent } from 'ol/extent'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
 import type { ImportEncoding, ImportFC, ImportField, ImportResult, ImportSrs } from '@/shared/edit/api'
+import { planeSridOf, sridLabel } from '@/shared/map/localCoord'
+import { mapDistance } from '@/shared/map/geodesic'
 import type { Pt } from './georef'
 
-export const SRS_OPTIONS: { value: ImportSrs; label: string }[] = [
-  { value: 3826, label: 'TWD97 TM2' + t('common.paren', { text: 'EPSG:3826' }) },
-  { value: 4326, label: t('edit.vector.twd97LongitudeLatitudeEpsg4326') },
-  { value: 3828, label: 'TWD67 TM2' + t('common.paren', { text: 'EPSG:3828' }) },
-  { value: 'local', label: t('edit.georef.noCoordinatesLocalCoordinates') },
-]
+/** 讀入時選的坐標系統的名稱 */
+const srsLabel = (s: ImportSrs) => (s === 'local' ? t('edit.georef.noCoordinatesLocalCoordinates') : s === 4326 ? t('edit.vector.twd97LongitudeLatitudeEpsg4326') : sridLabel(s))
 export const ENCODING_OPTIONS: { value: ImportEncoding; label: string }[] = [
   { value: 'auto', label: t('edit.georefExport.auto') },
   { value: 'big5', label: 'Big5' },
@@ -87,13 +85,17 @@ export type TempLayer = {
   sha256: string
   /** 有位置嗎：本地坐標的是 false（source 是空的、不加到主地圖） */
   located: boolean
-  /** 平面坐標（對位的來源點；有坐標的是 3826，本地坐標的是原值）：對位後也不變，再對位一次仍從原本的坐標算 */
+  /** 平面坐標 plane 的坐標系統（臺灣 3826、其他地方 UTM、跨太寬的 3857；決策紀錄第 1 條 F2）；本地坐標是 null */
+  planeSrid: number | null
+  /** 地圖、面積、輸出用的平面坐標系統：沒對位過是 planeSrid；對位過的是對位的目標坐標系統（forward 換到的） */
+  srid: number
+  /** 平面坐標（對位的來源點；有坐標的是 planeSrid，本地坐標的是原值）：對位後也不變，再對位一次仍從原本的坐標算 */
   plane: ImportFC
   /** 控制點對位的說明（3c2：「分段仿射，6 點；2026/11/22 14:05」）；沒對位過是 null */
   aligned: string | null
-  /** 對位的轉換（平面坐標 → TWD97 TM2）；沒對位過是 null。輸出時用它算坐標（決策紀錄第 43 條） */
+  /** 對位的轉換（平面坐標 → srid）；沒對位過是 null。輸出時用它算坐標（決策紀錄第 43 條） */
   forward: ((p: Pt) => Pt) | null
-  /** 對位的反算（TWD97 TM2 → 平面坐標）：改過的形狀換回平面坐標（V2）；沒對位過是 null */
+  /** 對位的反算（srid → 平面坐標）：改過的形狀換回平面坐標（V2）；沒對位過是 null */
   inverse: ((p: Pt) => Pt) | null
   /** 原檔的欄位定義（屬性表、輸出照它；決策紀錄第 43 條） */
   fields: ImportField[]
@@ -121,15 +123,15 @@ export type TempLayer = {
 }
 
 /**
- * 從零建立的空圖層（使用者 2026-11-25「讓使用者從零開始建立向量檔」）：沒有原檔，當成一個 0 筆、0 個欄位、TWD97 TM2 的檔，
+ * 從零建立的空圖層（使用者 2026-11-25「讓使用者從零開始建立向量檔」）：沒有原檔，當成一個 0 筆、0 個欄位的檔（坐標系統記當地坐標系統；內部的平面坐標系統照建立時地圖的位置，存在工作檔裡），
  * 之後的畫點線面、新增欄位、自動存到這台瀏覽器、輸出都跟讀入的檔一樣。
  * 工作檔的鍵照舊是 workKey(sha256, encoding, 圖層名)：sha256 用 blank- 開頭的隨機代號，接回時從鍵拆回來（blankKeyOf）
  */
 export const BLANK_PREFIX = 'blank-'
 export const BLANK_ENCODING: ImportEncoding = 'utf8'
-export function blankResult(name: string): ImportResult {
+export function blankResult(name: string, planeSrid: number): ImportResult {
   const empty: ImportFC = { type: 'FeatureCollection', features: [] } as unknown as ImportFC
-  return { layers: [{ name, fields: [], count: 0, sourceCount: null, srsFrom: 'chosen', geojson: empty, plane: empty }], warnings: [] }
+  return { layers: [{ name, fields: [], count: 0, sourceCount: null, srsFrom: 'chosen', geojson: empty, plane: empty, planeSrid }], warnings: [] }
 }
 export function newBlankId(rand: () => string = () => crypto.randomUUID()): string {
   return BLANK_PREFIX + rand()
@@ -272,7 +274,7 @@ let seq = 0
 let fileSeq = 0
 /** 後端的結果 → 臨時圖層（每個圖層一個；有位置的預設顯示、吸附開著；本地坐標的不顯示、不吸附） */
 export function tempLayersOf(fileName: string, r: ImportResult, srs: ImportSrs, color: string, file: VectorFileInfo, blank = false): TempLayer[] {
-  const chosen = SRS_OPTIONS.find((o) => o.value === srs)?.label ?? `EPSG:${srs}`
+  const chosen = srsLabel(srs)
   const fileId = `vf${++fileSeq}`
   return r.layers.map((l) => {
     const located = l.geojson !== null
@@ -351,14 +353,24 @@ export function tempLayersOf(fileName: string, r: ImportResult, srs: ImportSrs, 
     layer.on('change', () => labels.changed())
     return {
       id, title: r.layers.length > 1 ? `${fileName} › ${l.name}` : fileName, count: l.count,
-      srsNote: blank ? t('edit.blank.srsNote') : l.srsFrom === 'file' ? t('edit.vector.coordinateSystemFile') : l.srsFrom === 'local' ? t('edit.georef.noCoordinatesLocalCoordinates') : t('edit.vector.coordinateSystem', { chosen }),
+      srsNote: blank ? t('edit.blank.srsNoteCrs', { crs: chosen }) : l.srsFrom === 'file' ? t('edit.vector.coordinateSystemFile') : l.srsFrom === 'local' ? t('edit.georef.noCoordinatesLocalCoordinates') : t('edit.vector.coordinateSystem', { chosen }),
       color, show: located, snap: located, transparency: 0,
-      fileId, fileName, layerName: l.name, readSrs: srs, encoding: file.encoding, size: file.size, sha256: file.sha256, located, plane: l.plane, aligned: null, forward: null, inverse: null, fields: l.fields ?? [], selected, cad, label, source, layer, labels, blank,
+      fileId, fileName, layerName: l.name, readSrs: srs, encoding: file.encoding, size: file.size, sha256: file.sha256, located, plane: l.plane, planeSrid: located ? planeSridOf(l.planeSrid) : null, srid: planeSridOf(l.planeSrid), aligned: null, forward: null, inverse: null, fields: l.fields ?? [], selected, cad, label, source, layer, labels, blank,
     }
   })
 }
 
 /** 讀入的說明：幾個圖層、幾筆，沒轉出來的與警告。placed：已經照存過的定位檔放上主地圖（3c3），不再說尚未定位 */
+/**
+ * 讀進來的範圍離畫面中心超過 500 公里時回公里數（取整到 10），不遠回 null（都是地圖坐標 3857）。
+ * 量到範圍最近的一點：範圍很大、或畫面就在範圍裡的不算遠
+ */
+export function farKm(ext: readonly number[], center: readonly number[]): number | null {
+  const near = [Math.min(Math.max(center[0], ext[0]), ext[2]), Math.min(Math.max(center[1], ext[1]), ext[3])]
+  const km = mapDistance([...center], near) / 1000
+  return km > 500 ? Math.round(km / 10) * 10 : null
+}
+
 export function importSummary(fileName: string, r: ImportResult, placed = false): string {
   const n = r.layers.reduce((a, l) => a + l.count, 0)
   const lost = r.layers.reduce((a, l) => a + (l.sourceCount !== null && l.sourceCount > l.count ? l.sourceCount - l.count : 0), 0)

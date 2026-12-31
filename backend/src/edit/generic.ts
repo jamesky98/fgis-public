@@ -2,6 +2,7 @@
 // 新增的圖層（界線、控制點、管線…）先用；水系（U4a）、沒有幾何的（U4b）、建物（U5）已搬過來，地標、區塊 U6 搬（edit.generic_ready）。
 // 規則都在資料庫（角色數量、主分類不換主要分類、結束時的狀態與檢查）；這裡只檢查輸入的形狀，錯誤訊息照資料庫的。
 import type pg from 'pg'
+import { editTx, previewDraft } from '../review/review.js'
 import { readAs } from '../sensScope.js'
 import {
   checkPath, checkRings, CODE_RE, EditError, fail, GEOM_IN, inRange, isProblem, MAX_VERTICES, optDate, optPrec, str, toEditError, toFeature,
@@ -50,10 +51,15 @@ export type LinkedGenericShape = { id: number; featureId: number; baseVersion: n
 /** 改一個形狀：baseVersion 是形狀的版本號；asShape：undefined＝不改（只有中心線能標單線） */
 export type ShapeUpdate = { featureId: number; baseVersion: number; geometry: Geometry; asShape?: boolean; linked: LinkedGenericShape[] }
 
+/** 讀圖層的結果；truncated：超過一次能畫的上限、只給了靠近中心的那些的圖層與總數（0143） */
+export type ShapeList = { features: Feature[]; truncated: { layer: string; total: number }[] }
+/** 每個圖層一次最多幾個形狀（瀏覽器畫得動的量） */
+export const MAX_SHAPES = 5000
+
 export interface GenericRepo {
-  /** 一個圖層在範圍內的形狀（layer＝圖層代碼，edit.shape 的 layer） */
+  /** 幾個圖層在範圍內的形狀，一次讀完（layers＝圖層代碼，edit.shape 的 layer）；同一個圖層裡依形狀編號、畫它的那筆在前 */
   // actor（0120）：以操作者身分讀，沒有 view_r 時看不到機敏的（edit.shape、edit.feature 的過濾外殼）
-  listShapes(layer: string, bbox: BBox, includeInactive: boolean, actor?: string): Promise<Feature[]>
+  listShapes(layers: string[], bbox: BBox, includeInactive: boolean, actor?: string): Promise<ShapeList>
   getShape(id: number, featureId: number, actor?: string): Promise<Feature | null>
   /** 一筆的屬性（沒有形狀；geometry 是 null） */
   getFeature(id: number, actor?: string): Promise<Feature | null>
@@ -110,7 +116,7 @@ export function layerLinked(links: readonly (readonly [string, string])[], a: st
 }
 const DIM_WHAT: Record<Dim, string> = { point: '點', line: '線', area: '面' }
 
-/** 依幾何型別判斷點線面並檢查坐標（服務範圍、頂點上限）；dim 給了就要相符 */
+/** 依幾何型別判斷點線面並檢查坐標（地圖的範圍、頂點上限）；dim 給了就要相符 */
 export function parseShapeGeometry(g: unknown, dim?: Dim): Geometry | Problem {
   if (typeof g !== 'object' || g === null) return fail('缺少形狀')
   const { type, coordinates } = g as { type?: unknown; coordinates?: unknown }
@@ -119,7 +125,7 @@ export function parseShapeGeometry(g: unknown, dim?: Dim): Geometry | Problem {
   if (!got) return fail('形狀必須是點、線或面')
   if (dim && got !== dim) return fail(`形狀必須是${DIM_WHAT[dim]}`)
   if (got === 'point') {
-    if (!inRange(coordinates)) return fail('點的坐標不在服務範圍內（經度 118～124、緯度 21～27）')
+    if (!inRange(coordinates)) return fail('點的坐標超出地圖的範圍（經度 ±180、緯度 ±85）')
     return { type: 'Point', coordinates: [coordinates[0], coordinates[1]] } as Geometry
   }
   const count = { n: 0 }
@@ -127,7 +133,7 @@ export function parseShapeGeometry(g: unknown, dim?: Dim): Geometry | Problem {
     : type === 'Polygon' ? checkRings(coordinates, count)
     : Array.isArray(coordinates) && coordinates.length > 0
       && coordinates.every((p) => (type === 'MultiLineString' ? checkPath(p, count) : checkRings(p, count)))
-  if (!ok) return fail(`${DIM_WHAT[got]}的坐標不正確或不在服務範圍內${got === 'line' ? '（每一段至少兩個點）' : ''}`)
+  if (!ok) return fail(`${DIM_WHAT[got]}的坐標不正確或超出地圖的範圍${got === 'line' ? '（每一段至少兩個點）' : ''}`)
   if (count.n > MAX_VERTICES) return fail(`形狀的頂點太多（${count.n} 個，上限 ${MAX_VERTICES}）`)
   return { type, coordinates } as Geometry
 }
@@ -287,54 +293,48 @@ export function parseShapeSplit(v: unknown): ShapeSplitTake[] | Problem {
 
 // ---------------------------------------------------------------- PostgreSQL
 
-const FEATURE_COLS = `id, name, short_name, type_code, extra_types, main_code, status, no_geom,
+export const FEATURE_COLS = `id, name, short_name, type_code, extra_types, main_code, status, no_geom,
   exist_from::text AS exist_from, exist_from_prec, exist_to::text AS exist_to, exist_to_prec,
   shape_zoom, shape_zoom_auto, shape_width_m, generic, n_shapes, n_members, end_status, version, updated_at, updated_by,
   located_in, located_review, name_en`
 // drawn、shared_with（0087、0088）：共用的路口面在路口底下 drawn；shared_with 是連結它的其他圖徵（編輯頁的重疊清單列出道路）
-const SHAPE_COLS = `id, feature_id, role, as_shape, own_type, type_code, layer, dim, parts, name, status, shared_by,
+export const SHAPE_COLS = `id, feature_id, role, as_shape, own_type, type_code, layer, dim, parts, name, status, shared_by,
   source_code, method_code, version, feature_version, updated_at, updated_by, drawn, shared_with`
 
 export class PgGenericRepo implements GenericRepo {
   constructor(private readonly pool: pg.Pool) {}
 
   /** 以編輯者身分在一個交易內執行；觸發器的錯誤轉成 EditError（同 PgEditRepo） */
-  private async tx<T>(actor: string, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
-    const c = await this.pool.connect()
-    try {
-      await c.query('BEGIN')
-      // 0120：操作者＋依他有沒有 view_r 設定看得到機敏的範圍（core.set_actor）
-      await c.query('SELECT core.set_actor($1)', [actor])
-      const r = await fn(c)
-      await c.query('COMMIT')
-      return r
-    } catch (e) {
-      await c.query('ROLLBACK').catch(() => {})
-      throw toEditError(e)
-    } finally {
-      c.release()
-    }
+  // 0137：審查流程打開時記成待審的操作、不寫入（review/review.ts）
+  private tx<T>(actor: string, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+    return editTx(this.pool, actor, fn)
   }
 
-  async listShapes(layer: string, [w, s, e, n]: BBox, includeInactive: boolean, actor?: string): Promise<Feature[]> {
-    const { rows } = await readAs(
+  // 0143：先由 edit.shapes_in_view 挑好要畫哪些（便宜），再用編號接 edit.shape 讀其他欄位。
+  // 圖層用挑的時候算好的（view 的 layer 每一列都要呼叫函式）
+  async listShapes(layers: string[], [w, s, e, n]: BBox, includeInactive: boolean, actor?: string): Promise<ShapeList> {
+    const { rows } = await readAs<Record<string, unknown> & { layer: string; layer_total: number }>(
       this.pool,
       actor,
-      `SELECT ${SHAPE_COLS}, ST_AsGeoJSON(ST_Transform(geom, 4326), 9) AS geojson
-       FROM edit.shape
-       WHERE layer = $1 AND geom && ST_Transform(ST_MakeEnvelope($2, $3, $4, $5, 4326), 3826)
-         AND ($6 OR status = 'active')
-       ORDER BY id, drawn DESC, feature_id LIMIT 5000`, // 0087：共用的路口面先列畫它的那筆（路口）；編輯頁同一個形狀留第一列，點到選路口
-      [layer, w, s, e, n, includeInactive],
+      `SELECT ${SHAPE_COLS.replace(' layer,', ' k.in_layer AS layer,')}, ST_AsGeoJSON(geom, 9) AS geojson, k.layer_total
+       FROM edit.shapes_in_view($1::text[], $2, $3, $4, $5, $6, $7) k
+       JOIN edit.shape ON id = k.shape_id AND feature_id = k.of_feature
+       ORDER BY k.in_layer, id, drawn DESC, feature_id`, // 0087：共用的路口面先列畫它的那筆（路口）；編輯頁同一個形狀留第一列，點到選路口
+      [layers, w, s, e, n, includeInactive, MAX_SHAPES],
     )
-    return rows.map(toFeature)
+    const totals = new Map<string, number>()
+    const features = rows.map(({ layer_total, ...r }) => {
+      if (layer_total > MAX_SHAPES) totals.set(r.layer as string, layer_total)
+      return toFeature(r)
+    })
+    return { features, truncated: [...totals].map(([layer, total]) => ({ layer, total })) }
   }
 
   async getShape(id: number, featureId: number, actor?: string): Promise<Feature | null> {
     const { rows } = await readAs(
       this.pool,
       actor,
-      `SELECT ${SHAPE_COLS}, ST_AsGeoJSON(ST_Transform(geom, 4326), 9) AS geojson FROM edit.shape WHERE id = $1 AND feature_id = $2`,
+      `SELECT ${SHAPE_COLS}, ST_AsGeoJSON(geom, 9) AS geojson FROM edit.shape WHERE id = $1 AND feature_id = $2`,
       [id, featureId],
     )
     return rows[0] ? toFeature(rows[0]) : null
@@ -499,20 +499,21 @@ export class PgGenericRepo implements GenericRepo {
   }
 
   async cutJunction(actor: string, [lon, lat]: [number, number], expect: JunctionExpect | null): Promise<JunctionInfo> {
-    const c = await this.pool.connect()
-    try {
-      await c.query('BEGIN')
-      // 0120：操作者＋依他有沒有 view_r 設定看得到機敏的範圍（core.set_actor）
-      await c.query('SELECT core.set_actor($1)', [actor])
+    const run = async (c: pg.PoolClient) => {
       const cut = await c.query(`SELECT edit.cut_junction($1, $2, $3::jsonb) AS id`, [lon, lat, expect ? JSON.stringify(expect) : null])
       // 讀要另一條語句：edit.junction_info 是 STABLE，和切路口寫在同一條語句時用的是語句開始時的快照，看不到剛切出來的路口
       // （2026-11-13 部署後實測：預覽回 500「Cannot read properties of null」）
       const { rows } = await c.query(`SELECT edit.junction_info($1) AS j`, [cut.rows[0].id])
       const j = rows[0]?.j as JunctionInfo | null
       if (!j) throw new EditError('切出路口後讀不到它（請回報）', 422)
-      // 預覽：切了、讀出來就退回（規則只寫在資料庫，預覽和確認走同一支）
-      await c.query(expect ? 'COMMIT' : 'ROLLBACK')
       return { ...j, id: Number(j.id), geomId: Number(j.geomId), area: Number(j.area), roads: j.roads.map((r) => ({ ...r, id: Number(r.id) })) }
+    }
+    // 確認：照一般的存檔（審查流程打開時記成待審的操作）
+    if (expect) return this.tx(actor, run)
+    // 預覽：切了、讀出來就退回（規則只寫在資料庫，預覽和確認走同一支）；建立在自己的草稿上，不記操作（0137）
+    const c = await this.pool.connect()
+    try {
+      return await previewDraft(c, actor, run)
     } catch (e) {
       await c.query('ROLLBACK').catch(() => {})
       throw toEditError(e)
@@ -525,7 +526,7 @@ export class PgGenericRepo implements GenericRepo {
 /** 切路口的輸入：at＝交會點 [經度, 緯度]；確認時 expect＝預覽看到的道路與路口面 */
 export function parseJunctionCut(b: Record<string, unknown>, confirm: boolean): { at: [number, number]; expect: JunctionExpect | null } | Problem {
   const at = b.at
-  if (!inRange(at)) return fail('請在地圖上點道路的交會點（坐標不在服務範圍內）')
+  if (!inRange(at)) return fail('請在地圖上點道路的交會點（坐標不正確）')
   if (!confirm) return { at: [at[0], at[1]], expect: null }
   const e = b.expect
   if (typeof e !== 'object' || e === null) return fail('缺少預覽的結果：請先預覽再確認')

@@ -18,6 +18,8 @@ export type UserRecord = {
   lockedUntil: Date | null
   /** 介面語言（0108；null＝依瀏覽器） */
   locale?: string | null
+  /** 操作用的當地坐標系統（0130；null＝自動） */
+  localSrid?: number | null
   /** 確認過的 email（0125；決策紀錄第 46 條） */
   email?: string | null
   /** 待確認的 email（最新一封確認信） */
@@ -28,7 +30,7 @@ export type UserRecord = {
 
 export type UserGroupRef = { code: string; name: string; nameEn: string | null }
 
-export type SessionUser = Pick<UserRecord, 'id' | 'username' | 'displayName' | 'permissions' | 'groups' | 'status' | 'mustChangePassword' | 'locale'
+export type SessionUser = Pick<UserRecord, 'id' | 'username' | 'displayName' | 'permissions' | 'groups' | 'status' | 'mustChangePassword' | 'locale' | 'localSrid'
   | 'email' | 'emailPending' | 'mustSetEmail'>
 
 export interface AuthRepo {
@@ -37,6 +39,8 @@ export interface AuthRepo {
   /** 失敗次數 +1；達上限就鎖定到 lockUntil；鎖定已過期（以 now 判斷）就從 1 重新計數。回傳新的失敗次數 */
   recordLoginFailure(userId: number, maxFailures: number, lockUntil: Date, now: Date): Promise<number>
   recordLoginSuccess(userId: number, at: Date): Promise<void>
+  /** 外部帳號登入：只記最後登入時間，不清密碼的失敗次數與鎖定（鎖定是防猜密碼，不能靠另一種登入方式解開） */
+  recordExternalLogin(userId: number, at: Date): Promise<void>
   createSession(s: { userId: number; tokenHash: Buffer; expiresAt: Date; userAgent?: string; ip?: string }): Promise<void>
   /** 沒過期的 session 與它的使用者；過期或不存在回傳 null */
   findSession(tokenHash: Buffer, now: Date): Promise<SessionUser | null>
@@ -45,6 +49,7 @@ export interface AuthRepo {
   deleteUserSessions(userId: number, keep?: Buffer): Promise<void>
   /** 設定新密碼、清除「須改密碼」、刪除 keep 以外的 session——同一個交易；actor 記進異動紀錄 */
   setPassword(userId: number, passwordHash: string, actor: string, keep?: Buffer): Promise<void>
+  setLocalSrid(username: string, srid: number | null): Promise<void>
   /** 還在申請中（0124：核准前沒有帳號）的密碼雜湊與 email 確認過沒有（0125）；沒有這件申請回 null */
   findPendingApplication(username: string): Promise<{ hash: string; verified: boolean } | null>
 }
@@ -68,7 +73,7 @@ export type LoginResult =
   | { ok: false; reason: 'invalid' | 'locked' | 'pending' | 'unverified' }
 
 export type PublicUser = {
-  username: string; displayName: string; permissions: string[]; groups: UserGroupRef[]; mustChangePassword: boolean; locale: string | null
+  username: string; displayName: string; permissions: string[]; groups: UserGroupRef[]; mustChangePassword: boolean; locale: string | null; localSrid: number | null
   email: string | null; emailPending: string | null; mustSetEmail: boolean
 }
 
@@ -84,6 +89,7 @@ const toPublic = (u: SessionUser): PublicUser => ({
   groups: u.groups,
   mustChangePassword: u.mustChangePassword,
   locale: u.locale ?? null,
+  localSrid: u.localSrid ?? null,
   email: u.email ?? null,
   emailPending: u.emailPending ?? null,
   mustSetEmail: u.mustSetEmail === true,
@@ -126,10 +132,45 @@ export class AuthService {
       return { ok: false, reason: 'invalid' }
     }
     await this.repo.recordLoginSuccess(user.id, now)
+    return this.openSession(user, now, meta)
+  }
+
+  private async openSession(user: UserRecord, now: Date, meta: { userAgent?: string; ip?: string }) {
     const token = newSessionToken()
     const expiresAt = new Date(now.getTime() + this.opts.sessionTtlMs)
     await this.repo.createSession({ userId: user.id, tokenHash: hashSessionToken(token), expiresAt, ...meta })
-    return { ok: true, token, expiresAt, user: toPublic(user) }
+    return { ok: true as const, token, expiresAt, user: toPublic(user) }
+  }
+
+  /**
+   * 外部帳號（Google）登入：呼叫端已驗過 ID token、找到綁定的帳號（決策紀錄第 50 條）。session、權限、
+   * 「先改密碼」「先填 email」的關卡都和密碼登入相同。密碼鎖定中也能登入（鎖定是防猜密碼）
+   */
+  async loginExternal(userId: number, meta: { userAgent?: string; ip?: string } = {}): Promise<LoginResult> {
+    const user = await this.repo.findUserById(userId)
+    if (!user || user.status !== 'active') return { ok: false, reason: 'invalid' }
+    const now = this.opts.now()
+    await this.repo.recordExternalLogin(user.id, now)
+    return this.openSession(user, now, meta)
+  }
+
+  /** 有沒有密碼：用 Google 建立的帳號（0142）還沒設過密碼時沒有 */
+  async hasPassword(userId: number): Promise<boolean> {
+    return !!(await this.repo.findUserById(userId))?.passwordHash
+  }
+
+  /** 已登入的人再輸入一次目前的密碼（綁定外部帳號前）；錯的次數和登入一起算、一起鎖定。
+   *  對的話回剛驗過的雜湊：綁定時資料庫再比一次，中間密碼被重設就不綁 */
+  async confirmPassword(userId: number, password: string): Promise<string | null> {
+    const now = this.opts.now()
+    const user = await this.repo.findUserById(userId)
+    if (!user?.passwordHash || (user.lockedUntil && user.lockedUntil > now)) {
+      await burnPasswordCheck(password)
+      return null
+    }
+    if (await verifyPassword(user.passwordHash, password)) return user.passwordHash
+    await this.repo.recordLoginFailure(user.id, this.opts.maxFailures, new Date(now.getTime() + this.opts.lockMs), now)
+    return null
   }
 
   async logout(token: string | undefined): Promise<void> {
@@ -147,6 +188,10 @@ export class AuthService {
   async me(token: string | undefined): Promise<PublicUser | null> {
     const u = await this.currentUser(token)
     return u ? toPublic(u) : null
+  }
+
+  setLocalSrid(username: string, srid: number | null): Promise<void> {
+    return this.repo.setLocalSrid(username, srid)
   }
 
   /**
@@ -172,6 +217,7 @@ export class AuthService {
     const s = await this.currentUser(token)
     if (!s) return { ok: false, status: 401, message: '尚未登入' }
     const user = await this.repo.findUserById(s.id)
+    if (user && !user.passwordHash) return { ok: false, status: 400, message: '這個帳號還沒有密碼：請登出後用登入視窗的「忘記密碼？」設定' }
     if (!user?.passwordHash || !(await verifyPassword(user.passwordHash, current))) {
       return { ok: false, status: 400, message: '目前的密碼不正確' }
     }

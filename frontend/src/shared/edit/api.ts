@@ -1,6 +1,7 @@
 // 地圖編輯的 API 用戶端（後端 /api/edit/，決策紀錄第 17 條）。
 // 規則在資料庫觸發器；這裡只負責送整筆資料、帶上編輯前讀到的版本號，並把錯誤訊息原樣交給畫面。
 import { dbName, serverText, t } from '@/shared/i18n'
+import type { ImportRow } from '@/edit/featureImport'
 import { localizeClasses, type AttrPatch, type AttrValue, type ClassAttrs } from '../attrs'
 
 /**
@@ -147,6 +148,33 @@ export type GenericForm = {
 export type LayerTypeOption = TypeOption & { layer: string; roleLayers?: Record<string, string> }
 /** selectable＝false：整理中的分類（0026）。列出來讓既有的圖徵顯示得出分類，但不能新選 */
 /** roles：分類允許的形狀角色（0063，第 2 區的樹） */
+/** 整批匯入（0135）：試算、寫入的結果與批次 */
+/** action（0136）：new＝新增；update＝外部識別碼對到既有的、會更新；same＝對到了但沒有要改的。conflicts＝人工改過、列為差異的欄位數 */
+export type ImportAction = 'new' | 'update' | 'same'
+export type ImportCheckResult = {
+  row: number; ok: boolean; error?: string; action?: ImportAction; conflicts?: number; id?: number
+  dups: { id: number; name: string | null; why: 'shape' | 'ext' }[]
+}
+export type ImportRowResult = { row: number; ok: boolean; id?: number; error?: string; action?: ImportAction; conflicts?: number }
+export type ImportMissing = { n: number; items: { id: number; name: string | null; ext: string }[] }
+/** 差異（0136）：path＝name、name_en、exist_from、type、attrs.<欄位編號>、geom；值是 {欄位: 值}（名稱、時間）或值本身（分類、屬性） */
+export type ImportConflict = {
+  id: number; featureId: number | null; name?: string | null; path: string; status: 'open' | 'take_incoming' | 'keep_current' | 'obsolete'
+  current?: unknown; incoming?: unknown; shared?: boolean; kindDiffers?: boolean
+  /** 分類屬性的欄位名稱（path 是 attrs.<編號> 時） */
+  attrName?: string
+}
+export type ImportBatch = {
+  id: number; createdBy: string; createdAt: string; fileName: string; layerName: string; srid: number; scheme: string | null
+  // 0139：staged＝審查開關打開時的匯入（列先暫存）；pending＝等審查；rejected＝待審批次放棄了
+  mapping: Record<string, unknown>; nRows: number; status: 'running' | 'done' | 'undone' | 'partly_undone' | 'staged' | 'pending' | 'rejected'
+  finishedAt: string | null; undoneAt: string | null; undoneBy: string | null; nOk: number; nFailed: number; nUndone: number; nKept: number
+  nNew?: number; nUpdated?: number; nSame?: number; nConflicts?: number
+  /** 0139：暫存的列數、還沒結束的待審批次；收尾、撤銷在審查開關打開時送審的那一批 */
+  nStaged?: number; reviewBatch?: number | null; review?: { id: number; status: string }
+}
+export type ImportUndo = ImportBatch & { deleted: number; restored?: number; kept: { row: number; id: number; error: string }[] }
+export type ImportProblem = { row: number; status: 'failed' | 'kept'; id?: number; error: string }
 export type TypeOption = { code: string; name: string; parent: string | null; allowsFootprint: boolean; allowsSite?: boolean; selectable?: boolean; sort?: number | null; roles?: string[] }
 export type StatusOption = { code: string; name: string; visible: boolean }
 /** 系統參數（0019 core.app_setting）：personal＝系統預設，編輯者可在 min～max 內自己調 */
@@ -169,7 +197,10 @@ export type GeorefSaved = {
   kind: 'image' | 'vector'; sha256: string; fileName: string; fileSize: number; width: number | null; height: number | null
   /** 向量檔的檔案資訊（0106）；影像是 null */
   vector?: VectorFileMeta | null
-  method: string; points: unknown[]; origin: Record<string, unknown> | null; owner: string; createdAt: string; updatedAt: string
+  method: string; points: unknown[]
+  /** 目標點的坐標系統（0134）：3826、UTM、3857 */
+  srid?: number
+  origin: Record<string, unknown> | null; owner: string; createdAt: string; updatedAt: string
   /** 存檔的回應才有（0106）：超過每人保留的份數，自動刪掉的那幾份 */
   evicted?: GeorefEvicted[]
 }
@@ -183,7 +214,8 @@ export type GeorefSummary = Omit<GeorefSaved, 'points' | 'owner'> & { pointCount
 export type GeorefSaveInput = Omit<GeorefSaved, 'sha256' | 'origin' | 'owner' | 'createdAt' | 'updatedAt'> & { origin?: Record<string, unknown> | null }
 /** 讀入向量檔（後端 backend/src/vector/vectorImport.ts）：坐標系統、屬性文字的編碼、轉出來的圖層 */
 // 3c1：local＝沒有坐標（本地坐標）：檔案沒記錄坐標系統的圖層照原值，geojson 是 null（還沒有位置）
-export type ImportSrs = 3826 | 4326 | 3828 | 'local'
+/** 3826、4326、3828、UTM（326xx、327xx）或沒有坐標 */
+export type ImportSrs = number | 'local'
 export type ImportEncoding = 'auto' | 'big5' | 'utf8'
 export type ImportFC = { type: 'FeatureCollection'; features: unknown[] }
 /** 原檔的欄位定義（GDAL 的型別名稱：String、Integer、Integer64、Real、Date…；subType Boolean 是是否） */
@@ -197,8 +229,10 @@ export type ImportLayer = {
   srsFrom: 'file' | 'chosen' | 'local'
   /** 經緯度（給地圖）；本地坐標的是 null */
   geojson: ImportFC | null
-  /** 平面坐標（對位的來源點）：有坐標的是 TWD97 TM2，本地坐標的是檔案的原值；和 geojson 一筆對一筆 */
+  /** 平面坐標（對位的來源點）：有坐標的是 planeSrid，本地坐標的是檔案的原值；和 geojson 一筆對一筆 */
   plane: ImportFC
+  /** plane 的坐標系統：臺灣 3826、其他地方 UTM、跨太寬的 3857（決策紀錄第 1 條 F2）；本地坐標是 null。舊的後端沒有這一欄＝3826 */
+  planeSrid?: number | null
 }
 export type ImportResult = { layers: ImportLayer[]; warnings: string[] }
 
@@ -317,8 +351,21 @@ export function createEditApi(f: typeof fetch = (...a) => fetch(...a)) {
     }
     return (await res.json()) as T
   }
-  const send = <T>(method: string, url: string, body?: unknown) =>
-    call<T>(url, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+  const send = async <T>(method: string, url: string, body?: unknown) => {
+    // 審查流程（R3）：存檔成功就通知「審查」分頁重新讀自己的批次（審查的動作本身不算）；
+    // 被 409 擋下也通知（P3）：可能是草稿和正式資料衝突，要讓編輯者看到怎麼處理
+    const tell = (name: string) => {
+      if (!url.startsWith('/api/edit/review/') && typeof window !== 'undefined') window.dispatchEvent(new Event(name))
+    }
+    try {
+      const r = await call<T>(url, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+      tell(EDIT_SAVED_EVENT)
+      return r
+    } catch (e) {
+      if (e instanceof EditApiError && e.isConflict) tell(EDIT_BLOCKED_EVENT)
+      throw e
+    }
+  }
   /**
    * 送 JSON、回檔案（向量檔輸出、系統圖徵匯出）。warnings：GDAL 的警告（文字被截、編碼轉不過去等），
    * 後端放在 X-Fgis-Warnings（URL 編碼的 JSON 陣列）
@@ -380,6 +427,22 @@ export function createEditApi(f: typeof fetch = (...a) => fetch(...a)) {
     featureExportCount: (body: unknown) => send<FeatureExportCount>('POST', '/api/edit/feature-export', { ...(body as object), mode: 'count' }),
     /** 系統圖徵匯出：後端從資料庫取出、轉檔回傳（同 exportVector 的檔案與警告） */
     featureExport: (body: unknown) => download('/api/edit/feature-export', { ...(body as object), mode: 'export' }),
+    // 向量檔整批匯入成系統圖徵（0135；決策紀錄第 48 條）
+    importCheck: (srid: number, scheme: string | null, rows: ImportRow[]) =>
+      send<{ results: ImportCheckResult[] }>('POST', '/api/edit/import/check', { srid, scheme, rows }).then((r) => r.results),
+    importBegin: (b: { fileName: string; layerName: string; sha256: string | null; srid: number; scheme: string | null; mapping: unknown; nRows: number }) =>
+      send<{ id: number }>('POST', '/api/edit/import/batches', b).then((r) => r.id),
+    importRows: (id: number, rows: ImportRow[]) =>
+      send<{ results: ImportRowResult[] }>('POST', `/api/edit/import/batches/${id}/rows`, { rows }).then((r) => r.results),
+    importFinish: (id: number) => send<{ batch: ImportBatch }>('POST', `/api/edit/import/batches/${id}/finish`, {}).then((r) => r.batch),
+    importUndo: (id: number) => send<{ batch: ImportUndo }>('POST', `/api/edit/import/batches/${id}/undo`, {}).then((r) => r.batch),
+    importBatches: () => call<{ batches: ImportBatch[] }>('/api/edit/import/batches').then((r) => r.batches),
+    importProblems: (id: number) => call<{ problems: ImportProblem[] }>(`/api/edit/import/batches/${id}/problems`).then((r) => r.problems),
+    /** 新版沒有、系統裡還有的（0136）：exts＝這次檔案裡全部的外部識別碼 */
+    importMissing: (scheme: string, exts: string[]) => send<{ missing: ImportMissing }>('POST', '/api/edit/import/missing', { scheme, exts }).then((r) => r.missing),
+    importConflicts: (id: number) => call<{ conflicts: ImportConflict[] }>(`/api/edit/import/batches/${id}/conflicts`).then((r) => r.conflicts),
+    importResolve: (id: number, ids: number[], take: boolean) =>
+      send<{ results: { id: number; ok: boolean; error?: string }[]; review?: { id: number; status: string } }>('POST', `/api/edit/import/batches/${id}/resolve`, { ids, take }),
     /** 自己存過的定位檔（依 SHA-256）；沒有回 null */
     georef: (sha256: string, kind: GeorefKind = 'image') => call<{ record: GeorefSaved | null }>(`/api/edit/georef/${sha256}?kind=${kind}`).then((r) => r.record),
     /** 存定位檔（自己的一份；同一個檔再存是更新） */
@@ -405,11 +468,14 @@ export function createEditApi(f: typeof fetch = (...a) => fetch(...a)) {
     /** 改一條分類路徑的屬性；expected 是載入時看到的值（別人在這之間改過就 409，整批不寫） */
     patchAttrs: (id: number, p: AttrPatch) => send<{ attrs: Record<string, AttrValue> }>('PATCH', `/api/edit/features/${id}/attrs`, p).then((r) => r.attrs),
     // ---------------------------------------------------------------- 通用編輯（全面整合 U2；後端 generic.ts）
-    /** 一個圖層範圍內的形狀（layer＝圖層代碼） */
-    listShapes(layer: string, bbox: [number, number, number, number], inactive: boolean) {
-      const q = new URLSearchParams({ layer, bbox: bbox.map((v) => v.toFixed(6)).join(',') })
+    /**
+     * 幾個圖層範圍內的形狀，一次讀完（layers＝圖層代碼）。
+     * truncated：形狀太多、只給了靠近中心的那些的圖層與總數（0143）
+     */
+    listShapes(layers: string[], bbox: [number, number, number, number], inactive: boolean) {
+      const q = new URLSearchParams({ layer: layers.join(','), bbox: bbox.map((v) => v.toFixed(6)).join(',') })
       if (inactive) q.set('inactive', '1')
-      return call<{ features: EditFeature<GenericShapeProps>[] }>(`/api/edit/shapes?${q}`).then((r) => r.features)
+      return call<{ features: EditFeature<GenericShapeProps>[]; truncated: { layer: string; total: number }[] }>(`/api/edit/shapes?${q}`)
     },
     getShape: (id: number, featureId: number) => call<EditFeature<GenericShapeProps>>(`/api/edit/shapes/${id}?featureId=${featureId}`),
     getFeature: (id: number) => call<EditFeature<GenericProps>>(`/api/edit/features/${id}`),
@@ -453,8 +519,41 @@ export function createEditApi(f: typeof fetch = (...a) => fetch(...a)) {
     /** 確認：送回預覽看到的道路與路口面，切出來不一樣（預覽之後被改過）會被擋 */
     cutJunction: (at: [number, number], preview: JunctionInfo) =>
       send<JunctionInfo>('POST', '/api/edit/junctions', { at, expect: { roads: preview.roads.map((r) => r.id), face: preview.face } }),
+    // 審查流程（0137、R3；決策紀錄第 49 條）
+    /** 開關是否打開、自己還沒結束的批次（含操作清單） */
+    reviewMine: () => call<{ enabled: boolean; mine: { batch: ReviewBatch; ops: ReviewOp[] } | null; imports?: ReviewBatch[] }>('/api/edit/review/mine'),
+    reviewAct: (id: number, act: 'submit' | 'withdraw' | 'discard', note?: string) =>
+      send<ReviewBatch>('POST', `/api/edit/review/${id}/${act}`, act === 'submit' ? { note: note ?? null } : undefined),
+    /** 移除第 seq 次起的修改（0144；衝突時用） */
+    reviewDrop: (id: number, seq: number) => send<ReviewBatch>('POST', `/api/edit/review/${id}/drop`, { seq }),
+    reviewQueue: () => call<{ batches: ReviewBatch[] }>('/api/edit/review/queue').then((r) => r.batches),
+    reviewOps: (id: number) => call<{ ops: ReviewOp[] | null }>(`/api/edit/review/${id}/ops`).then((r) => r.ops ?? []),
+    reviewDiff: (id: number) => call<{ features: ReviewFeatureDiff[]; truncated: boolean }>(`/api/edit/review/${id}/diff`),
+    reviewReturn: (id: number, reason: string) => send<ReviewBatch>('POST', `/api/edit/review/${id}/return`, { reason }),
+    reviewApprove: (id: number) => send<{ ok: boolean; error?: string; batch?: ReviewBatch }>('POST', `/api/edit/review/${id}/approve`),
   }
 }
+
+/** 存檔成功時發出（審查分頁聽它重新讀自己的批次） */
+export const EDIT_SAVED_EVENT = 'fgis:edit-saved'
+/** 存檔被 409 擋下時發出（草稿可能和正式資料衝突；審查分頁聽它重新讀） */
+export const EDIT_BLOCKED_EVENT = 'fgis:edit-blocked'
+
+export type ReviewStatus = 'draft' | 'submitted' | 'returned' | 'approving' | 'approved' | 'discarded'
+export type ReviewBatch = {
+  id: number; editor: string; status: ReviewStatus; note: string | null; nOps: number; sensitive: boolean
+  createdAt: string; updatedAt: string; submittedAt: string | null; reviewedBy: string | null; reviewedAt: string | null; returnReason: string | null
+  /** 0139：edit＝編輯者的草稿；import＝匯入、撤銷匯入、處理差異（自成一批直接送審；note 是檔名） */
+  kind?: 'edit' | 'import'; importBatch?: number | null
+  /** 0144：草稿和正式資料衝突（第幾次修改、原因）。這時地圖讀到的是正式資料，存檔與送審都會被擋 */
+  conflict?: ReviewConflict | null
+}
+export type ReviewConflict = { seq: number | null; error: string }
+export type ReviewOp = { seq: number; label: string; features: number[]; sensitive: boolean; createdAt: string }
+/** 一個圖徵在某一刻：基本資料（GeoJSON Feature，幾何 null）、形狀、分類屬性；不存在或看不到時 null */
+export type ReviewFeatureState = { feature: EditFeature<GenericProps>; shapes: EditFeature<GenericShapeProps>[]; attrs: ClassAttrs[] | null } | null
+/** mergedInto：這一批把它併進哪一筆（接合、合併面；after 是 null 時才有） */
+export type ReviewFeatureDiff = { id: number; before: ReviewFeatureState; after: ReviewFeatureState; mergedInto?: { id: number; name: string | null } }
 
 // ---------------------------------------------------------------- 表單
 

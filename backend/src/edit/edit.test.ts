@@ -87,7 +87,7 @@ beforeEach(() => {
     },
     featureExport: {
       count: async (q) => (feCalls.push({ fn: 'count', q }), { layers: [{ key: 'building:area', count: 1 }], total: 1, features: 1, fields: [] }),
-      rows: async (q, limit) => (feCalls.push({ fn: 'rows', q, limit }), feRows),
+      rows: async (q, limit, _actor, from) => (feCalls.push({ fn: 'rows', q, limit, from }), feRows),
     },
     cookieSecure: false,
     allowedOrigins: [ORIGIN],
@@ -355,6 +355,9 @@ describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => 
     expect(r.headers['cache-control']).toBe('no-store')
     expect(r.json().layers[0].name).toBe('entities')
     expect(imports).toEqual([{ size: 10, name: 'a.dxf', srs: 3828, encoding: 'big5' }])
+    expect((await send('/api/edit/vector-import?name=a.dxf&srs=32651', { cookie: c })).statusCode).toBe(200)
+    expect(imports[1]).toMatchObject({ srs: 32651 })
+    expect((await send('/api/edit/vector-import?name=a.dxf&srs=32661', { cookie: c })).statusCode).toBe(400)
   })
   it('沒帶坐標系統、編碼用預設（TWD97 TM2、自動）；轉檔的錯誤照狀態碼回', async () => {
     const c = await cookie('editor1')
@@ -426,9 +429,11 @@ describe('系統圖徵匯出（0112；開發期程第 12 項）', () => {
     const r = await send(EXPORT, { cookie: await cookie('editor1') })
     expect(r.statusCode).toBe(200)
     expect(r.rawPayload.toString()).toBe('ZIPDATA')
-    expect(feCalls[0]).toMatchObject({ fn: 'rows', limit: ROW_LIMIT })
+    expect(feCalls[0]).toMatchObject({ fn: 'rows', limit: ROW_LIMIT, from: 3826 })
     expect(exports[0]).toMatchObject({ format: 'gpkg', name: '建物', layers: [{ name: '建物', located: true }] })
     expect(exports[0].layers[0].features[0].p[0]).toBe(9)
+    await send({ ...EXPORT, srs: 4326 }, { cookie: await cookie('editor1') })
+    expect([(feCalls[1] as { from?: number }).from, exports[1].from]).toEqual([4326, 4326])
   })
   it('export：超過上限、沒有圖徵都回 422，不轉檔', async () => {
     const c = await cookie('editor1')

@@ -76,12 +76,26 @@ export function parseLocale(v: unknown): string | null {
   return typeof v === 'string' && v.length <= 35 && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(v) ? v : null
 }
 
-/** 帳號名稱、顯示名稱、密碼、email（申請與用邀請共用） */
-export function parseNewAccount(b: Record<string, unknown> | undefined): NewAccount | Problem {
+/** 帳號名稱、顯示名稱（申請、邀請、用 Google 建立共用） */
+export function parseNames(b: Record<string, unknown> | null | undefined): { username: string; displayName: string } | Problem {
   const username = typeof b?.username === 'string' ? b.username.trim().toLowerCase() : ''
   if (!USERNAME.test(username)) return problem('帳號名稱要 3～32 個字元，只能用小寫英文、數字與 . _ -，開頭要是英文或數字')
   const displayName = text(b?.displayName, 50)
   if (!displayName) return problem('顯示名稱要填，最多 50 個字')
+  return { username, displayName }
+}
+
+/** 用 Google 建立帳號時預填的名稱（0142）：email 的 @ 前面換成能用的字元；湊不成就空白給使用者自己填 */
+export function suggestUsername(email: string | null): string {
+  const s = (email ?? '').split('@')[0]!.toLowerCase().replace(/\+.*$/, '').replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+/, '').slice(0, 32)
+  return USERNAME.test(s) ? s : ''
+}
+
+/** 帳號名稱、顯示名稱、密碼、email（申請與用邀請共用） */
+export function parseNewAccount(b: Record<string, unknown> | undefined): NewAccount | Problem {
+  const n = parseNames(b)
+  if (isSignupProblem(n)) return n
+  const { username, displayName } = n
   const password = typeof b?.password === 'string' ? b.password : ''
   const bad = passwordProblem(password, username)
   if (bad) return problem(bad)

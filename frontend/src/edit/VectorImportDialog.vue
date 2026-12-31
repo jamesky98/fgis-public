@@ -9,11 +9,13 @@ import { computed, ref } from 'vue'
 import type { GeorefSaved, ImportEncoding, ImportResult, ImportSrs } from '@/shared/edit/api'
 import { isTopLevel } from './refImage'
 import { groupVectorFiles, packShapefile, VECTOR_ACCEPT } from './vectorFiles'
-import { ENCODING_OPTIONS, SRS_OPTIONS, type VectorFileInfo } from './vectorImport'
+import { ENCODING_OPTIONS, type VectorFileInfo } from './vectorImport'
+import { fileSrsOptions, type CrsChoices } from './crsOptions'
 import { sha256 } from './sha256'
 
 // lookup：查自己存過的定位檔（3c3；只認 SHA-256）。查不到回 null；查的時候出錯不擋讀入（照常放進臨時圖層，說明沒能比對）
 const props = defineProps<{
+  crs: CrsChoices
   importer: (file: File, srs: ImportSrs, encoding: ImportEncoding) => Promise<ImportResult>
   lookup?: (sha256: string) => Promise<GeorefSaved | null>
 }>()
@@ -32,7 +34,8 @@ const checked = ref<Record<string, boolean>>({})
 // match：比對存過的定位檔（3c3）
 type RowRun = { status: 'hash' | 'run' | 'match' | 'ok' | 'fail'; error?: string; pct?: number }
 const runs = ref<Record<string, RowRun>>({})
-const srs = ref<ImportSrs>(3826)
+const srs = ref<ImportSrs>(props.crs.local)
+const SRS_OPTIONS: { value: ImportSrs; label: string }[] = [...fileSrsOptions(props.crs), { value: 'local', label: t('edit.georef.noCoordinatesLocalCoordinates') }]
 const encoding = ref<ImportEncoding>('auto')
 const folderName = ref<string | null>(null)
 const dragging = ref(false)

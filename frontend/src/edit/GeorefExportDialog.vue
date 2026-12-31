@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 輸出對位好的影像（決策紀錄第 35 條「輸出對位好的影像」，使用者 2026-11-19）：重新取樣成正北朝上的 TWD97 TM2 影像，
+// 輸出對位好的影像（決策紀錄第 35 條「輸出對位好的影像」，使用者 2026-11-19）：重新取樣成正北朝上的影像（坐標系統同對位：臺灣 TWD97 TM2，其他地方 UTM），
 // 格式 PNG／JPG／TIFF 附世界檔與 prj，或 GeoTIFF（坐標寫在檔案裡）。入口有兩個：對位側邊欄（目前控制點表的結果）、
 // 臨時圖層的影像資訊（主地圖上現在的位置）。全部在瀏覽器處理，影像不上傳。
 import { t } from '@/shared/i18n'
@@ -8,6 +8,7 @@ import {
   defaultBaseName, EXPORT_FORMATS, gridProblem, RESAMPLE_METHODS, type ResampleMethod, meanPixelSize, niceRes, outputGrid, outputNames, warpedBounds, type ExportFormat,
 } from './georefExport'
 import { downloadFiles, runExport, STAGE_NAMES, type ExportStage, type OutFile } from './georefExportRun'
+import { sridLabel } from '@/shared/map/localCoord'
 import type { Pt } from './georef'
 import type { SourceImage } from './georefExport'
 
@@ -16,6 +17,8 @@ const props = defineProps<{
   width: number
   height: number
   transform: { forward: (p: Pt) => Pt; inverse: (p: Pt) => Pt }
+  /** transform 換到的平面坐標系統 */
+  srid: number
   /** 位置從哪裡來（「控制點對位（TPS，6 點）」「檔案坐標」） */
   sourceLabel: string
   /** 原圖的像素（從原檔解碼） */
@@ -28,7 +31,7 @@ const mean = meanPixelSize(props.transform.forward, props.width, props.height)
 const format = ref<ExportFormat>('png')
 const resText = ref(String(niceRes(mean)))
 const quality = ref(90)
-const baseName = ref(defaultBaseName(props.title))
+const baseName = ref(defaultBaseName(props.title, props.srid))
 const aux = ref(true)
 const method = ref<ResampleMethod>('bilinear')
 
@@ -59,7 +62,7 @@ async function start() {
   timer = setInterval(() => (now.value = performance.now()), 500)
   try {
     const files = await runExport({
-      getSource: props.getSource, inverse: props.transform.inverse, grid: grid.value, format: format.value, method: method.value,
+      getSource: props.getSource, inverse: props.transform.inverse, srid: props.srid, grid: grid.value, format: format.value, method: method.value,
       quality: quality.value / 100, baseName: baseName.value, aux: aux.value, signal: ac.signal,
       onProgress: (s, p) => { stage.value = s; progress.value = p },
     })
@@ -93,7 +96,7 @@ const fmtSize = (b: number) => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} 
         <div class="flex flex-col gap-0.5 rounded bg-base-content/5 px-2.5 py-2 text-[13px]">
           <span class="break-all">{{ t('edit.georefExport.image', { title, width, height }) }}</span>
           <span class="text-base-content/70">{{ t('edit.georefExport.position', { sourceLabel }) }}</span>
-          <span class="text-base-content/70">{{ t('edit.georefExport.outputTwd97Tm2Epsg3826') }}</span>
+          <span class="text-base-content/70">{{ t('edit.georefExport.outputCrs', { crs: sridLabel(props.srid) }) }}</span>
         </div>
 
         <fieldset class="flex flex-col gap-1" :disabled="running">

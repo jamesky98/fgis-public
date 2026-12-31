@@ -18,8 +18,9 @@ import type { FeatureLike } from 'ol/Feature'
 import type ImageLayer from 'ol/layer/Image'
 import type ImageStatic from 'ol/source/ImageStatic'
 import { ALIGN_METHOD_OPTIONS, analyze, analyzeVector, flipMessage, isComplete, VECTOR_METHOD_OPTIONS, type AlignMethod, type Analysis, type Gcp } from './georefTable'
-import { from3826, mapTo3826, registerWarp, warpedLayer } from './georefLayer'
-import { alignedLayer, fileTransformOf, foldFailure } from './georefApply'
+import { registerWarp, warpedLayer } from './georefLayer'
+import { convertPlane, localToMap, mapToLocal, planeCoversMap, planeSridAtMap, sridName } from '@/shared/map/localCoord'
+import { alignedLayer, fileTransformOf, foldFailure, imageSrid } from './georefApply'
 import { displayTime, evictedNote, type ParsedExchange } from './georefFile'
 import type { GeorefRecord, RefImage } from './refImageLoad'
 import { frameOf } from './pwaffine'
@@ -29,7 +30,7 @@ import { transformedFeatures, type VectorSubject } from './georefVector'
 
 export const RUN_STEPS = [
   { key: 'save', name: t('edit.georef.saveGeoreferenceFile'), detail: t('edit.georef.methodControlPointsStoredSystem') },
-  { key: 'fit', name: t('edit.georef.computeTransformation'), detail: t('edit.georef.forwardPixelsTwd97Inverse') },
+  { key: 'fit', name: t('edit.georef.computeTransformation'), detail: t('edit.georef.forwardPixelsMapInverse') },
   { key: 'fold', name: t('edit.georef.checkFolding'), detail: t('edit.georef.imageCheckedCellCell96') },
   { key: 'update', name: t('edit.georef.updateImageMainMap'), detail: '' },
 ] as const
@@ -43,18 +44,18 @@ export const RUN_STEPS_VECTOR = [
 export type RunStepKey = (typeof RUN_STEPS)[number]['key']
 export type RunState = { step: number; failedAt: number | null; error: { title: string; detail: string; note: string } | null; startedAt: number }
 export type RunResult =
-  | { kind: 'image'; layer: ImageLayer<ImageStatic>; extent3857: number[]; record: GeorefRecord; url: string; method: AlignMethod }
-  | { kind: 'vector'; forward: (p: Pt) => Pt; inverse: (p: Pt) => Pt; method: AlignMethod; points: Gcp[]; record: GeorefRecord }
+  | { kind: 'image'; srid: number; layer: ImageLayer<ImageStatic>; extent3857: number[]; record: GeorefRecord; url: string; method: AlignMethod }
+  | { kind: 'vector'; srid: number; forward: (p: Pt) => Pt; inverse: (p: Pt) => Pt; method: AlignMethod; points: Gcp[]; record: GeorefRecord }
 
 /** 存檔要送的內容（origin：匯入交換檔後第一次存時帶出處；沒帶＝不動） */
-export type GeorefDraft = { method: AlignMethod; points: Gcp[]; origin?: Record<string, unknown> }
+export type GeorefDraft = { method: AlignMethod; points: Gcp[]; srid: number; origin?: Record<string, unknown> }
 /** 存進系統：成功回這次編輯的紀錄（savedAt 是系統的時間），失敗丟出錯誤 */
 export type GeorefStore = (d: GeorefDraft) => Promise<GeorefRecord>
 
 /** 控制點表點一列時主地圖要移到的中心（EPSG:3857）：那一點的目標點；沒有這一點或還沒有目標點是 null */
-export function focusCenter(points: Gcp[], no: number): number[] | null {
+export function focusCenter(points: Gcp[], no: number, srid: number): number[] | null {
   const p = points.find((q) => q.no === no)
-  return p && isComplete(p) ? from3826([p.x, p.y]) : null
+  return p && isComplete(p) ? localToMap([p.x, p.y], srid) : null
 }
 
 export type GeorefSession = ReturnType<typeof createGeorefSession>
@@ -113,12 +114,28 @@ function buildSession(o: SessionOptions) {
   const kind: 'image' | 'vector' = img ? 'image' : 'vector'
   const title = img ? img.title : vec!.title
   const url = o.url ?? ref<string | null>(null)
-  const fileT = img ? fileTransformOf(img.geoTransform, img.epsg) : null
   const size = img ? { width: img.width, height: img.height } : null
   /** 向量檔的來源點範圍：資料外框往外 10%（同虛擬控制點的外框） */
   const frame = vec ? frameOf(vec.box) : null
   const init = img ? img.georef : vec!.georef
   const points = ref<Gcp[]>(init ? init.points.map((p) => ({ ...p })) : [])
+  /**
+   * 目標點的平面坐標系統（決策紀錄第 1 條 F2）：存過的照紀錄；影像帶坐標的照它的位置；都沒有時由第一個目標點的位置決定
+   * （pickSrid），在那之前先用地圖中心的。有了目標點就不再換
+   */
+  const centerSrid = () => planeSridAtMap(o.map.getView()?.getCenter() ?? [0, 0])
+  const srid = ref<number>((img ? imageSrid(img, img.georef) : init?.points.some(isComplete) ? init.srid : null) ?? centerSrid())
+  const fileT = img ? fileTransformOf(img.geoTransform, img.epsg, srid.value) : null
+  const hasTarget = () => points.value.some(isComplete)
+  function pickSrid(c?: number[]) {
+    if (!fileT && !hasTarget()) srid.value = c ? planeSridAtMap(c) : centerSrid()
+  }
+  /** 這一點離其他控制點太遠、用不了同一個平面坐標系統：不收、說明 */
+  function tooFar(c: number[]): boolean {
+    if (planeCoversMap(srid.value, c)) return false
+    message.value = { text: t('edit.georef.targetTooFar', { crs: sridName(srid.value) }), error: true }
+    return true
+  }
   // 有坐標的影像預設 TPS（加控制點修正；點不到 2 點時用檔案坐標），沒有坐標的也是 TPS（第 35 條）；向量檔只有分段仿射
   const defaultMethod: AlignMethod = vec ? 'pwaffine' : 'tps'
   const method = ref<AlignMethod>(init?.method ?? defaultMethod)
@@ -137,8 +154,10 @@ function buildSession(o: SessionOptions) {
   const previewShown = computed(() => preview.value !== peek.value)
   const previewOpacity = computed(() => 1 - Math.min(100, Math.max(0, previewTransparency.value)) / 100)
   const savedAt = ref<string | null>(init?.savedAt ?? null)
-  const snap = () => JSON.stringify({ m: method.value, p: points.value })
-  const savedSnap = ref(init ? JSON.stringify({ m: init.method, p: init.points }) : JSON.stringify({ m: defaultMethod, p: [] }))
+  // 同樣的數字換了坐標系統也算改過（匯入別人的交換檔）
+  const snapOf = (m: AlignMethod, p: Gcp[], s: number) => JSON.stringify({ m, p, s: p.some(isComplete) ? s : 0 })
+  const snap = () => snapOf(method.value, points.value, srid.value)
+  const savedSnap = ref(init ? snapOf(init.method, init.points, init.srid) : snapOf(defaultMethod, [], 0))
   const dirty = computed(() => snap() !== savedSnap.value)
   /** 側邊欄上方的提示（主地圖點了但還沒點來源等） */
   const message = ref<{ text: string; error: boolean } | null>(null)
@@ -159,13 +178,13 @@ function buildSession(o: SessionOptions) {
     markSource.clear()
     for (const p of points.value) {
       if (!isComplete(p)) continue
-      const f = new Feature(new Point(from3826([p.x, p.y])))
+      const f = new Feature(new Point(localToMap([p.x, p.y], srid.value)))
       f.set(GCP_NO, p.no)
       f.setStyle(markStyle(p.no, p.enabled ? 'on' : 'off', p.no === selected.value))
       markSource.addFeature(f)
     }
   }
-  watch([points, selected], redrawMarks, { deep: true, immediate: true })
+  watch([points, selected, srid], redrawMarks, { deep: true, immediate: true })
 
   // 點選中主地圖的游標是十字
   const target = () => o.map.getTargetElement() as HTMLElement | null
@@ -226,7 +245,7 @@ function buildSession(o: SessionOptions) {
       if (vec) {
         // 向量檔：轉換後的向量，虛線、檔案的顏色
         const feats = vec.layers.flatMap((l) => {
-          const fs = transformedFeatures(l, t.forward)
+          const fs = transformedFeatures(l, t.forward, srid.value)
           for (const f of fs) f.set('__color', l.color, true)
           return fs
         })
@@ -234,7 +253,7 @@ function buildSession(o: SessionOptions) {
       } else {
         if (!url.value) return
         // 預覽關著也先做好（只是不顯示）：按住比對時要馬上出現，不能等重建
-        const proj = registerWarp(img!.id, img!.width, img!.height, t)
+        const proj = registerWarp(img!.id, img!.width, img!.height, t, srid.value)
         layer = warpedLayer(url.value, img!.width, img!.height, proj, PREVIEW_Z)
       }
       layer.setOpacity(previewOpacity.value)
@@ -252,7 +271,7 @@ function buildSession(o: SessionOptions) {
     o.map.addLayer(meshLayer)
     watch([analysis, showMesh], () => {
       meshSource.clear()
-      meshSource.addFeatures(meshFeatures(analysis.value.mesh, 'dst', (p) => from3826(p), showMesh.value))
+      meshSource.addFeatures(meshFeatures(analysis.value.mesh, 'dst', (p) => localToMap(p, srid.value), showMesh.value))
     }, { immediate: true })
   }
   // 顯示、透明度只改圖層，不重建
@@ -280,13 +299,20 @@ function buildSession(o: SessionOptions) {
   const mm = (v: number) => Math.round(v * 1000) / 1000
   /** 主地圖上點的位置（EPSG:3857）當目標點；給了螢幕位置就吸附 */
   function addTargetAt(c: number[], pixel?: number[]): boolean {
-    const [x, y] = mapTo3826(snapped(pixel, c).c)
+    const at = snapped(pixel, c).c
     showHint(null)
+    if (pending.value) {
+      pickSrid(at)
+      if (tooFar(at)) return false
+    }
+    const [x, y] = mapToLocal(at, srid.value)
     return addTarget(mm(x), mm(y), 'map')
   }
   /** 拖曳主地圖上的控制點放開：目標點改到那裡（給了螢幕位置就吸附），來源改成「主地圖」 */
   function moveTarget(no: number, c: number[], pixel?: number[]) {
-    const [x, y] = mapTo3826(snapped(pixel, c).c)
+    const at = snapped(pixel, c).c
+    if (tooFar(at)) { redrawMarks(); return }
+    const [x, y] = mapToLocal(at, srid.value)
     update(no, { x: mm(x), y: mm(y), dstFrom: 'map' })
   }
   /** 來源點在範圍內嗎：影像是像素（0～寬、0～高），向量檔是資料外框往外 10% */
@@ -308,7 +334,7 @@ function buildSession(o: SessionOptions) {
   /** 點了控制點表的一列：選取它，主地圖平移到它的目標點（縮放不變）；來源影像不動（使用者 2026-11-19） */
   function focus(no: number) {
     selected.value = no
-    const c = focusCenter(points.value, no)
+    const c = focusCenter(points.value, no, srid.value)
     if (c) o.map.getView().animate({ center: c, duration: 250 })
   }
   function cancelPending() { pending.value = null }
@@ -328,7 +354,7 @@ function buildSession(o: SessionOptions) {
     if (saving.value) return null
     saving.value = true
     const sent = snap()   // 存的是按下去那一刻的內容：存檔途中又改了，存完仍算有未儲存的變更
-    const draft: GeorefDraft = { method: method.value, points: points.value.map((p) => ({ ...p })), ...(importOrigin ? { origin: importOrigin } : {}) }
+    const draft: GeorefDraft = { method: method.value, points: points.value.map((p) => ({ ...p })), srid: srid.value, ...(importOrigin ? { origin: importOrigin } : {}) }
     try {
       if (!o.store) throw new Error(t('edit.georef.thereNoPlaceSave'))
       const r = await o.store(draft)
@@ -353,14 +379,28 @@ function buildSession(o: SessionOptions) {
    * 不自動存：按［儲存］才存成自己的一份（第一次存時帶出處）
    */
   function importFrom(x: ParsedExchange, mode: 'replace' | 'merge') {
+    // 坐標系統不同（F2）：影像帶坐標、或合併到已有的目標點時換成現在用的；否則照交換檔的
+    const keep = !!fileT || (mode === 'merge' && hasTarget())
+    const incoming = keep && x.srid !== srid.value
+      ? x.points.map((p) => {
+        if (!isComplete(p)) return { ...p }
+        const [px, py] = convertPlane([p.x, p.y], x.srid, srid.value)
+        return { ...p, x: mm(px), y: mm(py) }
+      })
+      : x.points.map((p) => ({ ...p }))
+    if (keep && x.srid !== srid.value && x.points.some((p) => isComplete(p) && !planeCoversMap(srid.value, localToMap([p.x, p.y], x.srid)))) {
+      fileMessage.value = { text: t('edit.georef.targetTooFar', { crs: sridName(srid.value) }), error: true }
+      return
+    }
     pending.value = null
     selected.value = null
+    if (!keep) srid.value = x.srid
     if (mode === 'replace') {
-      points.value = x.points.map((p) => ({ ...p }))
+      points.value = incoming
       method.value = x.method === 'file' && !fileT ? 'tps' : x.method
     } else {
       let next = points.value.reduce((m, p) => Math.max(m, p.no), 0) + 1
-      points.value = [...points.value, ...x.points.map((p) => ({ ...p, no: next++ }))]
+      points.value = [...points.value, ...incoming.map((p) => ({ ...p, no: next++ }))]
     }
     nextNo = points.value.reduce((m, p) => Math.max(m, p.no), 0) + 1
     importOrigin = { createdBy: x.createdBy, updatedAt: x.updatedAt, fileName: x.file.name, sha256: x.file.sha256 }
@@ -397,7 +437,7 @@ function buildSession(o: SessionOptions) {
       run.value = { ...run.value, step: 3 }
       await tick()
       run.value = { ...run.value, step: 4 }
-      return { kind: 'vector', forward: a.transform.forward, inverse: a.transform.inverse, method: method.value, points: points.value.map((p) => ({ ...p })), record: rec }
+      return { kind: 'vector', srid: srid.value, forward: a.transform.forward, inverse: a.transform.inverse, method: method.value, points: points.value.map((p) => ({ ...p })), record: rec }
     }
     const im = img!
     const rec = await save()
@@ -415,9 +455,9 @@ function buildSession(o: SessionOptions) {
     run.value = { ...run.value, step: 3 }
     await tick()
     if (!url.value) return fail(t('edit.georef.imageNotReadyYet'), t('edit.georef.sourceImageStillBeingDecoded2'), t('edit.georef.georeferenceFileWasSaved'))
-    const { layer, extent3857 } = alignedLayer(im.id, url.value, im.width, im.height, a.transform, o.zIndex)
+    const { layer, extent3857 } = alignedLayer(im.id, url.value, im.width, im.height, a.transform, o.zIndex, srid.value)
     run.value = { ...run.value, step: 4 }
-    return { kind: 'image', layer, extent3857, record: rec, url: url.value, method: a.methodUsed ?? method.value }
+    return { kind: 'image', srid: srid.value, layer, extent3857, record: rec, url: url.value, method: a.methodUsed ?? method.value }
   }
 
   /** 結束對位模式：拿掉標記與預覽；原本的圖層照「顯示」還原（執行對位成功時呼叫的人換掉它） */
@@ -436,7 +476,7 @@ function buildSession(o: SessionOptions) {
   }
 
   return {
-    kind, title, image: img, vector: vec, frame, fileT, size, methodOptions, showMesh,
+    kind, title, image: img, vector: vec, frame, fileT, srid, pickSrid, size, methodOptions, showMesh,
     runSteps: vec ? RUN_STEPS_VECTOR : RUN_STEPS,
     points, method, pending, picking, preview, previewTransparency, peek, previewShown, previewOpacity, savedAt, dirty, saving, message, fileMessage, analysis, run, url, selected, snapOn,
     canSnap: !!o.snapAt,

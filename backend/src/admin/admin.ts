@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import pg from 'pg'
 import { isGrantable, type Permission } from '../auth/roles.js'
 import { nameEnArg, nameEnOf } from '../i18n/nameEn.js'
+import { okLat, okLon } from '../crs.js'
 import { sanitizeSvg } from '../style/svg.js'
 
 export class AdminError extends Error {
@@ -353,13 +354,13 @@ export function parseFeaturedQuery(q: Record<string, unknown> | undefined): Feat
   return { county, town, q: text ? text.slice(0, 50) : null, issue: issue as FeaturedQuery['issue'], sort: sort as FeaturedQuery['sort'], limit, offset }
 }
 
-/** 地圖模式的範圍：bbox=西,南,東,北（經緯度）；限服務範圍（與搜尋、圖磚相同：118～124°E、21～27°N），一邊最多 2 度 */
+/** 地圖模式的範圍：bbox=西,南,東,北（經緯度）；全世界都可以，一邊最多 2 度 */
 export function parseViewBox(v: unknown): [number, number, number, number] | Problem {
   const n = typeof v === 'string' ? v.split(',').map(Number) : []
   if (n.length !== 4 || n.some((x) => !Number.isFinite(x))) return problem('範圍格式：bbox=西,南,東,北')
   const [w, s, e, nn] = n
   if (w >= e || s >= nn) return problem('範圍的西要小於東、南要小於北')
-  if (w < 118 || e > 124 || s < 21 || nn > 27) return problem('範圍超出服務區域')
+  if (!okLon(w) || !okLon(e) || !okLat(s) || !okLat(nn)) return problem('範圍不是合理的經緯度')
   if (e - w > 2 || nn - s > 2) return problem('範圍太大：放大地圖再查')
   return [w, s, e, nn]
 }
@@ -629,6 +630,8 @@ export class PgAdminRepo implements AdminRepo {
         [id, passwordHash],
       )
       await c.query(`UPDATE auth.login_state SET failed_count = 0, locked_until = NULL WHERE user_id = $1`, [id])
+      // 綁定的外部帳號（Google）一併解除（0141）：帳號被盜後重設，對方綁上的也不能再登入
+      await c.query(`SELECT admin.identity_clear($1, $2)`, [actor, id])
       await c.query(`DELETE FROM auth.session WHERE user_id = $1`, [id])
     })
   }

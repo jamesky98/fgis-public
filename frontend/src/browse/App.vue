@@ -5,12 +5,15 @@
 import { filledGroups, queryAttrs, type ClassAttrs } from '@/shared/attrs'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import MapView, { type PickedFeature } from '@/shared/components/MapView.vue'
+import LocalCrsDialog from '@/shared/components/LocalCrsDialog.vue'
+import { toLonLat } from 'ol/proj'
 import MapContextMenu from '@/shared/components/MapContextMenu.vue'
 import LoginDialog from '@/shared/components/LoginDialog.vue'
 import AppLogo from '@/shared/components/AppLogo.vue'
 import SiteLinks from '@/shared/components/SiteLinks.vue'
 import SignupDialog from '@/shared/components/SignupDialog.vue'
 import AccountMailDialog from '@/shared/components/AccountMailDialog.vue'
+import IdentityDialog from '@/shared/components/IdentityDialog.vue'
 import SearchBox from '@/shared/components/SearchBox.vue'
 import { DEFAULT_HOME, loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
 import { LAYER_GROUPS, LAYER_TITLES, defaultGroupOn, extraLayerDefs, layerVisibility, pickRank, type LayerGroupKey, type QueryLayer } from '@/shared/map/layers'
@@ -51,6 +54,13 @@ function takeToken(key: HashTokenKey): string | null {
 const takeInvite = () => takeToken('invite')
 const inviteToken = ref(takeInvite())
 /** email 的對話窗（0125）：填或改 email、忘記密碼、信裡的重設連結、確認連結 */
+/** 當地坐標系統的設定（帳號選單；右鍵選單的坐標照它） */
+const localCrsOpen = ref(false)
+function mapCenter(): [number, number] {
+  const c = mapView.value?.getMap()?.getView().getCenter()
+  return c ? (toLonLat(c) as [number, number]) : [120.68, 24.14]
+}
+const identityOpen = ref(false)
 const mailDialog = ref<'email' | 'forgot' | 'reset' | 'verify' | null>(null)
 const mailToken = ref<string | null>(null)
 function takeMailToken() {
@@ -70,6 +80,8 @@ const viewHash = ref(window.location.hash)
 const basemap = reactive<{ crossOrigin: 'anonymous' | undefined; visible: boolean; key: BasemapKey; crossOrigins: Partial<Record<BasemapKey, 'anonymous' | undefined>> }>({
   crossOrigin: undefined, visible: true, key: readBasemapKey(() => window.localStorage.getItem(BROWSE_BASEMAP_STORE)), crossOrigins: {},
 })
+/** 實際顯示的底圖：臺灣以外自動換成 OSM（MapView） */
+const shownBasemap = ref<BasemapKey>(basemap.key)
 watch(() => basemap.key, (k) => {
   try {
     window.localStorage.setItem(BROWSE_BASEMAP_STORE, k)
@@ -516,7 +528,7 @@ async function showFeature(target: PickedFeature) {
            class="inline-flex size-8 items-center justify-center rounded border border-base-content/30 bg-base-100 text-base-content hover:bg-base-content/10"
            :title="t('browse.toEdit')" :aria-label="t('browse.toEdit')" data-testid="to-edit"><SquarePen :size="17" aria-hidden="true" /></a>
         <AccountMenu v-if="ready" :user="user ? { displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending } : null"
-                     can-email @login="(notice = ''), (dialog = 'login')" @change="dialog = 'change'" @email="mailDialog = 'email'" @logout="logout" />
+                     can-email can-identity @identity="identityOpen = true" can-local-crs @local-crs="localCrsOpen = true" @login="(notice = ''), (dialog = 'login')" @change="dialog = 'change'" @email="mailDialog = 'email'" @logout="logout" />
         <!-- 關於、原始碼（使用者 2026-12-01：原本在地圖左下角；AGPL 第 7 條的附加條件要保留，NOTICE.md 第 2 節） -->
         <SiteLinks />
       </div>
@@ -534,7 +546,7 @@ async function showFeature(target: PickedFeature) {
     <main class="relative min-h-0 flex-1">
       <p v-if="loadError" class="p-4 text-error" role="alert">{{ t('browse.loadError', { message: loadError }) }}</p>
       <p v-else-if="!mapStyle" class="p-4 text-base-content/70">{{ t('common.loading') }}</p>
-      <MapView v-else ref="mapView" :map-style="mapStyle" :visible="visible" :extra-visible="extraOn" :basemap="basemap" :sensitive="can(auth.user.value, 'view_r')" @pick="onPick" @zoom="(z) => (zoom = z)" @view="onView" @match-pick="onMatchPick" />
+      <MapView v-else ref="mapView" :map-style="mapStyle" :visible="visible" :extra-visible="extraOn" :basemap="basemap" :sensitive="can(auth.user.value, 'view_r')" @pick="onPick" @zoom="(z) => (zoom = z)" @view="onView" @match-pick="onMatchPick" @basemap-shown="(k) => (shownBasemap = k)" />
       <!-- GPS 定位（開發期程第 10 項）：縮放按鈕正下方 -->
       <GeoLocate v-if="mapStyle && !loadError" :get-map="() => mapView?.getMap()" />
       <!-- 右鍵選單（複製經緯度、當地坐標）與中鍵平移（使用者 2026-12-02） -->
@@ -590,7 +602,7 @@ async function showFeature(target: PickedFeature) {
         <div class="flex items-center gap-2 py-0.5">
           <label for="layer-basemap" class="flex min-w-0 cursor-pointer items-center gap-2">
             <input id="layer-basemap" v-model="basemap.visible" type="checkbox" class="checkbox checkbox-sm" data-testid="layer-basemap" />
-            <span>{{ t('basemap.title') }} <span class="text-xs text-base-content/70" data-testid="basemap-current">{{ basemapDef(basemap.key).title }}</span></span>
+            <span>{{ t('basemap.title') }} <span class="text-xs text-base-content/70" data-testid="basemap-current" :title="shownBasemap !== basemap.key ? t('basemap.autoOsm') : undefined">{{ basemapDef(shownBasemap).title }}</span></span>
           </label>
           <BasemapGallery v-model="basemap.key" :center="thumbView.center" :zoom="thumbView.zoom" @choose="basemap.visible = true" />
         </div>
@@ -658,11 +670,13 @@ async function showFeature(target: PickedFeature) {
       </section>
     </main>
 
+    <LocalCrsDialog v-if="localCrsOpen" :center="mapCenter()" @close="localCrsOpen = false" />
     <LoginDialog v-if="dialog" :mode="dialog" :notice="notice" :can-apply="canApply && dialog === 'login'" can-forgot
                  @close="dialog = null" @done="afterAuthChange" @apply="(dialog = null), (signup = 'apply')"
                  @forgot="(dialog = null), (mailDialog = 'forgot')" />
     <AccountMailDialog v-if="mailDialog" :mode="mailDialog" :token="mailToken ?? undefined"
                        @close="mailDialog = null" @done="(mailDialog = null), afterAuthChange()" @login="mailToLogin" />
+    <IdentityDialog v-if="identityOpen" @close="identityOpen = false" />
     <SignupDialog v-if="signup" :mode="signup" :token="inviteToken ?? undefined" @close="signup = null" @done="(signup = null), afterAuthChange()" />
   </div>
 </template>

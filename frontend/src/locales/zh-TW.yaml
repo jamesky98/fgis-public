@@ -6,6 +6,9 @@
 common.cancel:
   en: "Cancel"
   text: "取消"
+common.save:
+  en: "Save"
+  text: "儲存"
 common.close:
   en: "Close"
   text: "關閉"
@@ -271,6 +274,9 @@ basemap.choose:
 basemap.title:
   en: "Basemap"
   text: "底圖"
+basemap.autoOsm:
+  en: "Outside Taiwan: OpenStreetMap is used automatically"
+  text: "畫面在臺灣以外，自動改用 OpenStreetMap"
 basemap.noThumb:
   en: "No preview"
   text: "沒有縮圖"
@@ -1164,9 +1170,9 @@ edit.afterMergingWouldHaveFewer:
 edit.onlyPointWithinThereNothing:
   en: "Only this point is within {mergeRadiusText}; there is nothing to merge"
   text: "{mergeRadiusText} 內只有這一點，沒有要聚合的"
-edit.mergedXYBuildingMoved:
-  en: "Merged to X {tw}, Y {tw2}: this building moved {moved} points and dropped {removed} duplicate points"
-  text: "已聚合到 X {tw}、Y {tw2}：這一棟移動 {moved} 點、去掉 {removed} 個重複點"
+edit.mergedAt:
+  en: "Merged to {crs} X {tw}, Y {tw2}: this building moved {moved} points and dropped {removed} duplicate points"
+  text: "已聚合到 {crs} X {tw}、Y {tw2}：這一棟移動 {moved} 點、去掉 {removed} 個重複點"
 edit.neighboringFeaturesChangedToo:
   en: "; {n} neighboring features changed too ({linkedNames})"
   text: "；相鄰 {n} 筆一起改（{linkedNames}）"
@@ -1182,21 +1188,21 @@ edit.clickTwiceDrawHelperLine:
 edit.clickEdgeBuildingHelperLine:
   en: "Click an edge of a building or helper line: a helper line along it, extended 100 m at both ends, is drawn"
   text: "點建物或輔助線的一條邊：沿著它畫一條往兩端各延長 100 m 的輔助線"
-edit.clickTwoPointsMeasureDistance:
-  en: "Click two points to measure the distance (measured in TWD97, meters)"
-  text: "點兩點量距離（在 TWD97 上量，公尺）"
+edit.measureHint:
+  en: "Click two points to measure the distance (metres on the ellipsoid)"
+  text: "點兩點量距離（橢球面上的公尺）"
 edit.finishCancelLandmarkBuildingYou:
   en: "Finish or cancel the landmark or building you are adding before using the helper tools"
   text: "請先完成或取消正在新增的地標、建物，再用輔助工具"
 edit.escCancel:
   en: "{tool} (Esc to cancel)"
   text: "{tool}（按 Esc 取消）"
-edit.helperPointXYTwd97:
-  en: "Helper point: X {tw}, Y {tw2} (TWD97)"
-  text: "輔助點：X {tw}、Y {tw2}（TWD97）"
-edit.distanceMTwd97:
-  en: "Distance {d} m (TWD97)"
-  text: "距離 {d} m（TWD97）"
+edit.helperPointAt:
+  en: "Helper point: {latLon}; {crs} X {x}, Y {y}"
+  text: "輔助點：{latLon}；{crs} X {x}、Y {y}"
+edit.distanceM:
+  en: "Distance {d} m"
+  text: "距離 {d} m"
 edit.helperLineDrawnWhenEditing:
   en: "Helper line drawn; when editing shapes, vertices can snap to the line or to where it crosses building edges"
   text: "已畫輔助線；修改形狀時頂點可以吸在線上、或吸到它與建物邊的交點"
@@ -1206,9 +1212,9 @@ edit.thereNoEdgeBuildingBlock:
 edit.extensionLineDrawnCrossingPoint:
   en: "Extension line drawn; the crossing point of two extension lines can be snapped to (e.g. to find a hidden wall corner)"
   text: "已畫延長線；兩條延長線的交點可以吸附（例如找出被遮住的牆角）"
-edit.placedHelperPointXY:
-  en: "Placed a helper point at X {xy}, Y {xy2} (the map moved there)"
-  text: "已在 X {xy}、Y {xy2} 放輔助點（地圖已移過去）"
+edit.helperPlaced:
+  en: "Placed a helper point at {where} (the map moved there)"
+  text: "已在 {where} 放輔助點（地圖已移過去）"
 edit.allHelperPointsHelperLines:
   en: "All helper points, helper lines and measurements cleared"
   text: "已清除全部輔助點、輔助線與量測"
@@ -1632,15 +1638,21 @@ edit.edit:
 edit.zoomLevelMoreEditNow:
   en: "Zoom in to level {EDIT_MIN_ZOOM} or more to edit (now {zoom})"
   text: "放大到 {EDIT_MIN_ZOOM} 級以上才能編輯（目前 {zoom}）"
+edit.tooManyShapes:
+  en: "Too many features here, so only those near the center are shown: {layers}. Zoom in to see them all."
+  text: "這裡的形狀太多，只顯示靠近畫面中心的：{layers}。放大就看得到全部。"
+edit.tooManyLayer:
+  en: "{layer} ({total})"
+  text: "{layer}（共 {total} 個）"
 edit.enterCoordinates:
   en: "Enter coordinates"
   text: "輸入坐標"
-edit.enterTwd97CoordinatesPlaceHelper:
-  en: "Enter TWD97 coordinates to place a helper point"
-  text: "輸入 TWD97 坐標放輔助點"
-edit.twd97Tm2Epsg3826Coordinates:
-  en: "TWD97 TM2 (EPSG:3826) coordinates in meters, e.g. survey results. The map moves there once the point is placed."
-  text: "TWD97 TM2（EPSG:3826）公尺坐標，例如實測成果。放好後地圖會移過去。"
+edit.coordTitle:
+  en: "Enter coordinates to place a helper point"
+  text: "輸入坐標放輔助點"
+edit.coordHintLocal:
+  en: "{crs} coordinates in metres, e.g. survey results. The map moves there once the point is placed. To use another system, see [Local coordinate system] in the account menu."
+  text: "{crs} 公尺坐標，例如實測成果。放好後地圖會移過去。要換別的坐標系統，到帳號選單的［當地坐標系統］設定。"
 edit.xEast:
   en: "X (east)"
   text: "X（東）"
@@ -2069,9 +2081,9 @@ edit.georefExport.image:
 edit.georefExport.position:
   en: "Position: {sourceLabel}"
   text: "位置：{sourceLabel}"
-edit.georefExport.outputTwd97Tm2Epsg3826:
-  en: "Output: TWD97 TM2 (EPSG:3826), north up"
-  text: "輸出：TWD97 TM2（EPSG:3826），正北朝上"
+edit.georefExport.outputCrs:
+  en: "Output: {crs}, north up"
+  text: "輸出：{crs}，正北朝上"
 edit.georefExport.format:
   en: "Format"
   text: "格式"
@@ -2268,9 +2280,9 @@ edit.georef.sourceCoordinatesMustWithinData:
 edit.georef.pixelsMustWithin00:
   en: "Pixels must be within 0 to {width} and 0 to {height}"
   text: "像素要在 0～{width}、0～{height} 之間"
-edit.georef.twd97Tm2XAbout100:
-  en: "In TWD97 TM2, X is about 100,000 to 400,000 and Y about 2,400,000 to 2,950,000 (are X and Y swapped?)"
-  text: "TWD97 TM2 的 X 約 10～40 萬、Y 約 240～295 萬（X、Y 是不是打反了？）"
+edit.georef.targetTooFar:
+  en: "This location is too far from the other control points for {crs}"
+  text: "這個位置離其他控制點太遠，{crs} 用不到那裡"
 edit.georef.exportedPoints:
   en: "Exported {name} ({n} points{dirty})"
   text: "已匯出 {name}（{n} 點{dirty}）"
@@ -2436,18 +2448,18 @@ edit.georef.done:
 edit.georef.deleteControlPoint:
   en: "Delete control point {no}"
   text: "刪除控制點 {no}"
-edit.georef.targetXTwd97:
-  en: "Target X (TWD97)"
-  text: "目標 X（TWD97）"
-edit.georef.targetYTwd97:
-  en: "Target Y (TWD97)"
-  text: "目標 Y（TWD97）"
+edit.georef.targetXCrs:
+  en: "Target X ({crs})"
+  text: "目標 X（{crs}）"
+edit.georef.targetYCrs:
+  en: "Target Y ({crs})"
+  text: "目標 Y（{crs}）"
 edit.georef.clickMainMap:
   en: "Click on the main map"
   text: "請到主地圖點選"
-edit.georef.enterTargetPointCoordinatesManually:
-  en: "Enter the target point coordinates manually (TWD97)"
-  text: "手動輸入目標點坐標（TWD97）"
+edit.georef.enterTargetCrs:
+  en: "Enter the target point coordinates manually ({crs})"
+  text: "手動輸入目標點坐標（{crs}）"
 edit.georef.cancelControlPoint:
   en: "Cancel control point {no}"
   text: "取消控制點 {no}"
@@ -2730,9 +2742,9 @@ edit.georef.vectorFileInformationMustObject:
 edit.georef.vectorFileInformationHasUnknown:
   en: "The vector file information has unknown fields"
   text: "向量檔的檔案資訊有不認得的欄位"
-edit.georef.coordinateSystemReadMustOne:
-  en: "The coordinate system read with must be one of 3826, 4326, 3828, local (text)"
-  text: "讀入的坐標系統要是 3826、4326、3828、local 其中之一（文字）"
+edit.georef.readSrsInvalid:
+  en: "The coordinate system read with must be one of 3826, 4326, 3828, UTM (326xx, 327xx), local (text)"
+  text: "讀入的坐標系統要是 3826、4326、3828、UTM（326xx、327xx）、local 其中之一（文字）"
 edit.georef.textEncodingReadMustOne:
   en: "The text encoding read with must be one of auto, big5, utf8"
   text: "讀入的文字編碼要是 auto、big5、utf8 其中之一"
@@ -2766,9 +2778,9 @@ edit.georef.pixelConventionMust:
 edit.georef.sourcePointConventionMust:
   en: "The source point convention must be {PLANE_CONVENTION}"
   text: "來源點慣例要是 {PLANE_CONVENTION}"
-edit.georef.targetCoordinatesMustEpsg3826:
-  en: "The target coordinates must be EPSG:3826 (TWD97 TM2)"
-  text: "目標坐標要是 EPSG:3826（TWD97 TM2）"
+edit.georef.targetCrsInvalid:
+  en: "The target coordinate system must be EPSG:3826, UTM (EPSG:326xx, 327xx) or EPSG:3857"
+  text: "目標坐標系統要是 EPSG:3826、UTM（EPSG:326xx、327xx）或 EPSG:3857"
 edit.georef.fileInformationGeoreferenceFileName:
   en: "The file information in the georeference file (name, size, SHA-256) is incomplete"
   text: "定位檔的檔案資訊（檔名、大小、SHA-256）不完整"
@@ -2808,9 +2820,9 @@ edit.georef.methodControlPointsStoredSystem:
 edit.georef.computeTransformation:
   en: "Compute the transformation"
   text: "計算轉換參數"
-edit.georef.forwardPixelsTwd97Inverse:
-  en: "Forward (pixels → TWD97) and inverse"
-  text: "正向（像素 → TWD97）與反向"
+edit.georef.forwardPixelsMapInverse:
+  en: "Forward (pixels → map plane coordinates) and inverse"
+  text: "正向（像素 → 地圖的平面坐標）與反向"
 edit.georef.checkFolding:
   en: "Check for folding"
   text: "檢查翻摺"
@@ -3182,9 +3194,9 @@ edit.blank.title:
 edit.blank.toolTip:
   en: "New empty layer: build a vector file from scratch (draw points, lines and areas, add fields in the attribute table, then export)"
   text: "新增空圖層：從零開始建立向量檔（畫點線面、在屬性表新增欄位，再輸出成檔案）"
-edit.blank.intro:
-  en: "Creates a temporary layer with no features and no fields (TWD97 TM2). Use [Edit] on the layer toolbar to draw points, lines and areas, add fields with [Fields] in the attribute table, then export as Shapefile, GeoJSON or GeoPackage. The content is saved automatically in this browser only; the system does not keep it."
-  text: "建立一個沒有圖徵、沒有欄位的臨時圖層（坐標系統 TWD97 TM2）。用圖層功能列的［編輯］畫點、線、面，在屬性表的［欄位］新增欄位，最後輸出成 Shapefile、GeoJSON 或 GeoPackage。內容自動存在這台瀏覽器，系統不留存。"
+edit.blank.introCrs:
+  en: "Creates a temporary layer with no features and no fields ({crs}). Use [Edit] on the layer toolbar to draw points, lines and areas, add fields with [Fields] in the attribute table, then export as Shapefile, GeoJSON or GeoPackage. The content is saved automatically in this browser only; the system does not keep it."
+  text: "建立一個沒有圖徵、沒有欄位的臨時圖層（坐標系統 {crs}）。用圖層功能列的［編輯］畫點、線、面，在屬性表的［欄位］新增欄位，最後輸出成 Shapefile、GeoJSON 或 GeoPackage。內容自動存在這台瀏覽器，系統不留存。"
 edit.blank.name:
   en: "Layer name (also the export file name)"
   text: "圖層名稱（也是輸出的檔名）"
@@ -3221,9 +3233,9 @@ edit.blank.discard:
 edit.blank.confirmDiscard:
   en: "Confirm discard (cannot be undone)"
   text: "確定丟掉（不能復原）"
-edit.blank.srsNote:
-  en: "Coordinate system: TWD97 TM2 (built from scratch)"
-  text: "坐標系統：TWD97 TM2（從零建立）"
+edit.blank.srsNoteCrs:
+  en: "Coordinate system: {crs} (built from scratch)"
+  text: "坐標系統：{crs}（從零建立）"
 edit.blank.source:
   en: "Source"
   text: "來源"
@@ -3338,9 +3350,9 @@ edit.layers.notGeoreferenced2:
 edit.layers.size:
   en: "Size"
   text: "大小"
-edit.layers.resampleNorthUpTwd97Tm2:
-  en: "Resample to a north-up TWD97 TM2 image with a world file"
-  text: "重新取樣成 TWD97 TM2、正北朝上的影像，附世界檔"
+edit.layers.resampleNorthUp:
+  en: "Resample to a north-up image with a world file"
+  text: "重新取樣成正北朝上的影像，附世界檔"
 edit.layers.exportImage:
   en: "Export image…"
   text: "輸出影像…"
@@ -3532,9 +3544,6 @@ edit.refImage.loadImages:
 edit.refImage.ok:
   en: "OK"
   text: "確定"
-edit.refImage.wgs84LongitudeLatitudeEpsg4326:
-  en: "WGS84 longitude/latitude (EPSG:4326)"
-  text: "WGS84 經緯度（EPSG:4326）"
 edit.refImage.onlyTiffTifTiffJpg:
   en: "Only TIFF (.tif, .tiff), JPG and PNG can be read"
   text: "只能讀 TIFF（.tif、.tiff）、JPG、PNG"
@@ -4156,6 +4165,9 @@ edit.vector.coordinateSystem:
 edit.vector.readLayersFeatures:
   en: "Read “{fileName}”: {n} layers, {US} features"
   text: "已讀入「{fileName}」：{n} 個圖層、{US} 筆"
+edit.vector.farFromView:
+  en: "It is about {km} km from where the map was: if the data does not belong there, the coordinate system is probably wrong. Remove it, choose another coordinate system and read the file again"
+  text: "位置離原本的畫面約 {km} 公里：資料不在那裡的話，多半是坐標系統選錯了，請移除後重新選坐標系統再讀"
 edit.vector.featuresWereNotLoadedUnsupported:
   en: "{lost} features were not loaded (unsupported objects, or coordinate conversion failed)"
   text: "{lost} 筆沒有載入（格式不支援的物件，或坐標轉換失敗）"
@@ -4204,19 +4216,82 @@ attrs.mustYesNo:
   en: "“{d}” must be yes or no"
   text: "「{d}」要選是或否"
 
-# twd97（L2 編輯頁）
-twd97.enterNumbersTwd97CoordinatesMeters:
-  en: "Enter numbers (TWD97 coordinates in meters, e.g. X 217900.12, Y 2670750.34)"
-  text: "請輸入數字（TWD97 公尺坐標，例如 X 217900.12、Y 2670750.34）"
-twd97.xYSeemSwappedX:
-  en: "X and Y seem to be swapped: X (east) is about 200,000-something and Y (north) about 2,600,000-something"
-  text: "X、Y 好像填反了：X（東）約 20 萬多、Y（北）約 260 萬多"
-twd97.looksLikeLongitudeLatitudeEnter:
-  en: "This looks like longitude/latitude; enter TWD97 coordinates in meters"
-  text: "這看起來是經緯度；請輸入 TWD97 公尺坐標"
-twd97.coordinatesOutsideTaiwanSTwd97:
-  en: "The coordinates are outside Taiwan's TWD97 extent (X 0 to 500,000, Y 2,300,000 to 2,950,000)"
-  text: "坐標不在臺灣的 TWD97 範圍內（X 0～500,000、Y 2,300,000～2,950,000）"
+# localCrs（當地坐標系統；開發期程第 23 項 E）
+localCrs.enterNumbers:
+  en: "Enter numbers ({crs} coordinates in metres)"
+  text: "請輸入數字（{crs} 公尺坐標）"
+localCrs.swapped:
+  en: "X and Y seem to be swapped: X is east and Y is north"
+  text: "X、Y 好像填反了：X 是往東、Y 是往北"
+localCrs.looksLikeLonLat:
+  en: "This looks like longitude/latitude; enter {crs} coordinates in metres, or switch to latitude, longitude"
+  text: "這看起來是經緯度；請輸入 {crs} 公尺坐標，或改選「緯度, 經度」"
+localCrs.outsideTaiwan:
+  en: "The coordinates are outside Taiwan's {crs} extent (X 0 to 500,000, Y 2,300,000 to 2,950,000)"
+  text: "坐標不在臺灣的 {crs} 範圍內（X 0～500,000、Y 2,300,000～2,950,000）"
+localCrs.outsideUtm:
+  en: "The coordinates are outside the {crs} extent (X 100,000 to 900,000, Y 0 to 10,000,000)"
+  text: "坐標不在 {crs} 的範圍內（X 100,000～900,000、Y 0～10,000,000）"
+localCrs.enterLatLon:
+  en: "Enter numbers (latitude and longitude in degrees)"
+  text: "請輸入數字（緯度、經度，單位是度）"
+localCrs.latLonRange:
+  en: "Latitude must be within ±85 and longitude within ±180 degrees (are they swapped?)"
+  text: "緯度要在 ±85 度內、經度要在 ±180 度內（是不是填反了？）"
+localCrs.lat:
+  en: "Latitude"
+  text: "緯度"
+localCrs.lon:
+  en: "Longitude"
+  text: "經度"
+localCrs.title:
+  en: "Local coordinate system"
+  text: "當地坐標系統"
+localCrs.intro:
+  en: "The plane coordinates used while working on the map: the right-click menu, typed coordinates, move offsets, and the default for reading and exporting temporary layers. Map data itself is always longitude/latitude; changing this never alters data."
+  text: "操作地圖時用的平面坐標：右鍵選單、輸入坐標、移動的位移，以及臨時圖層讀入與輸出的預設。地圖資料本身一律是經緯度，改這裡不會動到資料。"
+localCrs.auto:
+  en: "Automatic"
+  text: "自動"
+localCrs.autoNote:
+  en: "TWD97 TM2 in Taiwan, the local UTM zone elsewhere"
+  text: "臺灣用 TWD97 TM2，其他地方用所在的 UTM 帶"
+localCrs.taiwanOnly:
+  en: "Used in Taiwan only; elsewhere UTM is used automatically"
+  text: "只在臺灣範圍使用，其他地方自動改用 UTM"
+localCrs.twd67Note:
+  en: "For old maps. Converted from TWD97 by a shift, accurate to a few metres; used in Taiwan only"
+  text: "舊圖用。和 TWD97 的換算是平移，準確度約數公尺；只在臺灣範圍使用"
+localCrs.utm:
+  en: "UTM (WGS84)"
+  text: "UTM（WGS84）"
+localCrs.zone:
+  en: "UTM zone"
+  text: "UTM 帶"
+localCrs.zoneOption:
+  en: "Zone {z} (central meridian {meridian})"
+  text: "第 {z} 帶（中央經線 {meridian}）"
+localCrs.hemisphere:
+  en: "Hemisphere"
+  text: "半球"
+localCrs.north:
+  en: "Northern"
+  text: "北半球"
+localCrs.south:
+  en: "Southern"
+  text: "南半球"
+localCrs.here:
+  en: "At the current map location: {crs}"
+  text: "目前地圖的位置會用：{crs}"
+localCrs.notHere:
+  en: "{crs} does not suit this location; it is used where it does"
+  text: "{crs} 不適合這個位置，到適合的地方才會用它"
+edit.coordHintLonLat:
+  en: "WGS84 decimal degrees; 8 decimals is about 1 mm. The map moves there once the point is placed."
+  text: "WGS84 的度數（十進位），小數 8 位約 1 公釐。放好後地圖會移過去。"
+srv.auth.localCrs:
+  en: "The local coordinate system can only be automatic, TWD97 TM2, TWD67 TM2 or UTM"
+  text: "當地坐標系統只能選自動、TWD97 TM2、TWD67 TM2、UTM"
 
 # edit（L2 編輯頁）
 edit.closed:
@@ -6134,6 +6209,27 @@ admin.lang.countsNone:
   text: "名詞沒有變動"
 
 # 後端訊息的樣板（L4；前端 serverText 依中文樣板比對後換成目前的語言，程式裡不直接用這些索引）
+srv.db.geometryHasNoSrid:
+  en: "The geometry has no coordinate system (SRID)"
+  text: "幾何沒有坐標系統（SRID）"
+srv.db.shapesCouldNotBeMerged:
+  en: "The shapes could not be merged"
+  text: "形狀融合失敗"
+srv.vector.srcCrsInvalid:
+  en: "The submitted coordinates must be TWD97 TM2 or longitude/latitude"
+  text: "送來的坐標只能是 TWD97 TM2 或經緯度"
+srv.vector.srcLonLatUtm:
+  en: "Longitude/latitude coordinates can only be exported as longitude/latitude or UTM"
+  text: "經緯度的坐標只能輸出成經緯度或 UTM"
+srv.vector.layerSrid:
+  en: "The layer coordinate system must be TWD97 TM2, UTM or 3857"
+  text: "圖層的坐標系統只能是 TWD97 TM2、UTM、3857"
+srv.vector.twd67From97:
+  en: "TWD67 TM2 can only be exported from TWD97 TM2"
+  text: "TWD67 TM2 只能由 TWD97 TM2 輸出"
+srv.georef.targetSrid:
+  en: "The target coordinate system must be one of 3826, UTM (326xx, 327xx), 3857"
+  text: "目標坐標系統要是 3826、UTM（326xx、327xx）、3857 其中之一"
 srv.admin.username332CharactersLowercase:
   en: "Username: 3–32 characters, lowercase letters, digits and . _ -, starting with a letter or digit"
   text: "帳號：3～32 個字元，小寫英數字與 . _ -，以英數字開頭"
@@ -6206,9 +6302,9 @@ srv.admin.extentFormatBboxWestSouth:
 srv.admin.westLessThanEastSouth:
   en: "West must be less than east and south less than north"
   text: "範圍的西要小於東、南要小於北"
-srv.admin.extentOutsideServiceArea:
-  en: "The extent is outside the service area"
-  text: "範圍超出服務區域"
+srv.admin.extentNotValidLonLat:
+  en: "The extent is not a valid longitude/latitude range"
+  text: "範圍不是合理的經緯度"
 srv.admin.extentTooLargeZoomTry:
   en: "The extent is too large: zoom in and try again"
   text: "範圍太大：放大地圖再查"
@@ -6410,9 +6506,9 @@ srv.missingTrueAddFalseRemove:
 srv.chooseFeatureKeepNotOne:
   en: "Please choose the feature to keep (not this one)"
   text: "請選保留的那一筆（不能是自己）"
-srv.coordinateSystemOnlyTwd97Tm2:
-  en: "Coordinate system can only be TWD97 TM2, TWD97 longitude/latitude, TWD67 TM2 or no coordinates (local)"
-  text: "坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2、沒有坐標（本地坐標）"
+srv.vector.importSrs:
+  en: "The coordinate system can only be TWD97 TM2, TWD97 longitude/latitude, TWD67 TM2, UTM or no coordinates (local)"
+  text: "坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2、UTM、沒有坐標（本地坐標）"
 srv.textEncodingOnlyAutoBig5:
   en: "Text encoding can only be auto, Big5 or UTF-8"
   text: "文字編碼只能選自動、Big5、UTF-8"
@@ -6656,6 +6752,30 @@ srv.auth.passwordCannotOneCharacterRepeated:
 srv.auth.currentPasswordWrong:
   en: "The current password is wrong"
   text: "目前的密碼不正確"
+srv.auth.currentPasswordWrongLock:
+  en: "The current password is wrong; after several failed attempts, wait 15 minutes before trying again"
+  text: "目前的密碼不正確；連續失敗多次時請稍候 15 分鐘再試"
+srv.auth.noPasswordYet:
+  en: "This account has no password yet: sign out and set one with “Forgot password?” in the sign-in dialog"
+  text: "這個帳號還沒有密碼：請登出後用登入視窗的「忘記密碼？」設定"
+srv.auth.googleNoAccount:
+  en: "There is no account for this Google account yet"
+  text: "這個 Google 帳號還沒有對應的帳號"
+srv.auth.googleEmailTaken:
+  en: "The email of this Google account is already used by an account: sign in to that account first, then link Google under “Sign-in methods” in the account menu"
+  text: "這個 Google 帳號的 email 已有帳號使用：請先用原本的帳號登入，再從帳號選單的「登入方式」綁定"
+srv.auth.googleOff:
+  en: "Google sign-in is not enabled on this site"
+  text: "這個網站沒有啟用 Google 登入"
+srv.auth.googleUnavailable:
+  en: "Google cannot be reached right now. Try again later, or sign in with your username and password"
+  text: "現在連不到 Google，請稍後再試，或用帳號密碼登入"
+srv.auth.googleInvalid:
+  en: "Google sign-in could not be verified or has expired. Reload the page and try again"
+  text: "Google 登入的驗證失敗或已過期，請重新整理頁面再試"
+srv.auth.googleNotLinked:
+  en: "This Google account cannot sign in: first sign in with your username and password, then link it under “Sign-in methods” in the account menu"
+  text: "這個 Google 帳號不能登入：請先用帳號密碼登入，再從帳號選單的「登入方式」綁定"
 srv.auth.newPasswordCannotSameCurrent:
   en: "The new password cannot be the same as the current one"
   text: "新密碼不可與目前的密碼相同"
@@ -6707,12 +6827,12 @@ srv.edit.shapePointLineArea:
 srv.edit.shape:
   en: "The shape must be {dim}"
   text: "形狀必須是{dim}"
-srv.edit.pointOutsideServiceAreaLongitude:
-  en: "The point is outside the service area (longitude 118–124, latitude 21–27)"
-  text: "點的坐標不在服務範圍內（經度 118～124、緯度 21～27）"
-srv.edit.coordinatesInvalidOutsideServiceArea:
-  en: "The coordinates of {got} are invalid or outside the service area{line}"
-  text: "{got}的坐標不正確或不在服務範圍內{line}"
+srv.edit.pointOutsideMap:
+  en: "The point is outside the map (longitude ±180, latitude ±85)"
+  text: "點的坐標超出地圖的範圍（經度 ±180、緯度 ±85）"
+srv.edit.coordinatesInvalidOutsideMap:
+  en: "The coordinates of {got} are invalid or outside the map{line}"
+  text: "{got}的坐標不正確或超出地圖的範圍{line}"
 srv.edit.leastTwoPointsPerSegment:
   en: " (at least two points per segment)"
   text: "（每一段至少兩個點）"
@@ -6803,9 +6923,9 @@ srv.edit.shapeNotFoundMayHave:
 srv.edit.couldNotReadJunctionAfter:
   en: "Could not read the junction after cutting it out (please report it)"
   text: "切出路口後讀不到它（請回報）"
-srv.edit.clickRoadIntersectionMapCoordinates:
-  en: "Click a road intersection on the map (the coordinates are outside the service area)"
-  text: "請在地圖上點道路的交會點（坐標不在服務範圍內）"
+srv.edit.clickRoadIntersectionBadCoordinates:
+  en: "Click a road intersection on the map (the coordinates are invalid)"
+  text: "請在地圖上點道路的交會點（坐標不正確）"
 srv.edit.previewResultMissingPreviewFirst:
   en: "The preview result is missing: preview first, then confirm"
   text: "缺少預覽的結果：請先預覽再確認"
@@ -7040,9 +7160,9 @@ srv.vector.coordinateSystemRecordedFileMay:
 srv.vector.coordinateSystemMayHaveBeen:
   en: "the coordinate system may have been chosen wrongly"
   text: "可能坐標系統選錯了"
-srv.vector.layerOutsideTaiwanWasNot:
-  en: "Layer “{name}” is outside Taiwan and was not loaded: {hasCrs}"
-  text: "圖層「{name}」的坐標不在臺灣範圍，沒有載入：{hasCrs}"
+srv.vector.layerNotValidLonLat:
+  en: "Layer “{name}” does not have valid longitude/latitude coordinates and was not loaded: {hasCrs}"
+  text: "圖層「{name}」的坐標不是合理的經緯度，沒有載入：{hasCrs}"
 srv.vector.layerCouldNotConverted:
   en: "Layer “{name}” could not be converted: {message}"
   text: "圖層「{name}」轉不出來：{message}"
@@ -7960,9 +8080,9 @@ srv.db.fileInformationVectorFileObject:
 srv.db.fileInformationVectorFileHas:
   en: "The file information of a vector file has unknown fields"
   text: "向量檔的檔案資訊有不認得的欄位"
-srv.db.coordinateSystemUsedReadingOne:
-  en: "The coordinate system used for reading must be one of 3826, 4326, 3828, local (text)"
-  text: "讀入的坐標系統要是 3826、4326、3828、local 其中之一（文字）"
+srv.db.georefReadSrs:
+  en: "The coordinate system used for reading must be one of 3826, 4326, 3828, UTM (326xx, 327xx), local (text)"
+  text: "讀入的坐標系統要是 3826、4326、3828、UTM（326xx、327xx）、local 其中之一（文字）"
 srv.db.textEncodingUsedReadingOne:
   en: "The text encoding used for reading must be one of auto, big5, utf8"
   text: "讀入的文字編碼要是 auto、big5、utf8 其中之一"
@@ -8356,15 +8476,12 @@ edit.vexport.unlocatedNote:
 edit.vexport.srs:
   en: "Coordinate system"
   text: "坐標系統"
-edit.vexport.srs4326:
-  en: "TWD97 longitude/latitude (EPSG:4326)"
-  text: "TWD97 經緯度（EPSG:4326）"
 edit.vexport.geojson4326:
   en: "Longitude/latitude (standard; web tools read it correctly)"
   text: "經緯度（標準，網頁工具都讀得對）"
-edit.vexport.geojson3826:
-  en: "TWD97 TM2 with a CRS note (QGIS understands it; web tools will misplace it)"
-  text: "TWD97 TM2＋坐標系統註記（QGIS 讀得懂，網頁工具會放錯位置）"
+edit.vexport.geojsonPlane:
+  en: "{crs} with a CRS note (QGIS understands it; web tools will misplace it)"
+  text: "{crs}＋坐標系統註記（QGIS 讀得懂，網頁工具會放錯位置）"
 edit.vexport.encoding:
   en: "Attribute text encoding (Shapefile)"
   text: "屬性文字編碼（Shapefile）"
@@ -8497,12 +8614,12 @@ edit.work.restarted:
 srv.vector.exportFormat:
   en: "The format must be Shapefile, GeoJSON or GeoPackage"
   text: "格式只能是 Shapefile、GeoJSON、GeoPackage"
-srv.vector.exportSrs:
-  en: "The coordinate system must be TWD97 TM2, TWD97 longitude/latitude or TWD67 TM2"
-  text: "坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2"
-srv.vector.exportGeojsonSrs:
-  en: "GeoJSON can only be exported as longitude/latitude or TWD97 TM2"
-  text: "GeoJSON 只能輸出經緯度或 TWD97 TM2"
+srv.vector.fileSrs:
+  en: "The coordinate system must be TWD97 TM2, TWD97 longitude/latitude, TWD67 TM2 or UTM"
+  text: "坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2、UTM"
+srv.vector.geojsonSrs:
+  en: "GeoJSON can only be exported as longitude/latitude, TWD97 TM2 or UTM"
+  text: "GeoJSON 只能輸出經緯度、TWD97 TM2、UTM"
 srv.vector.exportEncoding:
   en: "The text encoding must be UTF-8 or Big5"
   text: "文字編碼只能選 UTF-8、Big5"
@@ -8614,6 +8731,12 @@ edit.temp.notWhileGeoref:
 edit.temp.notLocated:
   en: "“{title}” has no position yet; georeference it before editing geometry"
   text: "「{title}」還沒有位置，先對位才能改幾何"
+edit.temp.tooFar:
+  en: "This is too far from the data in “{title}” to be stored accurately (it uses {crs}): create another temporary layer"
+  text: "這裡離「{title}」的資料太遠，存不準（它用 {crs}）：請另外新增一個臨時圖層"
+edit.vexport.crsMisfit:
+  en: "“{title}” lies outside the area {crs} can be used for: choose longitude/latitude or a local coordinate system"
+  text: "「{title}」的資料不在 {crs} 能用的範圍，請改選經緯度或當地的坐標系統"
 edit.temp.begin:
   en: "Editing “{title}”: changes are saved to this browser automatically and can be undone"
   text: "正在編輯「{title}」：改了自動存到這台瀏覽器，可以復原"
@@ -8968,12 +9091,12 @@ edit.temp.export:
 edit.temp.exportTip:
   en: "Export this layer (Shapefile, GeoJSON, GeoPackage; same as the export button on its row in the layer list)"
   text: "匯出這個圖層（Shapefile、GeoJSON、GeoPackage；同圖層清單那一列的輸出）"
-edit.temp.dynHint:
-  en: "While picking the base or destination point you can type numbers into the box beside the cursor: base point x,y (TWD97); destination Δx,Δy (offset), # for absolute coordinates, or one number for a distance toward the cursor; Enter to apply."
-  text: "點基準點、目的點時可以直接打數字，游標旁會出現輸入框：基準點打 x,y（TWD97）；目的點打 Δx,Δy（位移），# 開頭是絕對坐標，只打一個數字是沿游標方向的距離；Enter 確定。"
-edit.dyn.promptBase:
-  en: "Base point x,y"
-  text: "基準點 x,y"
+edit.temp.dynHintCrs:
+  en: "While picking the base or destination point you can type numbers into the box beside the cursor: base point x,y ({crs}); destination Δx,Δy (offset), # for absolute coordinates, or one number for a distance toward the cursor; Enter to apply."
+  text: "點基準點、目的點時可以直接打數字，游標旁會出現輸入框：基準點打 x,y（{crs}）；目的點打 Δx,Δy（位移），# 開頭是絕對坐標，只打一個數字是沿游標方向的距離；Enter 確定。"
+edit.dyn.promptBaseCrs:
+  en: "Base point x,y ({crs})"
+  text: "基準點 x,y（{crs}）"
 edit.dyn.promptDest:
   en: "Offset Δx,Δy | #x,y | distance"
   text: "位移 Δx,Δy｜#x,y｜距離"
@@ -9439,6 +9562,12 @@ srv.db.setting.publicAccountApplications:
 srv.db.setting.maxPendingApplications:
   en: "Maximum number of applications waiting for approval: new applications are paused when full (against automated mass applications)"
   text: "待核准的申請最多幾件：滿了就暫停受理新的申請（防機器大量申請）"
+srv.db.setting.googleSignupOpen:
+  en: "Creating accounts with Google: 1 = open (people without an account can create a viewer account when they sign in with Google, without approval), 0 = closed; linked accounts keep signing in"
+  text: "用 Google 建立帳號：1＝開放（沒有帳號的人用 Google 登入時可以直接建立檢視者帳號，不用核准）、0＝關閉；已經綁定的照常登入"
+srv.db.setting.googleSignupDailyMax:
+  en: "Maximum number of accounts created with Google within 24 hours: paused when full (against automated mass creation)"
+  text: "用 Google 建立帳號，24 小時內最多幾個：滿了就暫停（防機器大量建立）"
 srv.db.setting.homeLon:
   en: "Longitude of the map's starting position (the center all three pages show when opened without a view in the address; takes effect after reloading)"
   text: "地圖起始位置的經度（網址沒帶畫面時，三個頁面一打開看到的中心；重新整理後生效）"
@@ -9544,6 +9673,69 @@ mail.resetSubmit:
 mail.resetDone:
   en: "Your password has been reset. Please sign in with the new password."
   text: "密碼已經重設，請用新密碼登入。"
+google.title:
+  en: "Sign-in methods"
+  text: "登入方式"
+google.or:
+  en: "or"
+  text: "或"
+google.loadFailed:
+  en: "The Google sign-in button could not be loaded. Please try again later; signing in with your username and password still works."
+  text: "Google 登入的按鈕載入失敗，請稍後再試；帳號密碼登入不受影響。"
+google.intro:
+  en: "Link a Google account to sign in to this account with it; your username and password keep working. First choose the Google account with the button below."
+  text: "綁定 Google 帳號後，可以用它登入這個帳號；原本的帳號密碼照常能用。先按下面的按鈕選擇 Google 帳號。"
+google.enterPassword:
+  en: "Google account selected. Enter your current password again to confirm it is you."
+  text: "已選好 Google 帳號。請再輸入一次目前的密碼，確認是你本人。"
+google.repick:
+  en: "Choose another Google account"
+  text: "重新選擇 Google 帳號"
+google.link:
+  en: "Link"
+  text: "綁定"
+google.linked:
+  en: "Linked. You can sign in with your Google account next time."
+  text: "已綁定，下次可以用 Google 帳號登入。"
+google.bound:
+  en: "A Google account is linked"
+  text: "已綁定 Google 帳號"
+google.boundTo:
+  en: "Linked Google account: {email}"
+  text: "已綁定 Google 帳號：{email}"
+google.unlink:
+  en: "Unlink"
+  text: "解除綁定"
+google.unlinkAsk:
+  en: "Unlink it?"
+  text: "確定要解除嗎？"
+google.unlinked:
+  en: "Unlinked. Please sign in with your username and password from now on."
+  text: "已解除綁定，之後請用帳號密碼登入。"
+google.off:
+  en: "Google sign-in is not enabled on this site, or cannot be used at this address."
+  text: "這個網站沒有啟用 Google 登入，或目前的網址不能使用。"
+google.signupTitle:
+  en: "Create an account with Google"
+  text: "用 Google 建立帳號"
+google.signupIntro:
+  en: "There is no account for {email} yet. You are signed in as soon as it is created, with viewing access only; from then on just sign in with Google, no password needed."
+  text: "{email} 還沒有帳號。建立後就會登入，只能檢視；之後直接用 Google 登入，不用另外設密碼。"
+google.signupIntroNoEmail:
+  en: "There is no account for this Google account yet. You are signed in as soon as it is created, with viewing access only; from then on just sign in with Google, no password needed."
+  text: "這個 Google 帳號還沒有對應的帳號。建立後就會登入，只能檢視；之後直接用 Google 登入，不用另外設密碼。"
+google.signupPrivacy:
+  en: "The username and display name above, and the identifier and email of your Google account, are stored for signing in and for system notices."
+  text: "會保存上面的帳號與顯示名稱，以及 Google 帳號的識別碼與 email，用來登入和寄系統通知。"
+google.signupAgree:
+  en: "By creating an account, you agree to the terms of service."
+  text: "建立帳號即表示你同意服務條款。"
+google.signupBack:
+  en: "Back"
+  text: "返回"
+google.noPassword:
+  en: "This account has no password yet, so Google cannot be unlinked. To set one, sign out and use “Forgot password?” in the sign-in dialog."
+  text: "這個帳號還沒有密碼，所以不能解除綁定。要設密碼：先登出，再用登入視窗的「忘記密碼？」。"
 signup.emailHelpApply:
   en: "A confirmation message is sent here, and the application is sent only after you open its link; you are also notified of the decision."
   text: "會寄確認信到這裡，點了信裡的連結申請才會送出；核准或沒通過也會寄信通知你。"
@@ -9604,6 +9796,12 @@ admin.mail.kindReset:
 admin.mail.kindTest:
   en: "Test message"
   text: "測試信"
+admin.mail.kindIdentityLinked:
+  en: "Sign-in method linked"
+  text: "綁定外部登入的通知"
+admin.mail.kindIdentityUnlinked:
+  en: "Sign-in method removed"
+  text: "解除外部登入的通知"
 admin.mail.notified:
   en: "the applicant was notified by email"
   text: "已寄信通知申請者"
@@ -9856,9 +10054,9 @@ about.intro.f4:
 about.intro.f5:
   en: "Administration: classes and attributes, map styles and icons, layers and drawing order, settings, accounts and permissions, language files."
   text: "後台：分類與屬性欄位、地圖樣式與圖示、圖層與套疊順序、系統參數、帳號與權限、語言檔。"
-about.intro.f6:
-  en: "The interface is in Traditional Chinese and English; data is stored in TWD97 TM2, so areas and distances are in metres."
-  text: "介面有繁體中文與英文；資料以 TWD97 TM2 儲存，面積與距離以公尺計算。"
+about.intro.storage:
+  en: "The interface is in Traditional Chinese and English; data is stored as WGS84 longitude/latitude, areas and distances are in metres, and you can enter and export coordinates in the local system you prefer."
+  text: "介面有繁體中文與英文；資料以 WGS84 經緯度儲存，面積與距離以公尺計算，可以選自己習慣的當地坐標系統輸入與匯出。"
 about.intro.archH:
   en: "Architecture"
   text: "架構"
@@ -10028,14 +10226,14 @@ about.privacy.categories:
   en: "Categories of data"
   text: "資料類別"
 about.privacy.categoriesText:
-  en: "Username, display name, email, application reason, interface language, sign-in records and connecting IP addresses, and the sign-in cookie; for editors, also the edit history (who changed what and when)."
-  text: "帳號、顯示名稱、email、申請說明、介面語言、登入紀錄與連線的 IP 位址、登入用的 cookie；編輯者另有編輯紀錄（誰在什麼時候改了什麼）。"
+  en: "Username, display name, email, application reason, interface language, sign-in records and connecting IP addresses, and the sign-in cookie; for people who link Google sign-in or create an account with Google, also the identifier and email of the Google account; for editors, also the edit history (who changed what and when)."
+  text: "帳號、顯示名稱、email、申請說明、介面語言、登入紀錄與連線的 IP 位址、登入用的 cookie；綁定 Google 登入或用 Google 建立帳號的人另有 Google 帳號的識別碼與 email；編輯者另有編輯紀錄（誰在什麼時候改了什麼）。"
 about.privacy.period:
   en: "Retention"
   text: "利用期間"
 about.privacy.periodText:
-  en: "For as long as the account exists. Applications whose email is not confirmed are deleted after 24 hours, applications not approved after 30 days, and rejected ones immediately; email logs are deleted after 90 days. The change history of features is not deleted (the system keeps the history of features), so the username in it remains after an account is deactivated."
-  text: "帳號存續期間。沒確認 email 的申請 24 小時後刪除，沒有核准的申請 30 天後刪除，被拒絕的立即刪除；寄信紀錄 90 天後刪除。圖徵的異動紀錄不刪除（系統保存圖徵的歷史），帳號停用後其中的帳號名稱仍會保留。"
+  en: "For as long as the account exists; data of a linked Google sign-in is deleted when you unlink it or reset your password (kept when an account created with Google sets its first password). Applications whose email is not confirmed are deleted after 24 hours, applications not approved after 30 days, and rejected ones immediately; email logs are deleted after 90 days. The change history of features is not deleted (the system keeps the history of features), so the username in it remains after an account is deactivated."
+  text: "帳號存續期間；Google 登入的綁定資料在你解除綁定或重設密碼時刪除（用 Google 建立的帳號第一次設定密碼時保留）。沒確認 email 的申請 24 小時後刪除，沒有核准的申請 30 天後刪除，被拒絕的立即刪除；寄信紀錄 90 天後刪除。圖徵的異動紀錄不刪除（系統保存圖徵的歷史），帳號停用後其中的帳號名稱仍會保留。"
 about.privacy.area:
   en: "Location"
   text: "利用地區"
@@ -10046,8 +10244,8 @@ about.privacy.recipients:
   en: "Recipients"
   text: "利用對象"
 about.privacy.recipientsText:
-  en: "The operator and system administrators of this site. Cloudflare (network transport) and Google (email delivery) handle data only to provide those services; data is not given to anyone else."
-  text: "本網站的營運者與系統管理者。Cloudflare（網路傳輸）與 Google（寄信）只為提供服務而經手，不另外提供給其他人。"
+  en: "The operator and system administrators of this site. Cloudflare (network transport) and Google (email delivery, and authentication when you use Google sign-in) handle data only to provide those services; data is not given to anyone else."
+  text: "本網站的營運者與系統管理者。Cloudflare（網路傳輸）與 Google（寄信；使用 Google 登入時的身分驗證）只為提供服務而經手，不另外提供給其他人。"
 about.privacy.method:
   en: "Means"
   text: "利用方式"
@@ -10070,8 +10268,8 @@ about.privacy.cookies:
   en: "Cookies"
   text: "Cookie"
 about.privacy.cookiesText:
-  en: "This site uses only the cookie needed for signing in; the interface language and map settings are stored in your browser. No tracking or advertising cookies are used. Cloudflare may set its own cookies for security."
-  text: "本網站只用登入必要的 cookie，介面語言與地圖設定存在你的瀏覽器；不使用追蹤或廣告 cookie。Cloudflare 可能為了安全設定它自己的 cookie。"
+  en: "This site uses only the cookies needed for signing in; the interface language and map settings are stored in your browser. No tracking or advertising cookies are used. Cloudflare may set its own cookies for security. Opening the sign-in or linking window loads the Google sign-in button, and Google may set its own cookies."
+  text: "本網站只用登入必要的 cookie，介面語言與地圖設定存在你的瀏覽器；不使用追蹤或廣告 cookie。Cloudflare 可能為了安全設定它自己的 cookie。打開登入或綁定的對話窗時會載入 Google 的登入按鈕，Google 可能設定它自己的 cookie。"
 about.privacy.changes:
   en: "Changes"
   text: "修訂"
@@ -10123,3 +10321,839 @@ mapMenu.copied:
 mapMenu.copyFailed:
   en: "Could not copy. Your browser blocked clipboard access."
   text: "無法複製：瀏覽器不允許存取剪貼簿"
+edit.tempShape.title:
+  en: "Use the shape selected in a temporary layer"
+  text: "用臨時圖層選到的形狀改這筆"
+edit.tempShape.replace:
+  en: "Replace shape"
+  text: "取代形狀"
+edit.tempShape.reshape:
+  en: "Redraw an edge with the temporary line"
+  text: "用臨時的線改一段邊"
+edit.tempShape.pickOne:
+  en: "Select exactly one shape in a temporary layer first ({n} selected)"
+  text: "先在臨時圖層選剛好一個形狀（目前選了 {n} 個）"
+edit.tempShape.kindMismatch:
+  en: "Shape types differ: an area can only be replaced by an area, a line by a line"
+  text: "形狀種類不同：面只能換成面、線只能換成線"
+edit.tempShape.needLine:
+  en: "Redrawing an edge needs a single line"
+  text: "改一段邊要用一條線（只有一段）"
+edit.tempShape.sysKind:
+  en: "This feature is not an area or a line"
+  text: "這一筆不是面或線，不能用臨時形狀改"
+edit.fimport.title:
+  en: "Import as system features"
+  text: "匯入成系統圖徵"
+edit.fimport.button:
+  en: "Import {title} as system features"
+  text: "把 {title} 匯入成系統圖徵"
+edit.fimport.buttonHint:
+  en: "Import the shapes of this temporary layer as system features (check first; a whole batch can be undone)"
+  text: "把這個臨時圖層的形狀匯入成系統圖徵（先試算；整批可以撤銷）"
+edit.fimport.intro:
+  en: "Each shape becomes one system feature. Classification, allowed shapes and statuses follow the same rules as editing on the map; check first to see what can be imported."
+  text: "每個形狀匯入成一筆系統圖徵。分類、允許的形狀、狀態的規則和在地圖上編輯一樣；先試算，看哪些可以匯入。"
+edit.fimport.layer:
+  en: "Temporary layer"
+  text: "臨時圖層"
+edit.fimport.unlocated:
+  en: " (no position yet: georeference first)"
+  text: "（還沒有位置：先對位）"
+edit.fimport.scope:
+  en: "Range"
+  text: "範圍"
+edit.fimport.count:
+  en: "{n} shapes"
+  text: "{n} 筆形狀"
+edit.fimport.tooMany:
+  en: "At most {max} per batch: select part of them"
+  text: "一批最多 {max} 筆：請選一部分"
+edit.fimport.typeTitle:
+  en: "Classification"
+  text: "分類"
+edit.fimport.typeOne:
+  en: "One classification for the whole layer"
+  text: "整個圖層一個分類"
+edit.fimport.typeByField:
+  en: "By the values of a field"
+  text: "依某個欄位的值"
+edit.fimport.pickType:
+  en: "Select a classification"
+  text: "選擇分類"
+edit.fimport.pickField:
+  en: "Select a field"
+  text: "選擇欄位"
+edit.fimport.skipValue:
+  en: "Do not import"
+  text: "不匯入"
+edit.fimport.blank:
+  en: "(blank)"
+  text: "（空白）"
+edit.fimport.fieldsTitle:
+  en: "Fields"
+  text: "欄位對應"
+edit.fimport.fName:
+  en: "Name"
+  text: "名稱"
+edit.fimport.fNameEn:
+  en: "English name"
+  text: "英文名稱"
+edit.fimport.fExistFrom:
+  en: "Existing since"
+  text: "存在時間（開始）"
+edit.fimport.fExt:
+  en: "External ID"
+  text: "外部識別碼"
+edit.fimport.none:
+  en: "(none)"
+  text: "（不對應）"
+edit.fimport.scheme:
+  en: "Kind of external ID"
+  text: "外部識別碼的種類"
+edit.fimport.attrsTitle:
+  en: "Classification attributes"
+  text: "分類屬性"
+edit.fimport.attrsOneOnly:
+  en: "Classification attributes can be mapped only when the whole layer has one classification"
+  text: "整個圖層一個分類時才能對應分類屬性"
+edit.fimport.checking:
+  en: "Checking"
+  text: "試算中"
+edit.fimport.importing:
+  en: "Importing"
+  text: "匯入中"
+edit.fimport.checkTitle:
+  en: "Check result"
+  text: "試算結果"
+edit.fimport.okN:
+  en: "Can be imported: {n}"
+  text: "可以匯入：{n} 筆"
+edit.fimport.blockedN:
+  en: "Blocked: {n}"
+  text: "被擋：{n} 筆"
+edit.fimport.dupN:
+  en: "Possible duplicates of existing features: {n}"
+  text: "和既有圖徵疑似重複：{n} 筆"
+edit.fimport.dupItem:
+  en: "Shape {row} {name}: {with}"
+  text: "第 {row} 筆 {name}：{with}"
+edit.fimport.skipDups:
+  en: "Skip possible duplicates"
+  text: "跳過疑似重複的"
+edit.fimport.checkBtn:
+  en: "Check"
+  text: "試算"
+edit.fimport.go:
+  en: "Import {n}"
+  text: "匯入 {n} 筆"
+edit.fimport.doneNotice:
+  en: "Imported {n} system features"
+  text: "已匯入 {n} 筆系統圖徵"
+edit.fimport.interrupted:
+  en: "Stopped: batch #{id} already has {n} written (they stay in the batch and can be undone)\n{msg}"
+  text: "中斷了：批次 #{id} 已寫入 {n} 筆（留在這一批，可以撤銷）\n{msg}"
+edit.fimport.history:
+  en: "Import history"
+  text: "匯入紀錄"
+edit.fimport.noHistory:
+  en: "No imports yet"
+  text: "還沒有匯入過"
+edit.fimport.batchCounts:
+  en: "imported {ok}, failed {failed}, undone {undone}, kept {kept}"
+  text: "匯入 {ok}、失敗 {failed}、已撤銷 {undone}、留下 {kept}"
+edit.fimport.problems:
+  en: "Details"
+  text: "原因"
+edit.fimport.undo:
+  en: "Undo"
+  text: "撤銷"
+edit.fimport.undoSure:
+  en: "Delete {n} for good?"
+  text: "確定刪除 {n} 筆？"
+edit.fimport.problemsOf:
+  en: "Batch #{id}: not imported or kept"
+  text: "批次 #{id}：沒匯入或留下的"
+edit.fimport.problemItem:
+  en: "Item {row} (feature {id}): {error}"
+  text: "第 {row} 筆（圖徵 {id}）：{error}"
+edit.fimport.stRunning:
+  en: "Not finished"
+  text: "沒有做完"
+edit.fimport.stDone:
+  en: "Done"
+  text: "完成"
+edit.fimport.stUndone:
+  en: "Undone"
+  text: "已撤銷"
+edit.fimport.stPartly:
+  en: "Partly undone"
+  text: "部分撤銷"
+edit.fimport.noGeom:
+  en: "No shape"
+  text: "沒有形狀"
+edit.fimport.noType:
+  en: "No classification selected"
+  text: "沒有選分類"
+edit.fimport.noTypeFor:
+  en: "No classification for the value {value}"
+  text: "「{value}」沒有對應的分類"
+edit.fimport.badDate:
+  en: "Cannot read the date {value}"
+  text: "看不懂的日期：{value}"
+edit.fimport.badAttr:
+  en: "{field}: cannot use {value}"
+  text: "{field}：不能用「{value}」"
+srv.import.off:
+  en: "Import is not enabled"
+  text: "匯入功能未啟用"
+srv.import.badSrid:
+  en: "Coordinate system not supported"
+  text: "不能用的坐標系統"
+srv.import.noBatch:
+  en: "No such import batch"
+  text: "沒有這個匯入批次"
+srv.import.noRows:
+  en: "Nothing to import"
+  text: "沒有要匯入的資料"
+srv.import.maxRows:
+  en: "At most {n} per request"
+  text: "一次最多 {n} 筆"
+srv.import.badFormat:
+  en: "Wrong data format"
+  text: "資料格式不對"
+srv.import.badRow:
+  en: "Wrong item number"
+  text: "列號不對"
+srv.import.rowNoType:
+  en: "Item {n} has no classification"
+  text: "第 {n} 筆沒有分類"
+srv.import.rowTextLong:
+  en: "Item {n}: text too long"
+  text: "第 {n} 筆的文字太長"
+srv.import.rowDate:
+  en: "Item {n}: wrong date format"
+  text: "第 {n} 筆的存在時間格式不對"
+srv.import.rowPrec:
+  en: "Item {n}: wrong date precision"
+  text: "第 {n} 筆的時間精度不對"
+srv.import.rowAttrs:
+  en: "Item {n}: wrong attribute format"
+  text: "第 {n} 筆的屬性格式不對"
+srv.import.rowGeom:
+  en: "Item {n}: wrong shape format"
+  text: "第 {n} 筆的形狀格式不對"
+srv.import.dupRow:
+  en: "Duplicate item numbers"
+  text: "列號重複"
+srv.import.schemeLong:
+  en: "The kind of external ID can be at most 60 characters"
+  text: "外部識別碼的種類最多 60 字"
+srv.import.layerLong:
+  en: "Layer name too long"
+  text: "圖層名稱太長"
+srv.import.badSha:
+  en: "Wrong SHA-256 format"
+  text: "SHA-256 格式不對"
+srv.import.badMapping:
+  en: "Wrong mapping format"
+  text: "對應設定格式不對"
+srv.import.maxBatch:
+  en: "At most {n} per batch"
+  text: "一批最多 {n} 筆"
+srv.db.import.noShape:
+  en: "This item has no shape"
+  text: "這一筆沒有形狀"
+srv.db.import.badSrid:
+  en: "Coordinate system not supported: EPSG:{p1}"
+  text: "不能用的坐標系統：EPSG:{p1}"
+srv.db.import.badGeom:
+  en: "Cannot import a {p1} (points, lines and areas only; split multipoints into separate items)"
+  text: "不能匯入的形狀：{p1}（點、線、面才可以；多個點要拆成各自一筆）"
+srv.db.import.needScheme:
+  en: "Specify the kind of external ID"
+  text: "有外部識別碼時要指定種類"
+srv.db.import.extLong:
+  en: "External ID too long (at most 200 characters)"
+  text: "外部識別碼太長（最多 200 字）"
+srv.db.import.extDup:
+  en: "External ID {p1} appears more than once in this file"
+  text: "外部識別碼「{p1}」在這個檔裡重複"
+srv.db.import.maxCheck:
+  en: "At most 1000 per check"
+  text: "一次最多試算 1000 筆"
+srv.db.import.noBatch:
+  en: "No such import batch"
+  text: "沒有這個匯入批次"
+srv.db.import.closed:
+  en: "This batch is finished and cannot take more items"
+  text: "這一批已經結束，不能再寫入"
+srv.db.import.maxRows:
+  en: "At most 1000 per request"
+  text: "一次最多寫入 1000 筆"
+srv.db.import.badRow:
+  en: "Wrong item number: {p1}"
+  text: "列號不對：{p1}"
+srv.db.import.undoDenied:
+  en: "No such import batch, or only the importer and GIS analysts can undo it"
+  text: "沒有這個匯入批次，或只有匯入的人與能管理圖徵資料的人可以撤銷"
+srv.db.import.undone:
+  en: "This batch was already undone"
+  text: "這一批已經撤銷過了"
+srv.db.import.whyChanged:
+  en: "Changed after the import"
+  text: "匯入後被修改過"
+srv.db.import.whyShape:
+  en: "Shape changed after the import"
+  text: "匯入後形狀被修改過"
+srv.db.import.whyShared:
+  en: "Shape shared with another feature"
+  text: "形狀和別的圖徵共用"
+srv.db.import.whyRelated:
+  en: "Related to other features (located in, Group, etc.)"
+  text: "和別的圖徵有關係（坐落於、Group 等）"
+srv.db.import.whyMerged:
+  en: "Merged"
+  text: "合併過"
+srv.db.import.whyExt:
+  en: "Has external IDs from another source"
+  text: "有別的來源的外部識別碼"
+edit.fimport.extDup:
+  en: "External ID {value} already appears earlier in this file"
+  text: "外部識別碼「{value}」在這個檔前面已經出現過"
+edit.fimport.newN:
+  en: "New: {n}"
+  text: "新增：{n} 筆"
+edit.fimport.updateN:
+  en: "Update existing features: {n}"
+  text: "更新既有的圖徵：{n} 筆"
+edit.fimport.sameN:
+  en: "Same as the existing features: {n}"
+  text: "和既有的一樣：{n} 筆"
+edit.fimport.conflictN:
+  en: "Changed by hand and different in this file: {n} fields in {rows} items (left as is; decide in the import history after importing)"
+  text: "人工改過、新版又不一樣：{rows} 筆共 {n} 個欄位（不會改，匯入後在匯入紀錄決定）"
+edit.fimport.missingN:
+  en: "In the system but no longer in this file: {n} (left as is)"
+  text: "系統裡有、新版裡沒有的：{n} 筆（不會動）"
+edit.fimport.result2:
+  en: "Batch #{id}: new {new}, updated {update}, unchanged {same}, failed {failed}; differences: {conflicts}"
+  text: "批次 #{id}：新增 {new}、更新 {update}、沒有變動 {same}、失敗 {failed}；差異 {conflicts} 個欄位"
+edit.fimport.batchActions:
+  en: "new {new}, updated {update}, unchanged {same}"
+  text: "新增 {new}、更新 {update}、沒有變動 {same}"
+edit.fimport.undone2:
+  en: "Undone: deleted {n}, restored {restored}"
+  text: "已撤銷：刪除 {n} 筆、還原 {restored} 筆"
+edit.fimport.undoneKept2:
+  en: "{kept} were changed after the import and are kept"
+  text: "{kept} 筆匯入後被改過，留下"
+edit.fimport.tookN:
+  en: "Took the new values: {n}"
+  text: "已採用新值：{n} 筆"
+edit.fimport.keptN:
+  en: "Kept the current values: {n}"
+  text: "已保留現值：{n} 筆"
+edit.fimport.pShape:
+  en: "Shape"
+  text: "形狀"
+edit.fimport.pAttr:
+  en: "Attribute {id}"
+  text: "屬性 {id}"
+edit.fimport.cTook:
+  en: "New value taken"
+  text: "已採用新值"
+edit.fimport.cKept:
+  en: "Current value kept"
+  text: "已保留現值"
+edit.fimport.cObsolete:
+  en: "Nothing to do"
+  text: "不用處理"
+edit.fimport.conflictsBtn:
+  en: "Differences ({n})"
+  text: "差異（{n}）"
+edit.fimport.conflictsOf:
+  en: "Batch #{id}: differences"
+  text: "批次 #{id} 的差異"
+edit.fimport.conflictsHint:
+  en: "Fields changed by hand that differ from this file"
+  text: "人工改過、和新版不一樣的欄位"
+edit.fimport.takeAll:
+  en: "Take all new values"
+  text: "全部採用新值"
+edit.fimport.keepAll:
+  en: "Keep all current values"
+  text: "全部保留現值"
+edit.fimport.take:
+  en: "Take new"
+  text: "採用新值"
+edit.fimport.keep:
+  en: "Keep current"
+  text: "保留現值"
+edit.fimport.geomKind:
+  en: "Different kind of shape (edit it on the map)"
+  text: "形狀的種類不同（請在地圖上改）"
+edit.fimport.geomShared:
+  en: "The shape is shared with other features (edit it on the map)"
+  text: "形狀和別的圖徵共用（請在地圖上改）"
+edit.fimport.geomDiff:
+  en: "Different shape"
+  text: "形狀不同"
+edit.fimport.queuedNotice:
+  en: "{n} rows were submitted for review (batch {batch}). They are written after approval."
+  text: "{n} 列已送審（第 {batch} 批），核可後才會寫入"
+edit.fimport.queued:
+  en: "Review is on: this import was submitted for review (batch {batch}). The system features are written after approval."
+  text: "審查流程已開啟：這一批已送審（第 {batch} 批），核可後才會寫入系統圖徵。"
+edit.fimport.undoQueued:
+  en: "The undo was submitted for review (batch {batch}). It takes effect after approval."
+  text: "撤銷已送審（第 {batch} 批），核可後才會撤銷"
+edit.fimport.resolveQueued:
+  en: "Your choices for the differences were submitted for review (batch {batch}). They take effect after approval."
+  text: "差異的處理已送審（第 {batch} 批），核可後才會生效"
+edit.fimport.stStaged:
+  en: "Importing (before review)"
+  text: "匯入中（送審前）"
+edit.fimport.stPending:
+  en: "Waiting for review"
+  text: "等待審查"
+edit.fimport.stRejected:
+  en: "Discarded"
+  text: "已放棄"
+srv.import.noConflicts:
+  en: "No differences to handle"
+  text: "沒有要處理的差異"
+srv.import.needScheme:
+  en: "Specify the kind of external ID"
+  text: "有外部識別碼時要指定種類"
+srv.db.import.noPermFeature:
+  en: "You may not edit feature {p1}, which the external ID points to"
+  text: "外部識別碼對到的圖徵 {p1} 你沒有權限修改"
+srv.db.import.badField:
+  en: "Field not supported for import: {p1}"
+  text: "不支援的匯入欄位：{p1}"
+srv.db.import.noPermEdit:
+  en: "You may not edit feature {p1}"
+  text: "沒有權限修改圖徵 {p1}"
+srv.db.import.onMap:
+  en: "The kind of shape differs or the shape is shared with other features: edit it on the map"
+  text: "形狀的種類不同或和別的圖徵共用，請在地圖上改"
+srv.db.import.max2000:
+  en: "At most 2000 at a time"
+  text: "一次最多 2000 筆"
+srv.db.import.maxBatch:
+  en: "At most {p1} per batch"
+  text: "一批最多 {p1} 筆"
+# 審查流程（0137；決策紀錄第 49 條）
+srv.review.onlyReviewer:
+  en: "Only reviewers can see changes awaiting review"
+  text: "只有審查者能看待審的修改"
+srv.review.noteFormat:
+  en: "The note is not in a valid format"
+  text: "說明的格式不正確"
+srv.review.noteTooLong:
+  en: "The note is too long (at most {max} characters)"
+  text: "說明太長（最多 {max} 字）"
+srv.review.disabled:
+  en: "Review is not available"
+  text: "審查功能未啟用"
+srv.review.noBatch:
+  en: "No such batch awaiting review"
+  text: "沒有這個待審批次"
+srv.review.reasonRequired:
+  en: "Please give a reason for returning it"
+  text: "退回要寫原因"
+srv.review.alreadySubmitted:
+  en: "This batch has been submitted: withdraw it first to keep editing"
+  text: "這一批已經送審：要繼續改，先撤回送審"
+srv.review.conflictAt:
+  en: "Change {seq} conflicts with the current data: {error}"
+  text: "第 {seq} 次修改和目前的資料衝突：{error}"
+srv.review.conflict:
+  en: "Your changes conflict with the current data: {error}"
+  text: "你的修改和目前的資料衝突：{error}"
+srv.review.closed:
+  en: "This batch has already been approved or discarded"
+  text: "這一批已經核可或放棄了"
+srv.review.badSeq:
+  en: "The change number to remove from is not valid"
+  text: "要移除的次數不正確"
+srv.db.review.on:
+  en: "Review is on: changes must be submitted and take effect once approved"
+  text: "審查流程已開啟：修改要送審，核可後才生效"
+srv.db.review.extraRow:
+  en: "Redoing the changes created an extra new {p1} (the data differs from when they were recorded)"
+  text: "重做時多出一筆新的 {p1}（資料和記下操作時不一樣了）"
+srv.db.review.notStarted:
+  en: "Recording was not started (edit.review_begin_op)"
+  text: "沒有開始記操作（edit.review_begin_op）"
+srv.db.review.noStmts:
+  en: "Nothing to record"
+  text: "沒有要記的語句"
+srv.db.review.maxOps:
+  en: "This batch already has {p1} saves (the limit): please submit it first"
+  text: "這一批已經有 {p1} 次存檔（上限）：請先送審"
+srv.db.review.missingRow:
+  en: "Redoing save {p1} did not create the expected new data (the data differs from when it was recorded)"
+  text: "重做第 {p1} 次存檔時少了新增的資料（資料和記下操作時不一樣了）"
+srv.db.review.badState:
+  en: "This batch cannot be handled this way now (status {p1})"
+  text: "這一批現在不能這樣處理（狀態 {p1}）"
+srv.db.review.empty:
+  en: "This batch has no changes yet"
+  text: "這一批還沒有修改"
+srv.db.review.notQueueable:
+  en: "This operation cannot be submitted for review"
+  text: "不能送審的操作"
+srv.db.review.importNeedsApproval:
+  en: "Imports have to be approved by a reviewer"
+  text: "匯入要經過審查核可"
+srv.db.review.submitConflict:
+  en: "Change {p1} conflicts with the current data, so the batch cannot be submitted: {p2}"
+  text: "第 {p1} 次修改和目前的資料衝突，不能送審：{p2}"
+srv.db.review.guard:
+  en: "Draft contents cannot be written directly to the live data (batch {p1})"
+  text: "草稿的內容不能直接寫進正式資料（第 {p1} 批）"
+srv.db.review.noActor:
+  en: "No user is set (fgis.user)"
+  text: "缺少操作者（fgis.user）"
+srv.db.review.unknownTable:
+  en: "The saved draft contains an unknown table"
+  text: "草稿的快取有不認得的表"
+srv.db.review.otherTab:
+  en: "Your draft was changed in another tab: reload before saving"
+  text: "你的草稿在別的分頁改過了：請重新讀取再存"
+srv.db.review.noSuchChange:
+  en: "There is no change {p1}"
+  text: "沒有第 {p1} 次修改"
+srv.db.review.importNotPending:
+  en: "Import batch {p1} is not waiting for review ({p2})"
+  text: "匯入批次 {p1} 不是等待審查的狀態（{p2}）"
+srv.db.setting.reviewRequired:
+  en: "Review: 1 = edits must be submitted and take effect once approved; 0 = saves take effect immediately"
+  text: "審查流程：1＝編輯要送審、核可後才生效（先審後上）；0＝存檔直接生效"
+srv.db.setting.reviewMaxOps:
+  en: "Maximum saves in one review batch: every save redoes the whole batch, so submit before exceeding it"
+  text: "一批待審最多幾次存檔：每次存檔都要重做整批，超過要先送審"
+srv.db.setting.times:
+  en: "times"
+  text: "次"
+srv.db.identity.alreadyLinked:
+  en: "This sign-in method is already linked: unlink it first to use another account"
+  text: "已經綁定過這種登入方式：要換帳號請先解除"
+srv.db.identity.usedByOther:
+  en: "This external account is already linked to another user"
+  text: "這個外部帳號已經綁定其他使用者"
+srv.db.identity.notLinked:
+  en: "This sign-in method is not linked"
+  text: "沒有綁定這種登入方式"
+srv.db.identity.stalePassword:
+  en: "The password was just changed. Sign in again before linking"
+  text: "密碼剛剛換過，請重新登入再綁定"
+srv.db.identity.lastMethod:
+  en: "This is the only sign-in method and cannot be removed"
+  text: "這是唯一的登入方式，不能解除"
+srv.db.identity.signupClosed:
+  en: "Creating accounts with Google is not open at the moment"
+  text: "目前沒有開放用 Google 建立帳號"
+srv.db.identity.signupFull:
+  en: "The limit of accounts created with Google today has been reached; please try again tomorrow"
+  text: "今天用 Google 建立帳號的人數已滿，請明天再試"
+# 審查流程 R3：編輯頁的審查頁籤（決策紀錄第 49 條第 7 節）
+edit.review.tab:
+  en: "Review"
+  text: "審查"
+edit.review.off:
+  en: "Review is off: saves take effect immediately."
+  text: "審查流程沒有打開：存檔直接生效。"
+edit.review.mine:
+  en: "My changes"
+  text: "我的修改"
+edit.review.mineEmpty:
+  en: "No changes waiting to be submitted."
+  text: "還沒有待送審的修改。"
+edit.review.nOps:
+  en: "{n} saves"
+  text: "{n} 次存檔"
+edit.review.summary:
+  en: "{added} added, {modified} changed, {ended} ended"
+  text: "新增 {added}、修改 {modified}、結束 {ended}"
+edit.review.returnedBy:
+  en: "Returned by {who}:"
+  text: "{who} 退回："
+edit.review.showDraft:
+  en: "Show the draft on the map"
+  text: "在地圖上標出草稿"
+edit.review.note:
+  en: "Note for the reviewer"
+  text: "送審說明"
+edit.review.notePlaceholder:
+  en: "What does this batch change? (optional)"
+  text: "說明這一批改了什麼（選填）"
+edit.review.submit:
+  en: "Submit for review"
+  text: "送審"
+edit.review.discard:
+  en: "Discard this batch"
+  text: "放棄這一批"
+edit.review.confirmDiscard:
+  en: "Discard all {n} saves in this batch? This cannot be undone. Unsaved changes on the map are also canceled."
+  text: "放棄這一批的 {n} 次存檔？放棄後不能復原，地圖上還沒存的修改也會取消。"
+edit.review.waiting:
+  en: "Submitted and waiting for approval. Withdraw it to keep editing."
+  text: "已送審，等審查者核可。要再改先撤回。"
+edit.review.withdraw:
+  en: "Withdraw"
+  text: "撤回送審"
+edit.review.submitted:
+  en: "Submitted for review."
+  text: "已送審。"
+edit.review.withdrawn:
+  en: "Withdrawn: you can keep editing."
+  text: "已撤回，可以繼續改。"
+edit.review.discarded:
+  en: "The batch was discarded."
+  text: "已放棄這一批。"
+edit.review.conflictAt:
+  en: "Change {seq} conflicts with the current data"
+  text: "第 {seq} 次修改和目前的資料衝突"
+edit.review.conflict:
+  en: "Your changes conflict with the current data"
+  text: "你的修改和目前的資料衝突"
+edit.review.conflictHint:
+  en: "The map now shows the current data without your changes. You cannot save or submit until you remove the conflicting change and everything after it, or discard the batch."
+  text: "地圖現在顯示的是正式資料，不含你的修改。移除衝突的那一次和它之後的修改（或放棄這一批）之後，才能再存檔、送審。"
+edit.review.conflictWithdraw:
+  en: "Withdraw the batch first to remove changes."
+  text: "要移除修改，先撤回送審。"
+edit.review.conflictMap:
+  en: "Your changes conflict with the current data, so the map shows the current data without them."
+  text: "你的修改和目前的資料衝突，地圖顯示的是正式資料，不含你的修改。"
+edit.review.conflictOpen:
+  en: "See what to do"
+  text: "看怎麼處理"
+edit.review.drop:
+  en: "Remove"
+  text: "移除"
+edit.review.dropFrom:
+  en: "Remove change {seq} and everything after it"
+  text: "移除第 {seq} 次起的修改"
+edit.review.confirmDrop:
+  en: "Remove change {seq} and everything after it ({n} in total)? This cannot be undone. Unsaved changes on the map are also canceled."
+  text: "移除第 {seq} 次起的修改（共 {n} 次）？移除後不能復原，地圖上還沒存的修改也會取消。"
+edit.review.dropped:
+  en: "Changes removed: {n}."
+  text: "已移除 {n} 次修改。"
+edit.review.queue:
+  en: "Awaiting review"
+  text: "待審"
+edit.review.queueEmpty:
+  en: "Nothing is awaiting review."
+  text: "目前沒有待審的修改。"
+edit.review.refresh:
+  en: "Refresh"
+  text: "重新整理"
+edit.review.batchTitle:
+  en: "Batch {id}: {editor}, {n} saves"
+  text: "第 {id} 批：{editor}，{n} 次存檔"
+edit.review.sensitive:
+  en: "(sensitive)"
+  text: "（含機敏）"
+edit.review.loading:
+  en: "Loading…"
+  text: "讀取中…"
+edit.review.truncated:
+  en: "Too many features changed: only the first ones are listed."
+  text: "動到的圖徵太多，只列出前面的一部分。"
+edit.review.legend:
+  en: "On the map: green = added, orange = after, grey dashed = before, red dashed = ended. Click a name to go there."
+  text: "地圖上：綠＝新增、橘＝修改後、灰虛線＝修改前、紅虛線＝結束。點圖徵名稱移過去。"
+edit.review.noName:
+  en: "(no name)"
+  text: "（沒有名稱）"
+edit.review.noDiff:
+  en: "Redoing this batch makes no difference to the current data."
+  text: "這一批重做之後和正式資料沒有差別。"
+edit.review.shapes:
+  en: "Shapes: {added} added, {changed} changed, {removed} removed"
+  text: "形狀：新增 {added}、改了 {changed}、拿掉 {removed}"
+edit.review.approve:
+  en: "Approve (apply to the data)"
+  text: "核可（寫進正式資料）"
+edit.review.reason:
+  en: "Reason for returning"
+  text: "退回原因"
+edit.review.reasonPlaceholder:
+  en: "Give a reason; the editor will see it"
+  text: "退回要寫原因，編輯者會看到"
+edit.review.return:
+  en: "Return to the editor"
+  text: "退回給編輯者"
+edit.review.approved:
+  en: "Batch {id} was approved and applied."
+  text: "第 {id} 批已核可，寫進正式資料。"
+edit.review.approveFailed:
+  en: "Approval failed and the batch was returned to the editor: {error}"
+  text: "核可失敗，已退回給編輯者：{error}"
+edit.review.returnedTo:
+  en: "Returned to {editor}."
+  text: "已退回給 {editor}。"
+edit.review.myImports:
+  en: "My imports"
+  text: "我的匯入"
+edit.review.batchNo:
+  en: "Batch {id}"
+  text: "第 {id} 批"
+edit.review.resubmit:
+  en: "Submit again"
+  text: "重新送審"
+edit.review.confirmDiscardImport:
+  en: "Discard this batch ({file})? The imported data will not be written."
+  text: "放棄這一批（{file}）？匯入的資料不會寫入。"
+edit.review.importKind:
+  en: "Import"
+  text: "匯入"
+edit.review.st.draft:
+  en: "Draft"
+  text: "編輯中"
+edit.review.st.submitted:
+  en: "Submitted"
+  text: "待審"
+edit.review.st.returned:
+  en: "Returned"
+  text: "退回"
+edit.review.st.approving:
+  en: "Approving"
+  text: "核可中"
+edit.review.st.approved:
+  en: "Approved"
+  text: "已核可"
+edit.review.st.discarded:
+  en: "Discarded"
+  text: "已放棄"
+edit.review.kind.added:
+  en: "Added"
+  text: "新增"
+edit.review.kind.ended:
+  en: "Ended"
+  text: "結束"
+edit.review.kind.merged:
+  en: "Merged"
+  text: "已合併"
+edit.review.kind.removed:
+  en: "Not found"
+  text: "讀不到"
+edit.review.kind.modified:
+  en: "Changed"
+  text: "修改"
+edit.review.kind.same:
+  en: "Unchanged"
+  text: "沒變"
+edit.review.mergedInto:
+  en: "Merged into {name}"
+  text: "併入 {name}"
+edit.review.f.name:
+  en: "Name"
+  text: "名稱"
+edit.review.f.shortName:
+  en: "Short name"
+  text: "簡稱"
+edit.review.f.nameEn:
+  en: "English name"
+  text: "英文名稱"
+edit.review.f.typeCode:
+  en: "Main category"
+  text: "主分類"
+edit.review.f.extraTypes:
+  en: "Other categories"
+  text: "次要分類"
+edit.review.f.status:
+  en: "Status"
+  text: "狀態"
+edit.review.f.existFrom:
+  en: "From"
+  text: "開始"
+edit.review.f.existFromPrec:
+  en: "From (precision)"
+  text: "開始的精確度"
+edit.review.f.existTo:
+  en: "To"
+  text: "結束"
+edit.review.f.existToPrec:
+  en: "To (precision)"
+  text: "結束的精確度"
+edit.review.f.locatedIn:
+  en: "Located in"
+  text: "坐落於"
+edit.review.f.shapeZoom:
+  en: "Area from zoom"
+  text: "換成面的級別"
+edit.review.op.insertFeature:
+  en: "Add feature"
+  text: "新增圖徵"
+edit.review.op.updateFeature:
+  en: "Change feature"
+  text: "修改圖徵"
+edit.review.op.deleteFeature:
+  en: "Delete feature"
+  text: "刪除圖徵"
+edit.review.op.insertShape:
+  en: "Add shape"
+  text: "新增形狀"
+edit.review.op.updateShape:
+  en: "Change shape"
+  text: "修改形狀"
+edit.review.op.deleteShape:
+  en: "Remove shape"
+  text: "拿掉形狀"
+edit.review.op.setGroup:
+  en: "Add to or remove from a group"
+  text: "加入或移出群組"
+edit.review.op.markDuplicate:
+  en: "Mark as duplicate"
+  text: "標為重複"
+edit.review.op.unmarkDuplicate:
+  en: "Undo duplicate"
+  text: "取消重複"
+edit.review.op.closeWithParts:
+  en: "End together with its parts"
+  text: "連同子圖徵一起結束"
+edit.review.op.cut:
+  en: "Cut"
+  text: "截斷"
+edit.review.op.join:
+  en: "Join"
+  text: "接合"
+edit.review.op.mergeArea:
+  en: "Merge faces"
+  text: "合併面"
+edit.review.op.collect:
+  en: "Combine into parts"
+  text: "併成多塊"
+edit.review.op.split:
+  en: "Split"
+  text: "拆開"
+edit.review.op.cutJunction:
+  en: "Cut a junction"
+  text: "截路口"
+edit.review.op.patchAttrs:
+  en: "Change attribute fields"
+  text: "修改屬性欄位"
+edit.review.op.setSensitive:
+  en: "Mark or unmark as sensitive"
+  text: "標記或取消機敏"
+edit.review.op.other:
+  en: "Other operation ({name})"
+  text: "其他操作（{name}）"
+edit.review.op.importRun:
+  en: "Import {n} rows"
+  text: "匯入 {n} 列"
+edit.review.op.importUndo:
+  en: "Undo the import"
+  text: "撤銷匯入"
+edit.review.op.importTake:
+  en: "Import differences: use the new values ({n})"
+  text: "匯入的差異：採用新值（{n} 筆）"
+edit.review.op.importKeep:
+  en: "Import differences: keep the current values ({n})"
+  text: "匯入的差異：保留現值（{n} 筆）"

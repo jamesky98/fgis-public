@@ -26,13 +26,13 @@ WITH b AS (
   SELECT b.*,
     (SELECT string_agg(COALESCE(l.name, '#' || l.id), '、') FROM core.feature_geom o JOIN core.feature l ON l.id = o.feature_id
      WHERE o.geom_id = b.geom_id AND o.feature_id <> b.id AND o.role = 'footprint') AS footprint_of,
-    (SELECT format('%s（%s m）', l.name, round(ST_Distance(l.rep_point, b.geom)::numeric, 1))
+    (SELECT format('%s（%s m）', l.name, round(core.dist_m(l.rep_point, b.geom)::numeric, 1))
      FROM core.feature l JOIN core.feature_class c ON c.feature_id = l.id AND c.is_primary
      JOIN core.type_ancestor a ON a.type_code = c.type_code AND a.ancestor = 'LMK.9960100'
-     WHERE l.status = 'active' AND ST_DWithin(l.rep_point, b.geom, 50) ORDER BY ST_Distance(l.rep_point, b.geom) LIMIT 1) AS near_station,
-    (SELECT format('%s（%s m）', l.name, round(ST_Distance(l.rep_point, b.geom)::numeric, 1))
+     WHERE l.status = 'active' AND l.rep_point && core.expand_m(b.geom, 50) AND core.dwithin_m(l.rep_point, b.geom, 50) ORDER BY core.dist_m(l.rep_point, b.geom) LIMIT 1) AS near_station,
+    (SELECT format('%s（%s m）', l.name, round(core.dist_m(l.rep_point, b.geom)::numeric, 1))
      FROM core.feature l JOIN core.feature_class c ON c.feature_id = l.id AND c.is_primary AND c.type_code = 'LMK.PUB.HERITAGE'
-     WHERE l.status = 'active' AND l.id <> b.id AND ST_DWithin(l.rep_point, b.geom, 50) ORDER BY ST_Distance(l.rep_point, b.geom) LIMIT 1) AS near_heritage
+     WHERE l.status = 'active' AND l.id <> b.id AND l.rep_point && core.expand_m(b.geom, 50) AND core.dwithin_m(l.rep_point, b.geom, 50) ORDER BY core.dist_m(l.rep_point, b.geom) LIMIT 1) AS near_heritage
   FROM b
 )
 SELECT id AS "#", name AS "名稱", status AS "狀態", ext AS "外部識別碼",

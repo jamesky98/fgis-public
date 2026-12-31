@@ -12,7 +12,7 @@ const gcp = (no: number, x: number | null = 217000 + no, note?: string): Gcp => 
   no, col: no * 10.5, row: no * 7, x, y: x === null ? null : 2672000 + no, enabled: no !== 2, srcFrom: 'image', dstFrom: no === 3 ? 'input' : 'map', ...(note ? { note } : {}),
 })
 const PTS = [gcp(1), gcp(2), gcp(3, 217003, '路口'), gcp(5, null)]
-const file = (patch: Partial<ExchangeFile> | Record<string, unknown> = {}) => JSON.stringify({ ...buildExchange(IMG, 'tps', PTS, 'editor1', new Date('2026-11-19T04:30:00Z')), ...patch })
+const file = (patch: Partial<ExchangeFile> | Record<string, unknown> = {}) => JSON.stringify({ ...buildExchange(IMG, 'tps', PTS, 3826, 'editor1', new Date('2026-11-19T04:30:00Z')), ...patch })
 
 describe('時間', () => {
   it('交換檔的更新時間是台灣時間 +08:00；UTC 下午過了台灣午夜要換日', () => {
@@ -43,7 +43,9 @@ describe('交換檔', () => {
       [file({ version: 2 }), '版本 2'],
       // 3c3 起向量檔的交換檔讀得了：影像的檔只把 kind 改成 vector，缺向量檔的來源點慣例
       [file({ kind: 'vector' }), '來源點慣例'],
-      [file({ crs: 'EPSG:3857' }), 'EPSG:3826'],
+      [file({ crs: 'EPSG:4326' }), 'EPSG:3826'],
+      [file({ crs: 'EPSG:32661' }), 'EPSG:3826'],
+      [file({ crs: 3826 }), 'EPSG:3826'],
       [file({ pixelConvention: 'qgis' }), '像素坐標慣例'],
       [file({ file: { name: 'a', size: 1, sha256: 'abc', width: 1, height: 1 } }), '檔案資訊'],
       [file({ file: { name: 'a', size: 1, sha256: SHA, width: 0, height: 1 } }), '檔案資訊'],
@@ -96,7 +98,16 @@ describe('系統存的一份', () => {
     owner: 'editor1', createdAt: '2026-11-19T10:00:00+08:00', updatedAt: '2026-11-20T00:05:00+08:00', ...patch,
   })
   it('轉成這次編輯的紀錄：時間顯示台灣時間', () => {
-    expect(recordFromSaved(saved())).toEqual({ method: 'affine', points: PTS, savedAt: '2026/11/20 00:05' })
+    expect(recordFromSaved(saved())).toEqual({ method: 'affine', srid: 3826, points: PTS, savedAt: '2026/11/20 00:05' })
+  })
+  it('目標坐標系統（F2）：交換檔與系統都記；舊的沒有記就是 TWD97 TM2，不認得的擋下', () => {
+    for (const n of [32654, 32737, 3857]) {
+      const x = parseExchange(JSON.stringify(buildExchange(IMG, 'tps', PTS, n, 'editor1')))
+      expect('error' in x ? x.error : x.srid).toBe(n)
+      expect(recordFromSaved(saved({ srid: n }))).toMatchObject({ srid: n })
+    }
+    expect(recordFromSaved(saved({ srid: undefined }))).toMatchObject({ srid: 3826 })
+    expect(recordFromSaved(saved({ srid: 4326 }))).toHaveProperty('error')
   })
   it('壞掉的回原因', () => {
     expect(recordFromSaved(saved({ method: 'x' }))).toHaveProperty('error')
@@ -112,7 +123,7 @@ describe('向量檔的定位檔（3c3）', () => {
   const VF = { title: 'plan.dxf', size: 99, sha256: SHA, meta: META }
   // 平面坐標：可以是負的、可以很大
   const VPTS: Gcp[] = [{ ...gcp(1), col: -40.5, row: 55 }, { ...gcp(2), col: 215000.123, row: -3 }]
-  const vfile = (patch: Record<string, unknown> = {}) => JSON.stringify({ ...buildVectorExchange(VF, 'pwaffine', VPTS, 'editor1', new Date('2026-11-22T10:00:00Z')), ...patch })
+  const vfile = (patch: Record<string, unknown> = {}) => JSON.stringify({ ...buildVectorExchange(VF, 'pwaffine', VPTS, 3826, 'editor1', new Date('2026-11-22T10:00:00Z')), ...patch })
 
   it('匯出再讀回：種類、檔案資訊（沒有像素寬高）、方法、負的來源點都一樣', () => {
     const x = parseExchange(vfile())
@@ -141,6 +152,8 @@ describe('向量檔的定位檔（3c3）', () => {
     ]
     for (const [v, msg] of bad) expect(vectorProblem(v), JSON.stringify(v)).toContain(msg)
     expect(parseExchange(vfile({ vector: { ...META, srs: 3826 } }))).toHaveProperty('error')
+    expect(vectorProblem({ ...META, srs: '32651' })).toBeNull()
+    expect(vectorProblem({ ...META, srs: '32661' })).toContain('坐標系統')
     expect(parseExchange(vfile({ sourceConvention: 'gdal' }))).toEqual({ error: '來源點慣例要是 plane' })
   })
 

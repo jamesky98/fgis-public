@@ -1,6 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { cadColors, cadStyleSql, dxfIsUtf8, fieldsOf, fileKindOf, importVector, inServiceArea, MAX_FEATURES, styleColor, styleLabelAngle, type Runner } from './vectorImport'
+import { cadColors, cadStyleSql, dxfIsUtf8, fieldsOf, fileKindOf, importVector, isLonLat, lonLatBox, MAX_FEATURES, styleColor, styleLabelAngle, type Runner } from './vectorImport'
+import { planeSridFor } from '../crs'
 
 const LINE = { type: 'Feature', properties: { Layer: 'BLD' }, geometry: { type: 'LineString', coordinates: [[120.68, 24.14], [120.681, 24.14]] } }
 
@@ -46,7 +47,9 @@ describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => 
     const s2 = g.calls.find((c) => c.args[2] === '/vsistdout/' && c.args.includes('-t_srs'))!.args
     expect(s2).toEqual(expect.arrayContaining(['-s_srs', 'EPSG:3826', '-t_srs', 'EPSG:4326']))
     expect(r.layers).toEqual([{ name: 'entities', fields: [], count: 1, sourceCount: 3, srsFrom: 'chosen', geojson: { type: 'FeatureCollection', features: [LINE] },
-      plane: { type: 'FeatureCollection', features: [PLANE] } }])
+      plane: { type: 'FeatureCollection', features: [PLANE] }, planeSrid: 3826 }])
+    // 選的是 TWD67：不看位置、不多跑一次（兩步＋讀平面坐標）
+    expect(g.calls.filter((c) => c.cmd === 'ogr2ogr')).toHaveLength(3)
   })
 
   it('DGN、DXF 就算 GDAL 回報有坐標系統（DXF 的檔頭變數）也照選的：CAD 檔的坐標系統常是預設值、不可靠', async () => {
@@ -96,14 +99,14 @@ describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => 
     await expect(importVector(Buffer.from('x'), 'a.kml', 3826, 'auto', fail)).rejects.toMatchObject({ message: expect.stringContaining('ERROR 4: not recognized') })
   })
 
-  it('坐標不在臺灣範圍的圖層不載入、說明可能選錯；全部都不行時整個擋', async () => {
+  it('坐標不是合理經緯度的圖層不載入、說明可能選錯；全部都不行時整個擋', async () => {
     const far = { ...LINE, geometry: { type: 'LineString', coordinates: [[215000, 2675000], [215010, 2675000]] } }
     const g = fakeGdal([{ name: 'ok' }, { name: 'far' }], (i) => (i === 0 ? [LINE] : [far]))
     const r = await importVector(Buffer.from('x'), 'a.dxf', 4326, 'auto', g.run)
     expect(r.layers.map((l) => l.name)).toEqual(['ok'])
     expect(r.warnings[0]).toContain('坐標系統選錯')
     await expect(importVector(Buffer.from('x'), 'b.dxf', 4326, 'auto', fakeGdal([{ name: 'far' }], () => [far]).run))
-      .rejects.toMatchObject({ status: 422, message: expect.stringContaining('不在臺灣範圍') })
+      .rejects.toMatchObject({ status: 422, message: expect.stringContaining('不是合理的經緯度') })
   })
 
   it('坐標轉換失敗（GDAL 留下幾何是 null 的圖徵）：那幾筆不載入、說明；整個圖層都失敗時說明可能選錯並擋下', async () => {
@@ -127,7 +130,7 @@ describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => 
     expect(existsSync(dirOf(ok.calls))).toBe(false)
   })
 
-  it('本地坐標（3c1）：照原值輸出（不轉換、不帶坐標系統參數）、不檢查臺灣範圍；沒有經緯度、平面坐標是原值', async () => {
+  it('本地坐標（3c1）：照原值輸出（不轉換、不帶坐標系統參數）、不檢查經緯度；沒有經緯度、平面坐標是原值', async () => {
     const LOCAL = { ...LINE, geometry: { type: 'LineString', coordinates: [[12.5, -3.25], [999999, 0]] } }
     const g = fakeGdal([{ name: 'entities', featureCount: 2 }], () => [LINE], () => [LOCAL, { ...LOCAL, geometry: null }])
     const r = await importVector(Buffer.from('x'), 'a.dxf', 'local', 'auto', g.run)
@@ -139,7 +142,7 @@ describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => 
     // CAD：帶 OGR_STYLE 的 SQL 取代圖層名稱（V3 的顏色）
     expect(o[0].args).toEqual(expect.arrayContaining(['-sql', 'SELECT *, OGR_STYLE AS fgis_cad_style FROM "entities"']))
     // 沒有幾何的那一筆不載入；範圍外的坐標照樣載入（還沒有位置，談不上範圍）
-    expect(r.layers).toEqual([{ name: 'entities', fields: [], count: 1, sourceCount: 2, srsFrom: 'local', geojson: null, plane: { type: 'FeatureCollection', features: [LOCAL] } }])
+    expect(r.layers).toEqual([{ name: 'entities', fields: [], count: 1, sourceCount: 2, srsFrom: 'local', geojson: null, plane: { type: 'FeatureCollection', features: [LOCAL] }, planeSrid: null }])
     expect(r.warnings).toEqual([])
   })
 
@@ -191,9 +194,44 @@ describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => 
     expect([r2.layers[0].srsFrom, r2.layers[0].fields.map((f) => f.name)]).toEqual(['local', ['Layer', 'Text']])
   })
 
-  it('服務範圍判斷：點、線、面、集合都看每一點', () => {
-    expect(inServiceArea([LINE, { geometry: { type: 'Polygon', coordinates: [[[120, 24], [121, 24], [121, 25], [120, 24]]] } }])).toBe(true)
-    expect(inServiceArea([{ geometry: { type: 'GeometryCollection', geometries: [{ coordinates: [120, 24] }, { coordinates: [130, 24] }] } }])).toBe(false)
+  it('平面坐標照資料的位置選（F2）：臺灣 3826、國外 UTM、跨太寬 3857；檔案記錄是 TWD97 的不看位置', async () => {
+    const at = (...c: number[][]) => [{ ...LINE, geometry: { type: 'LineString', coordinates: c } }]
+    const go = async (feats: unknown[], crs: unknown, srs: 4326 | 3826 = 4326) => {
+      const g = fakeGdal([{ name: 'a' }], () => feats)
+      const calls: string[][] = []
+      const run: Runner = async (cmd, args) => {
+        calls.push(args)
+        if (cmd === 'ogrinfo') return { stdout: JSON.stringify({ layers: [{ name: 'a', featureCount: 1, geometryFields: [crs ? { coordinateSystem: { wkt: crs } } : {}] }] }), stderr: '' }
+        if (args.includes('-select')) return { stdout: JSON.stringify({ features: feats }), stderr: '' }
+        return g.run(cmd, args)
+      }
+      const r = await importVector(Buffer.from('x'), 'a.geojson', srs, 'auto', run)
+      const to = calls.find((a) => a[0] === '-f' && a[2] !== '/vsistdout/')!
+      const back = calls.find((a) => a[2] === '/vsistdout/' && a.includes('-t_srs') && !a.includes('-select'))!
+      const srid = r.layers[0].planeSrid
+      // 寫平面檔與讀回經緯度用的是同一個坐標系統
+      expect([to[to.indexOf('-t_srs') + 1], back[back.indexOf('-s_srs') + 1]]).toEqual([`EPSG:${srid}`, `EPSG:${srid}`])
+      return { srid, probes: calls.filter((a) => a.includes('-select')).length }
+    }
+    const nairobi = at([36.82, -1.29], [36.83, -1.28])
+    expect(await go(nairobi, null)).toEqual({ srid: 32737, probes: 1 })
+    expect(await go(nairobi, 'GEOGCS["WGS 84"]')).toEqual({ srid: 32737, probes: 1 })
+    expect(await go(at([120.6, 24.1], [120.7, 24.2]), null)).toEqual({ srid: 3826, probes: 1 })
+    expect(await go(at([-120, 40], [100, 30]), null)).toEqual({ srid: 3857, probes: 1 })
+    expect(await go(nairobi, 'PROJCS["TWD97 / TM2 zone 121"]')).toEqual({ srid: 3826, probes: 0 })
+    expect(await go(nairobi, null, 3826)).toEqual({ srid: 3826, probes: 0 })
+  })
+
+  it('範圍與平面坐標系統（和前端 localCoord.test.ts 同一組例子）', () => {
+    expect(lonLatBox([LINE, { geometry: null }, { geometry: { geometries: [{ coordinates: [100, -5] }] } }, { geometry: { coordinates: [215000, 2675000] } }])).toEqual([100, -5, 120.681, 24.14])
+    expect(lonLatBox([{ geometry: { coordinates: [215000, 2675000] } }])).toBeNull()
+    expect(([[120, 22, 122, 25], [139, 35, 140, 36], [36, -2, 37, -1], [110, 20, 131, 27], [-180, -60, 180, 80], [-7, 50, 5.9, 52], [-12.1, 50, 6, 52], [-6.2, 50, 6.1, 52]]).map(planeSridFor))
+      .toEqual([3826, 32654, 32737, 3857, 3857, 32630, 3857, 3857])
+  })
+
+  it('合理的經緯度：點、線、面、集合都看每一點；國外的也可以', () => {
+    expect(isLonLat([LINE, { geometry: { type: 'Point', coordinates: [-70.65, -33.45] } }, { geometry: { type: 'Polygon', coordinates: [[[120, 24], [121, 24], [121, 25], [120, 24]]] } }])).toBe(true)
+    expect(isLonLat([{ geometry: { type: 'GeometryCollection', geometries: [{ coordinates: [120, 24] }, { coordinates: [130, 91] }] } }])).toBe(false)
   })
 
   it('CAD 的顏色（V3）：樣式字串的 c:（PEN、LABEL、SYMBOL），沒有就 BRUSH 的 fc:；換成隱藏屬性 _cad_color，fgis_cad_style 拿掉', () => {

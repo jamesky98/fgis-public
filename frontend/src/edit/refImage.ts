@@ -5,6 +5,7 @@
 // 結構分級（第 35 條「TIFF 結構判斷與快取」）：甲 分塊＋內含金字塔／乙 分塊沒有金字塔／丙 條狀、每條列數少／丁 單一條帶、
 // 瀏覽器解不了的壓縮（CCITT 等）、像素很大的 JPG。**分界值是暫定的**（RowsPerStrip、像素上限），要用使用者的實際檔案實測後再定。
 import { t } from '@/shared/i18n'
+import { isUtm } from '@/shared/map/localCoord'
 
 /** 參考影像在地圖上的疊放：底圖（0）之上、圖磚（1～29）之下（對位後的影像也一樣） */
 export const REF_IMAGE_Z = 0.5
@@ -13,13 +14,8 @@ export const IMAGE_ACCEPT = '.tif,.tiff,.jpg,.jpeg,.png'
 export const WORLD_ACCEPT = '.tfw,.tifw,.tiffw,.jgw,.jpgw,.jpegw,.pgw,.pngw,.wld'
 export const PRJ_ACCEPT = '.prj'
 
-/** 沒有 prj 時讓使用者選的坐標系統（預設 3826；第 35 條） */
-export type ImageSrs = 3826 | 3828 | 4326
-export const IMAGE_SRS_OPTIONS: { value: ImageSrs; label: string }[] = [
-  { value: 3826, label: 'TWD97 TM2' + t('common.paren', { text: 'EPSG:3826' }) },
-  { value: 3828, label: 'TWD67 TM2' + t('common.paren', { text: 'EPSG:3828' }) },
-  { value: 4326, label: t('edit.refImage.wgs84LongitudeLatitudeEpsg4326') },
-]
+/** 沒有 prj 時讓使用者選的坐標系統（預設是操作用的當地坐標系統；選單見 crsOptions.ts） */
+export type ImageSrs = number
 
 /**
  * 分界值（決策紀錄第 35 條「開工前要實測的項目」第 2 點）：
@@ -74,7 +70,7 @@ export function extentOf(gt: GeoTransform, width: number, height: number): [numb
 /**
  * prj（WKT）→ EPSG：有 AUTHORITY["EPSG","nnnn"] 就取最外層（最後一個）；沒有就看名稱。認不出來回 null（請使用者選）
  */
-export function prjEpsg(text: string): ImageSrs | number | null {
+export function prjEpsg(text: string): number | null {
   const auths = [...text.matchAll(/AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d+)"?\s*\]/gi)].map((m) => Number(m[1]))
   const idFields = [...text.matchAll(/\bID\s*\[\s*"EPSG"\s*,\s*(\d+)\s*\]/gi)].map((m) => Number(m[1]))
   const last = [...auths, ...idFields].at(-1)
@@ -92,7 +88,8 @@ export function prjEpsg(text: string): ImageSrs | number | null {
 }
 
 /** 這個系統的前端認得的坐標系統（能放到主地圖上） */
-export const KNOWN_EPSG = new Set([3826, 3828, 4326, 3857])
+const KNOWN = new Set([3826, 3828, 4326, 3857])
+export const knownEpsg = (n: number) => KNOWN.has(n) || isUtm(n)
 
 /** TIFF 檔頭讀到的結構（refImageLoad.ts 從 geotiff.js 取） */
 export type TiffInfo = {

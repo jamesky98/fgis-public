@@ -1,13 +1,13 @@
 // 向量檔對位（開發期程第 4 項 3c2；決策紀錄第 35 條「向量檔對位的流程與介面」）：對位的對象是「整個檔」——
 // 同一個檔讀出來的圖層（DXF 的多個圖層、zip 裡的多個 Shapefile）坐標相同，共用一組控制點、一起轉換。
-// 來源是後端回的平面坐標（plane：本地坐標或讀入時轉成的 3826），不從經緯度轉回來（往返掉尾數）。
+// 來源是後端回的平面坐標（plane：本地坐標或讀入時轉成的當地平面坐標），不從經緯度轉回來（往返掉尾數）。
 // 轉換只轉頂點（使用者 2026-11-04 決定）：同一個坐標一定轉到同一個位置，共用的頂點轉完仍共用；線段跨過三角形的邊不插點。
 // DXF 的文字讀入時是點：只轉位置，角度與大小不調。
 import { t } from '@/shared/i18n'
 import GeoJSON from 'ol/format/GeoJSON'
 import type Feature from 'ol/Feature'
 import type { Geometry as OlGeometry } from 'ol/geom'
-import '@/shared/map/twd97'
+import { localToMap } from '@/shared/map/localCoord'
 import type { ImportFC, VectorFileMeta } from '@/shared/edit/api'
 import type { Pt } from './georef'
 import type { Box } from './pwaffine'
@@ -15,7 +15,7 @@ import type { AlignMethod, Gcp } from './georefTable'
 import type { TempLayer } from './vectorImport'
 
 /** 這次編輯裡的對位結果（3c3 才存進系統；現在只記在這次編輯，重新進對位模式時接回控制點） */
-export type VectorGeoref = { method: AlignMethod; points: Gcp[]; savedAt: string }
+export type VectorGeoref = { method: AlignMethod; points: Gcp[]; /** 目標點的平面坐標系統 */ srid: number; savedAt: string }
 
 export type VectorSubject = {
   /** 檔案編號（TempLayer.fileId） */
@@ -82,7 +82,6 @@ export function vectorSubjectOf(layers: TempLayer[], georef: VectorGeoref | null
 }
 
 const plain = new GeoJSON()
-const toMap = new GeoJSON({ dataProjection: 'EPSG:3826', featureProjection: 'EPSG:3857' })
 
 /** 來源窗格用：平面坐標的圖徵（不換投影；窗格本身就是平面坐標），每筆記著顏色與圖層 */
 export function planeFeatures(layers: TempLayer[]): Feature<OlGeometry>[] {
@@ -93,17 +92,17 @@ export function planeFeatures(layers: TempLayer[]): Feature<OlGeometry>[] {
   })
 }
 
-/** 一個圖層的平面坐標套用轉換（來源 → 3826）後，換成地圖坐標（3857）的圖徵 */
-export function transformedFeatures(layer: TempLayer, forward: (p: Pt) => Pt): Feature<OlGeometry>[] {
+/** 一個圖層的平面坐標套用轉換（來源 → srid）後，換成地圖坐標（3857）的圖徵 */
+export function transformedFeatures(layer: TempLayer, forward: (p: Pt) => Pt, srid: number): Feature<OlGeometry>[] {
   // 列號（屬性表與地圖對到同一筆；決策紀錄第 43 條）：平面坐標的索引。V2 刪除的列（deleted）不畫、列號照舊
   const rows: number[] = []
   const features = layer.plane.features.flatMap((ft, i) => {
     const x = ft as { geometry: Geom; deleted?: boolean }
     if (x.deleted || !x.geometry) return []
     rows.push(i)
-    return [{ ...(ft as object), geometry: mapGeometry(x.geometry, forward) }]
+    return [{ ...(ft as object), geometry: mapGeometry(x.geometry, (p) => localToMap(forward(p), srid) as Pt) }]
   })
-  const out = toMap.readFeatures({ ...layer.plane, features }) as Feature<OlGeometry>[]
+  const out = plain.readFeatures({ ...layer.plane, features }) as Feature<OlGeometry>[]
   out.forEach((f, k) => f.set('__row', rows[k], true))
   return out
 }

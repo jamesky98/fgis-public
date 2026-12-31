@@ -50,6 +50,8 @@ from pyproj import Transformer
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, shape
 from shapely.ops import linemerge, polygonize, transform, unary_union
 
+import store4326  # 同資料夾
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RUN = '2026-10-17'
 OUT = ROOT / 'data' / 'work' / f'import_trnwtr_{RUN}'
@@ -664,6 +666,7 @@ def load(trial=None, sources=SOURCES, replace=False):
         cur.execute("SELECT count(*) FROM core.data_source WHERE code = ANY (%s)", (list(SOURCES),))
         if cur.fetchone()[0] != len(SOURCES):
             sys.exit('資料庫還沒有 0038 的資料來源（先部署 migration 0038）')
+        store4326.create(cur)
         set_session(cur, source=f'import:transport_water {RUN}', reason=f'import_transport_water {RUN}',
                     change_log='keys', defer_village='on')
         # 已匯入過的（使用者 2026-10-19：重新匯入時人工改過的保留、差異列出來；決策紀錄第 17 條補充「開放水系的編輯」）：
@@ -726,7 +729,7 @@ def load(trial=None, sources=SOURCES, replace=False):
                               jsonb_build_object('name', x.name, 'status', x.status, 'version', x.version), 'manual',
                               jsonb_build_object('name', NULLIF(f.name, ''), 'type_code', f.type_code, 'attrs', f.attrs,
                                 'geoms', (SELECT jsonb_agg(jsonb_build_object('role', g.role, 'source', g.source,
-                                            'geojson', ST_AsGeoJSON(ST_SetSRID(ST_GeomFromWKB(decode(g.geom, 'hex')), 3826))::jsonb))
+                                            'geojson', ST_AsGeoJSON(ST_Transform(ST_SetSRID(ST_GeomFromWKB(decode(g.geom, 'hex')), 3826), 4326), 9)::jsonb))
                                           FROM stg_g0 g WHERE g.key = f.key)),
                               current_setting('fgis.source')
                        FROM stg_f f JOIN core.feature x ON x.id = f.fid
@@ -757,8 +760,8 @@ def load(trial=None, sources=SOURCES, replace=False):
         cur.execute("""INSERT INTO core.feature (id, name, attrs) OVERRIDING SYSTEM VALUE
                        SELECT fid, NULLIF(name, ''), attrs FROM stg_f WHERE kind = 'new'""")
         cur.execute("""INSERT INTO core.feature_class (feature_id, type_code, is_primary) SELECT fid, type_code, true FROM stg_f WHERE kind = 'new'""")
-        cur.execute("""INSERT INTO core.geom (id, geom, source_code, method_code) OVERRIDING SYSTEM VALUE
-                       SELECT gid, ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 3826), source, method FROM stg_g""")
+        cur.execute(f"""INSERT INTO core.geom (id, geom, source_code, method_code) OVERRIDING SYSTEM VALUE
+                       SELECT gid, {store4326.TO_STORE}, source, method FROM stg_g""")
         # 0059：併進形狀的部分（水利署河道面補上的 OSM 面）記在合成紀錄；那一部分沒有自己的形狀，from_geom_id 空白
         cur.execute("""INSERT INTO core.geom_dissolved (geom_id, source_code, method_code, area_m2, why, dissolved_by)
                        SELECT g.gid, d ->> 'source', d ->> 'method', (d ->> 'area_m2')::double precision, d ->> 'why', current_setting('fgis.source')

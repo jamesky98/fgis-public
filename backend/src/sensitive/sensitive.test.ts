@@ -5,6 +5,7 @@ import { buildApp, SESSION_COOKIE } from '../app.js'
 import { AuthService } from '../auth/service.js'
 import { MemoryAuthRepo } from '../auth/memoryRepo.js'
 import { hashPassword } from '../auth/password.js'
+import { EditError } from '../edit/edit.js'
 import { parseOn, parseSensitiveTarget, SensitiveError, type SensitiveRepo } from './sensitive.js'
 
 const ORIGIN = 'https://fgis.example.com'
@@ -27,7 +28,7 @@ beforeEach(() => {
       if (c === 'ZZZ') throw new SensitiveError('找不到分類「ZZZ」', 404)
     },
     feature: async (id) => (id === 404 ? null : { mark: false, effective: false, types: [], layers: [] }),
-    setFeature: async (a, id, on) => { calls.push(`feature ${a} ${id} ${on}`); return on },
+    setFeature: async (a, id, on) => { calls.push(`feature ${a} ${id} ${on}`); if (id === 409) throw new EditError('這一批已經送審：要繼續改，先撤回送審', 409); return on },
   }
   app = buildApp({ auth, search: { search: async () => [] }, sensitive, cookieSecure: true, allowedOrigins: [ORIGIN] })
   const add = (id: number, username: string, permissions: string[]) => repo.users.push({
@@ -92,6 +93,10 @@ describe('逐筆：編輯者看得到狀態，改要進階編輯者', () => {
     expect((await put('editorr', '/api/edit/features/5/sensitive', { on: true })).statusCode).toBe(200)
     expect(calls).toEqual(['feature editorr 5 true'])
     calls = []
+    // 審查流程擋下的（EditError）：回原因，不是 500
+    const sub = await put('editorr', '/api/edit/features/409/sensitive', { on: true })
+    expect([sub.statusCode, sub.json().message]).toEqual([409, '這一批已經送審：要繼續改，先撤回送審'])
+    calls.pop()
     expect((await put('editor', '/api/edit/features/5/sensitive', { on: true })).statusCode).toBe(403)
     expect((await put('adminr', '/api/edit/features/5/sensitive', { on: true })).statusCode).toBe(403)
     expect(calls).toEqual([])

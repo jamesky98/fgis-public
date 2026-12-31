@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { inflateRawSync, crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ const layer = (o: Partial<ExportLayer> = {}): ExportLayer => ({
   fields: [{ name: 'ZONE_CODE', type: 'text', width: 10, precision: 0 }, { name: 'AREA', type: 'real', width: 12, precision: 2 }],
   features: [{ g: POLY, p: ['R3', 12.5] }], ...o,
 })
-const req = (o: Partial<ExportRequest> = {}): ExportRequest => ({ format: 'shp', srs: 3826, encoding: 'utf8', name: '都市計畫', layers: [layer()], ...o })
+const req = (o: Partial<ExportRequest> = {}): ExportRequest => ({ format: 'shp', from: 3826, srs: 3826, encoding: 'utf8', name: '都市計畫', layers: [layer()], ...o })
 
 /** 讀 zip（只認自己寫的：本地檔頭接資料）：檔名、旗標、內容（解壓、核對 CRC） */
 function readZip(buf: Buffer): { name: string; flags: number; data: Buffer }[] {
@@ -61,6 +61,9 @@ describe('輸出向量檔：檢查送來的內容（決策紀錄第 43 條）', 
     expect(parseExportRequest({ ...req(), srs: 3857 })).toHaveProperty('error')
     expect(parseExportRequest({ ...req(), encoding: 'latin1' })).toHaveProperty('error')
     expect(parseExportRequest({ ...req(), format: 'geojson', srs: 3828 })).toHaveProperty('error')
+    expect(parseExportRequest({ ...req(), srs: 32651 })).toHaveProperty('srs', 32651)
+    expect(parseExportRequest({ ...req(), srs: 3857 })).toHaveProperty('error')
+    expect(parseExportRequest({ ...req(), from: 4326, srs: 32651 })).toHaveProperty('srs', 32651)
   })
   it('欄位：型別、長度、重複（不分大小寫）；值的個數要跟欄位一樣、值只能是字串數字布林空值', () => {
     expect(parseExportRequest(req({ layers: [layer({ fields: [{ name: 'A', type: 'x' as 'text', width: 1, precision: 0 }], features: [{ g: PT, p: [1] }] })] }))).toHaveProperty('error')
@@ -110,6 +113,12 @@ describe('GDAL 的指令', () => {
     expect(z.every((x) => x.flags & 0x0800)).toBe(true)
     expect(r.warnings).toEqual(['圖層「使用分區_面」有文字超過欄位長度，被截掉了（Value 第三種 of field 名稱 truncated）'])
   })
+  it('UTM：由 TM2 轉過去；GeoJSON 留 4 位小數（同 TM2，0.1 mm）', async () => {
+    const g = fakeGdal()
+    await exportVector(req({ format: 'geojson', srs: 32651 }), g.run)
+    expect([argOf(g.calls[0], '-s_srs'), argOf(g.calls[0], '-t_srs')]).toEqual(['EPSG:3826', 'EPSG:32651'])
+    expect(g.calls[0]).toEqual(expect.arrayContaining(['RFC7946=NO', 'COORDINATE_PRECISION=4']))
+  })
   it('本地坐標（還沒對位）：不轉坐標、三種格式都用 -a_srs None（不寫錯的 .prj）', async () => {
     for (const format of ['shp', 'geojson', 'gpkg'] as const) {
       const g = fakeGdal()
@@ -158,13 +167,41 @@ describe('GDAL 的指令', () => {
   it('送給 GDAL 的 GeoJSON：屬性叫 f0、f1…；有位置的帶 EPSG:3826', async () => {
     const seen: unknown[] = []
     const g = fakeGdal()
-    const { readFile } = await import('node:fs/promises')
     const run: Runner = async (cmd, args) => {
       seen.push(JSON.parse(await readFile(args[3], 'utf8')))
       return g.run(cmd, args)
     }
     await exportVector(req(), run)
     expect(seen[0]).toMatchObject({ crs: { properties: { name: 'urn:ogc:def:crs:EPSG::3826' } }, features: [{ properties: { f0: 'R3', f1: 12.5 }, geometry: POLY }] })
+  })
+  it('經緯度送來的（系統圖徵，0131）：不帶 3826 的註記、來源是 4326；只能輸出經緯度（直接轉 TWD67 會偏約 830 m）', async () => {
+    const seen: unknown[] = []
+    const g = fakeGdal()
+    const run: Runner = async (cmd, args) => {
+      seen.push(JSON.parse(await readFile(args[3], 'utf8')))
+      return g.run(cmd, args)
+    }
+    await exportVector(req({ from: 4326, srs: 4326 }), run)
+    expect(seen[0]).not.toHaveProperty('crs')
+    expect([argOf(g.calls[0], '-s_srs'), argOf(g.calls[0], '-t_srs')]).toEqual(['EPSG:4326', 'EPSG:4326'])
+    for (const srs of [3826, 3828] as const) expect(parseExportRequest(req({ from: 4326, srs }))).toEqual({ error: '經緯度的坐標只能輸出成經緯度或 UTM' })
+    expect(parseExportRequest(req({ from: 4326, srs: 4326 }))).toMatchObject({ from: 4326, srs: 4326 })
+    const { from: _f, ...old } = req()
+    expect(parseExportRequest(old)).toMatchObject({ from: 3826 })
+  })
+  it('圖層各自的坐標系統（F2）：檔頭與來源參數都照圖層；沒帶的照請求；TWD67 只收 3826；不認得的擋', async () => {
+    const g = fakeGdal()
+    const seen: { crs?: { properties: { name: string } } }[] = []
+    const run: Runner = async (cmd, args) => { seen.push(JSON.parse(await readFile(args[3], 'utf8'))); return g.run(cmd, args) }
+    const ls = [layer({ name: 'a', srid: 32737 }), layer({ name: 'b', srid: 3857 }), layer({ name: 'c' })]
+    const p = parseExportRequest(req({ srs: 4326, layers: ls }))
+    if ('error' in p) throw new Error(p.error)
+    await exportVector(p, run)
+    expect(g.calls.map((a) => argOf(a, '-s_srs'))).toEqual(['EPSG:32737', 'EPSG:3857', 'EPSG:3826'])
+    expect(seen.map((s) => s.crs?.properties.name)).toEqual(['urn:ogc:def:crs:EPSG::32737', 'urn:ogc:def:crs:EPSG::3857', 'urn:ogc:def:crs:EPSG::3826'])
+    expect(parseExportRequest(req({ srs: 3828, layers: [layer({ srid: 32651 })] }))).toEqual({ error: 'TWD67 TM2 只能由 TWD97 TM2 輸出' })
+    expect(parseExportRequest(req({ srs: 3828, layers: [layer({ srid: 3826 })] }))).toHaveProperty('srs', 3828)
+    for (const srid of [3828, 4326, 32661, '3826']) expect(parseExportRequest(req({ layers: [layer({ srid: srid as number })] }))).toEqual({ error: '圖層的坐標系統只能是 TWD97 TM2、UTM、3857' })
   })
   it('GDAL 失敗：說明是哪個圖層、附第一行錯誤', async () => {
     const run: Runner = async () => { throw Object.assign(new Error('x'), { stderr: 'Warning 1: a\nERROR 1: SQL Expression Parsing Error' }) }

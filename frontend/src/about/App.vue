@@ -61,7 +61,7 @@ const FEATURE_ROWS = [
   { src: shotVectorEdit, title: 'about.home.fVectorT', text: 'about.home.fVector' },
 ] as const
 const PURPOSE = ['about.intro.purpose1', 'about.intro.purpose2', 'about.intro.purpose3'] as const
-const FEATURES = ['about.intro.f1', 'about.intro.f2', 'about.intro.f3', 'about.intro.f4', 'about.intro.f5', 'about.intro.f6'] as const
+const FEATURES = ['about.intro.f1', 'about.intro.f2', 'about.intro.f3', 'about.intro.f4', 'about.intro.f5', 'about.intro.storage'] as const
 const HELP: Record<HelpChapter, { title: string, paras: readonly string[] }> = {
   start: { title: 'about.help.start', paras: ['about.help.start1', 'about.help.start2', 'about.help.start3'] },
   browse: { title: 'about.help.browse', paras: ['about.help.browse1', 'about.help.browse2', 'about.help.browse3'] },

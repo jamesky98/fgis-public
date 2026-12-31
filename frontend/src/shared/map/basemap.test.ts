@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import XYZ from 'ol/source/XYZ'
-import { BASEMAP_OPACITY, BASEMAP_URL, BASEMAPS, basemapDef, createBasemapLayer, createBasemapSource, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
+import { BASEMAP_OPACITY, BASEMAP_URL, BASEMAPS, basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
 
 type Fake = { crossOrigin: string | null; onload: (() => void) | null; onerror: (() => void) | null; src: string }
 const fake = (): Fake => ({ crossOrigin: null, onload: null, onerror: null, src: '' })
@@ -102,5 +102,18 @@ describe('可切換的底圖（使用者 2026-10-20）', () => {
     expect(l.getOpacity()).toBe(1)
     expect(basemapDef('nope' as never).key).toBe('emap_gray')
     expect((createBasemapSource('osm', undefined) as unknown as { crossOrigin: unknown }).crossOrigin).toBeNull()
+  })
+})
+
+describe('effectiveBasemap：臺灣以外自動用 OSM（0133）', () => {
+  it('臺灣（含金門、馬祖）照使用者選的；國外、縮到看全世界時用 OSM；選 OSM 的不變', () => {
+    expect(effectiveBasemap('photo', [120.68, 24.14], 15)).toBe('photo')
+    expect(effectiveBasemap(undefined, [118.32, 24.43], 12)).toBe('emap_gray')
+    expect(effectiveBasemap('emap', [119.95, 26.16], 12)).toBe('emap')
+    for (const c of [[139.767, 35.681], [-0.12, 51.5], [120.68, -24.14], [-120.68, 24.14], [114.17, 22.3], [121, 14.6], [121.47, 31.23]]) expect(effectiveBasemap('emap', c, 15)).toBe('osm')
+    expect(effectiveBasemap('emap_gray', [120.68, 24.14], 6)).toBe('emap_gray')
+    expect(effectiveBasemap('emap_gray', [120.68, 24.14], 5.9)).toBe('osm')
+    expect(effectiveBasemap('osm', [120.68, 24.14], 15)).toBe('osm')
+    expect(effectiveBasemap('emap', undefined, 3)).toBe('emap')
   })
 })

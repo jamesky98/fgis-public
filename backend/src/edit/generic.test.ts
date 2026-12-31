@@ -6,7 +6,7 @@ import { buildApp, SESSION_COOKIE } from '../app.js'
 import { AuthService } from '../auth/service.js'
 import { MemoryAuthRepo } from '../auth/memoryRepo.js'
 import { hashPassword } from '../auth/password.js'
-import { EditError, MAX_VERTICES, type Feature } from './edit.js'
+import { EditError, GEOM_IN, MAX_VERTICES, type Feature } from './edit.js'
 import { layerLinked, parseShapeGeometry, parseShapeUpdate, PgGenericRepo, type GenericRepo } from './generic.js'
 import type pg from 'pg'
 
@@ -14,6 +14,38 @@ const PW = 'correct-horse-battery'
 let pwHash: string
 beforeAll(async () => {
   pwHash = await hashPassword(PW)
+})
+
+describe('坐標（0131：資料庫存經緯度）', () => {
+  it('寫入標成 4326、不轉投影；讀取直接輸出 9 位、範圍直接用經緯度比對（包了 ST_Transform 就用不到空間索引）', async () => {
+    expect(GEOM_IN('$1')).toBe('ST_SetSRID(ST_Force2D(ST_GeomFromGeoJSON($1)), 4326)')
+    const sqls: string[] = []
+    const query = async (sql: string) => { sqls.push(sql); return { rows: [] } }
+    const pool = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool
+    const repo = new PgGenericRepo(pool)
+    await repo.listShapes(['building'], [120.68, 24.13, 120.69, 24.14], false)
+    await repo.getShape(1, 2)
+    const reads = sqls.filter((x) => x.includes('geojson'))
+    expect(reads).toHaveLength(2)
+    for (const x of reads) {
+      expect(x).toContain('ST_AsGeoJSON(geom, 9)')
+      expect(x).not.toMatch(/ST_Transform|3826/)
+    }
+    // 0143：範圍比對在 edit.shapes_in_view（冒煙測試第 371 項）；view 的 layer 不能讀（每一列都呼叫函式）
+    expect(reads[0]).toContain('edit.shapes_in_view($1::text[], $2, $3, $4, $5, $6, $7)')
+    expect(reads[0]).toContain('k.in_layer AS layer,')
+    expect(reads[0].match(/\blayer\b/g)).toHaveLength(1)
+  })
+
+  it('讀圖層：超過上限的圖層回報總數，沒超過的不列；layer_total 不進屬性', async () => {
+    const row = (id: number, layer: string, total: number) => ({ id: String(id), feature_id: '9', layer, geojson: null, layer_total: total })
+    const query = async () => ({ rows: [row(1, 'building', 5001), row(2, 'building', 5001), row(3, 'water', 5000)] })
+    const repo = new PgGenericRepo({ query } as unknown as pg.Pool)
+    const r = await repo.listShapes(['building', 'water'], [120.68, 24.13, 120.69, 24.14], false)
+    expect(r.truncated).toEqual([{ layer: 'building', total: 5001 }])
+    expect(r.features.map((f) => f.id)).toEqual([1, 2, 3])
+    expect(r.features[0].properties).toEqual({ id: 1, featureId: 9, layer: 'building' })
+  })
 })
 
 type Call = { fn: string; args: unknown[] }
@@ -31,7 +63,7 @@ function fakeRepo(): GenericRepo {
     return ret
   }
   return {
-    listShapes: rec('listShapes', [SHAPE]) as GenericRepo['listShapes'],
+    listShapes: rec('listShapes', { features: [SHAPE], truncated: [{ layer: 'boundary', total: 6000 }] }) as GenericRepo['listShapes'],
     getShape: (async (...args: unknown[]) => (calls.push({ fn: 'getShape', args }), args[0] === 404 ? null : SHAPE)) as GenericRepo['getShape'],
     getFeature: (async (...args: unknown[]) => (calls.push({ fn: 'getFeature', args }), args[0] === 404 ? null : FEAT)) as GenericRepo['getFeature'],
     createFeature: rec('createFeature', 9) as GenericRepo['createFeature'],
@@ -92,7 +124,16 @@ describe('讀取', () => {
     const ok = await app.inject({ method: 'GET', url: '/api/edit/shapes?layer=boundary&bbox=120.68,24.13,120.69,24.14&inactive=1', headers: { cookie: c } })
     expect(ok.statusCode).toBe(200)
     expect(ok.headers['cache-control']).toBe('no-store')
-    expect(calls).toEqual([{ fn: 'listShapes', args: ['boundary', [120.68, 24.13, 120.69, 24.14], true, 'editor1'] }])   // 0120：以操作者身分讀
+    expect(calls).toEqual([{ fn: 'listShapes', args: [['boundary'], [120.68, 24.13, 120.69, 24.14], true, 'editor1'] }])   // 0120：以操作者身分讀
+    expect(ok.json()).toEqual({ type: 'FeatureCollection', features: [SHAPE], truncated: [{ layer: 'boundary', total: 6000 }] })
+    // 0143：一次讀好幾個圖層（重複的只算一次）；其中一個代碼不對整個擋
+    calls = []
+    const many = (l: string) => app.inject({ method: 'GET', url: `/api/edit/shapes?layer=${l}&bbox=120.68,24.13,120.69,24.14`, headers: { cookie: c } })
+    expect((await many('building,water,building')).statusCode).toBe(200)
+    expect(calls[0].args[0]).toEqual(['building', 'water'])
+    expect((await many('building,Bad-Code')).statusCode).toBe(400)
+    expect((await many('building,')).statusCode).toBe(400)
+    expect((await many(Array.from({ length: 51 }, (_, i) => `l${i}`).join(','))).statusCode).toBe(400)
     expect((await app.inject({ method: 'GET', url: '/api/edit/shapes?bbox=120.68,24.13,120.69,24.14', headers: { cookie: c } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'GET', url: '/api/edit/shapes?layer=Bad-Code&bbox=120.68,24.13,120.69,24.14', headers: { cookie: c } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'GET', url: '/api/edit/shapes?layer=boundary&bbox=120,24,121,25', headers: { cookie: c } })).statusCode).toBe(400)
@@ -355,14 +396,14 @@ describe('切路口（0088，T2b：先預覽再確認）', () => {
 
   it('輸入不對擋、檢視者 403；都不碰資料庫', async () => {
     const bad = [
-      await post('/api/edit/junctions/preview', { at: [10, 24] }),
+      await post('/api/edit/junctions/preview', { at: [190, 24] }),
       await post('/api/edit/junctions', { at: AT }),
       await post('/api/edit/junctions', { at: AT, expect: { roads: [11], face: SQUARE } }),
       await post('/api/edit/junctions', { at: AT, expect: { roads: [11, 0], face: SQUARE } }),
       await post('/api/edit/junctions', { at: AT, expect: { roads: [11, 12], face: LINE } }),
     ]
     expect(bad.map((r) => [r.statusCode, r.json().message])).toEqual([
-      [400, '請在地圖上點道路的交會點（坐標不在服務範圍內）'], [400, '缺少預覽的結果：請先預覽再確認'],
+      [400, '請在地圖上點道路的交會點（坐標不正確）'], [400, '缺少預覽的結果：請先預覽再確認'],
       [400, '預覽的道路清單不正確：請重新預覽'], [400, '預覽的道路清單不正確：請重新預覽'], [400, '預覽的路口面不正確：請重新預覽'],
     ])
     expect((await post('/api/edit/junctions/preview', { at: AT }, 'viewer1')).statusCode).toBe(403)
@@ -379,12 +420,13 @@ describe('切路口（0088，T2b：先預覽再確認）', () => {
 describe('PgGenericRepo.cutJunction（送進資料庫的語句）', () => {
   // 假的連線：模擬 STABLE 函式的快照——edit.junction_info 和 edit.cut_junction 寫在同一條語句時看不到剛切出來的路口（回 NULL）
   // （2026-11-13 部署後實測抓到：預覽回 500）
-  function fakePool() {
+  function fakePool(reviewOn = false) {
     const sqls: string[] = []
     const cut = new Set<number>()
     const client = {
       async query(sql: string, params: unknown[] = []) {
         sqls.push(sql)
+        if (sql.includes('core.review_on()')) return { rows: [{ on: reviewOn, m: null }] }
         if (sql.includes('cut_junction') && sql.includes('junction_info')) return { rows: [{ j: null }] }
         if (sql.includes('cut_junction')) { cut.add(501); return { rows: [{ id: 501 }] } }
         if (sql.includes('junction_info')) {
@@ -400,6 +442,15 @@ describe('PgGenericRepo.cutJunction（送進資料庫的語句）', () => {
     const { pool, sqls } = fakePool()
     const j = await new PgGenericRepo(pool).cutJunction('editor1', [120.65, 24.16], null)
     expect([j.id, j.geomId, j.area, j.roads[0].id]).toEqual([501, 601, 320, 11])
+    expect(sqls.at(-1)).toBe('ROLLBACK')
+  })
+  it('審查開關打開：預覽也要先開始記操作（否則資料庫擋寫入），最後退回', async () => {
+    const { pool, sqls } = fakePool(true)
+    expect((await new PgGenericRepo(pool).cutJunction('editor1', [120.65, 24.16], null)).id).toBe(501)
+    const at = (k: string) => sqls.findIndex((x) => x.includes(k))
+    expect(at('review_begin_op')).toBeGreaterThan(-1)
+    expect(at('review_begin_op')).toBeLessThan(at('cut_junction'))
+    expect(at('review_save_op')).toBe(-1)
     expect(sqls.at(-1)).toBe('ROLLBACK')
   })
   it('確認：最後提交', async () => {
@@ -418,11 +469,14 @@ describe('輸入檢查（函式）', () => {
     expect(layerLinked(links, 'building', 'landmark_area')).toBe(false)
     expect(layerLinked([], 'building', 'water')).toBe(false)
   })
-  it('形狀：依型別判斷點線面、服務範圍、頂點上限', () => {
+  it('形狀：依型別判斷點線面、地圖的範圍（全世界都可以）、頂點上限', () => {
     expect(parseShapeGeometry({ type: 'Point', coordinates: [120.6, 24.1, 30] })).toEqual({ type: 'Point', coordinates: [120.6, 24.1] })
-    expect(parseShapeGeometry({ type: 'Point', coordinates: [10, 24.1] })).toEqual({ error: '點的坐標不在服務範圍內（經度 118～124、緯度 21～27）' })
+    expect(parseShapeGeometry({ type: 'Point', coordinates: [180.1, 24.1] })).toEqual({ error: '點的坐標超出地圖的範圍（經度 ±180、緯度 ±85）' })
+    expect(parseShapeGeometry({ type: 'Point', coordinates: [10, -85.1] })).toHaveProperty('error')
+    expect(parseShapeGeometry({ type: 'Point', coordinates: [NaN, 10] })).toHaveProperty('error')
+    for (const c of [[139.767, 35.681], [-0.1246, 51.5007], [-70.65, -33.45], [179.9, -85]]) expect(parseShapeGeometry({ type: 'Point', coordinates: c })).toEqual({ type: 'Point', coordinates: c })
     expect(parseShapeGeometry(LINE, 'area')).toEqual({ error: '形狀必須是面' })
-    expect(parseShapeGeometry({ type: 'LineString', coordinates: [[120.6, 24.1]] })).toEqual({ error: '線的坐標不正確或不在服務範圍內（每一段至少兩個點）' })
+    expect(parseShapeGeometry({ type: 'LineString', coordinates: [[120.6, 24.1]] })).toEqual({ error: '線的坐標不正確或超出地圖的範圍（每一段至少兩個點）' })
     expect(parseShapeGeometry({ type: 'MultiPolygon', coordinates: [SQUARE.coordinates] })).toEqual({ type: 'MultiPolygon', coordinates: [SQUARE.coordinates] })
     const many = Array.from({ length: MAX_VERTICES + 1 }, (_, i) => [120.6 + i * 1e-6, 24.1])
     expect(parseShapeGeometry({ type: 'LineString', coordinates: many })).toEqual({ error: `形狀的頂點太多（${MAX_VERTICES + 1} 個，上限 ${MAX_VERTICES}）` })

@@ -12,6 +12,7 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@jamesky98/google-login-vue": "file:vendor/jamesky98-google-login-vue-0.1.1.tgz",
     "@lucide/vue": "1.57.0",
     "delaunator": "^5.0.1",
     "fflate": "^0.8.3",
@@ -21,7 +22,7 @@
     "polygon-clipping": "0.15.7",
     "proj4": "2.22.0",
     "vue": "^3.5.43",
-    "yaml": "2.6.1"
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -32,7 +33,7 @@
     "flyonui": "^2.4.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.9",
-    "vite": "^8.3.4",
+    "vite": "^8.3.8",
     "vitest": "^5.0.3",
     "vue-tsc": "^3.3.12"
   }

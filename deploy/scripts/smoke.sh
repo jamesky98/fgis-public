@@ -303,15 +303,31 @@ n429=$(printf '%s\n' "$n429" | grep -c '^429$')
 # 系統寄信（0125，決策紀錄第 46 條）：設定了沒有（/api/health 的 mail）；假的確認連結 404；忘記密碼有限速。
 # 忘記密碼用不存在的帳號：不建連結、不寄信（回應一律 202）。不寄任何信
 c=$(curl -s -o /tmp/body -w '%{http_code}' "$BASE/api/health")
-if grep -q '"mail":{"enabled":true' /tmp/body; then ok "系統寄信已設定（$(grep -o '"from":"[^"]*"' /tmp/body)）"
+if grep -q '"mail":{"enabled":true' /tmp/body; then ok "系統寄信已設定"
 elif grep -q '"mail":{"enabled":false' /tmp/body; then skip "系統寄信沒設定：.env 的 SMTP_USER、SMTP_PASSWORD（申請帳號、忘記密碼不能用）"
 else bad "/api/health 沒有 mail（回應 $c）"; fi
+# 訪客也讀得到 /api/health：不可以有 email 地址（寄件帳號、錯誤原文裡的收件人）
+if [ "$c" != 200 ]; then skip "/api/health 有沒有 email 地址：回應 $c"
+elif grep -q '@' /tmp/body; then bad "/api/health 看得到 email 地址（訪客也讀得到）"
+else ok "/api/health 沒有 email 地址"; fi
 sleep 21   # 等上面邀請連結的限速額度回來一點（同一個 zone，每 20 秒 1 次）
 c=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"token\":\"$FAKE_TOKEN\"}" "$BASE/api/auth/email/verify")
 case "$c" in 404) ok "不存在的確認連結回 404" ;; 429) skip "確認連結：被限速擋下（429），沒驗到 404" ;; *) bad "不存在的確認連結回應 $c（應為 404）" ;; esac
 n429=$(for i in $(seq 1 10); do curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"who":"smoke-nobody-xyz"}' "$BASE/api/auth/password-reset" & done; wait)
 n429=$(printf '%s\n' "$n429" | grep -c '^429$')
 [ "$n429" -gt 0 ] && ok "忘記密碼限速：同時 10 次有 $n429 次回 429" || bad "忘記密碼限速沒有作用：同時 10 次都沒有回 429"
+
+# Google 登入（0141，決策紀錄第 50 條）：有沒有設定；假的 token 不能登入；POST 有限速
+c=$(curl -s -o /tmp/body -w '%{http_code}' "$BASE/api/auth/google")
+if grep -q '"enabled":true' /tmp/body; then
+  ok "Google 登入已設定"
+  c=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"credential":"smoke"}' "$BASE/api/auth/google/login")
+  [ "$c" = 401 ] && ok "假的 Google token 回 401" || bad "假的 Google token 回應 $c（應為 401）"
+elif [ "$c" = 200 ]; then skip "Google 登入沒設定：.env 的 GOOGLE_CLIENT_ID"
+else bad "GET /api/auth/google 回應 $c（應為 200）"; fi
+n429=$(for i in $(seq 1 20); do curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"credential":"smoke"}' "$BASE/api/auth/google/login" & done; wait)
+n429=$(printf '%s\n' "$n429" | grep -c '^429$')
+[ "$n429" -gt 0 ] && ok "Google 登入限速：同時 20 次有 $n429 次回 429" || bad "Google 登入限速沒有作用：同時 20 次都沒有回 429"
 
 # 未登入送 WFS-T（POST）也要被擋（不論登入與否，GeoServer 一律只能讀；這裡擋在 nginx，401 或 403 都算擋下）
 printf '%s' '<wfs:Transaction service="WFS" version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0"/>' > /tmp/wfst0.xml

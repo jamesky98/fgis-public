@@ -3,6 +3,7 @@
 // 這裡只檢查輸入、把資料庫的列組成輸出的圖層與欄位，再交給向量檔輸出同一支轉檔（vectorExport.ts 的 parseExportRequest、exportVector）。
 // 一筆圖徵有好幾個形狀時照地圖圖層分開：每個「圖層:點線面」一層，同一個編號出現在好幾層。
 import type pg from 'pg'
+import { isFileSrid, okLat, okLon } from '../crs.js'
 import { parseFilterQuery, type FilterQuery } from '../filter/filter.js'
 import { MAX_EXPORT_FEATURES, parseExportRequest, type ExportRequest, type FieldType } from './vectorExport.js'
 
@@ -26,9 +27,12 @@ export type ExportRow = {
 // （只有 view_r 照公開範圍；使用者 2026-11-28 決定，決策紀錄第 44 條第 17 節）
 export interface FeatureExportRepo {
   count(q: FeatureExportQuery, actor: string): Promise<ExportCount>
-  /** 最多 limit 列（多要一列，知道有沒有超過上限） */
-  rows(q: FeatureExportQuery, limit: number, actor: string): Promise<ExportRow[]>
+  /** 最多 limit 列（多要一列，知道有沒有超過上限）；geojson 的坐標是 from（見 exportFrom） */
+  rows(q: FeatureExportQuery, limit: number, actor: string, from: ExportRequest['from']): Promise<ExportRow[]>
 }
+
+/** 資料庫存經緯度（0131）。輸出經緯度、UTM 直接用（UTM 由 GDAL 從經緯度轉，哪裡都準；不經過 3826，離 121°E 約 90 度的地方算不回來）；輸出 TM2、TWD67 由資料庫先轉 3826（GDAL 不能由 4326 直接轉 TWD67，見 vectorExport.ts） */
+export const exportFrom = (srs: ExportRequest['srs']): ExportRequest['from'] => (srs === 3826 || srs === 3828 ? 3826 : 4326)
 
 export class FeatureExportError extends Error {
   constructor(message: string, readonly status: 400 | 403 | 422) {
@@ -53,8 +57,6 @@ export const BASE_FIELDS: { key: string; type: FieldType }[] = [
 ]
 const ATTR_TYPE: Record<string, FieldType> = { text: 'text', code: 'text', integer: 'int', number: 'real', date: 'date', bool: 'bool' }
 const LAYER_KEY = /^[a-z][a-z0-9_]{1,29}:(point|line|area)$/
-const okLon = (n: unknown) => typeof n === 'number' && n >= 118 && n <= 124
-const okLat = (n: unknown) => typeof n === 'number' && n >= 21 && n <= 27
 
 export type FeatureExportBody = {
   mode: 'count' | 'export'
@@ -114,7 +116,7 @@ export function parseFeatureExport(b: Record<string, unknown>): FeatureExportBod
     attrFields.push({ id: r.id as number, name: r.name, dataType: r.dataType as string })
   }
   if (b.format !== 'shp' && b.format !== 'geojson' && b.format !== 'gpkg') return { error: '格式只能是 Shapefile、GeoJSON、GeoPackage' }
-  if (b.srs !== 3826 && b.srs !== 4326 && b.srs !== 3828) return { error: '坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2' }
+  if (!isFileSrid(b.srs)) return { error: '坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2、UTM' }
   if (b.encoding !== 'utf8' && b.encoding !== 'big5') return { error: '文字編碼只能選 UTF-8、Big5' }
   if (typeof b.name !== 'string') return { error: '缺少檔名' }
   return { mode: 'export', query, out: { format: b.format, srs: b.srs, encoding: b.encoding, name: b.name, layerNames, fieldNames, attrFields } }
@@ -181,7 +183,7 @@ export function buildExportRequest(rows: ExportRow[], out: NonNullable<FeatureEx
       features: rs.map((r, i) => ({ g: JSON.parse(r.geojson), p: [...base[i], ...attrVals[i]] })),
     }
   })
-  const parsed = parseExportRequest({ format: out.format, srs: out.srs, encoding: out.encoding, name: out.name, layers })
+  const parsed = parseExportRequest({ format: out.format, from: exportFrom(out.srs), srs: out.srs, encoding: out.encoding, name: out.name, layers })
   return parsed
 }
 
@@ -222,10 +224,16 @@ export class PgFeatureExportRepo implements FeatureExportRepo {
     })
   }
 
-  rows(q: FeatureExportQuery, limit: number, actor: string): Promise<ExportRow[]> {
+  rows(q: FeatureExportQuery, limit: number, actor: string, from: ExportRequest['from']): Promise<ExportRow[]> {
     return this.inTx(actor, async (c) => {
-      const { rows } = await c.query('SELECT * FROM api.export_features($1::jsonb, $2)', [JSON.stringify({ ...q, limit }), 'editor'])
-      return rows as ExportRow[]
+      if (from === 4326) {
+        const { rows } = await c.query('SELECT * FROM api.export_features($1::jsonb, $2)', [JSON.stringify({ ...q, limit }), 'editor'])
+        return rows as ExportRow[]
+      }
+      const { rows } = await c.query(
+        `SELECT x.*, ST_AsGeoJSON(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(x.geojson), 4326), 3826), 4) AS geojson_tm2
+         FROM api.export_features($1::jsonb, $2) x`, [JSON.stringify({ ...q, limit }), 'editor'])
+      return rows.map(({ geojson_tm2, ...r }) => ({ ...r, geojson: geojson_tm2 })) as ExportRow[]
     })
   }
 }

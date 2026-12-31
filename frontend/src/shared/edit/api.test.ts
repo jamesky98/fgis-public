@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
-  createEditApi, EditApiError, emptyGeneric, isSharedShape, sharedOwner, type JunctionInfo, genericForm, genericInput, isLandmarkKind, isTransportKind, LANDMARK, SITE, sameName, shapeShowAt,
+  createEditApi, EDIT_BLOCKED_EVENT, EDIT_SAVED_EVENT, EditApiError, emptyGeneric, isSharedShape, sharedOwner, type JunctionInfo, genericForm, genericInput, isLandmarkKind, isTransportKind, LANDMARK, SITE, sameName, shapeShowAt,
   TRANSPORT_AREA, TRANSPORT_LINE,
   typeLabel, typeOrder, bareForm, bareInput, type BareProps, type GenericProps, type TypeOption,
 } from './api'
@@ -95,9 +95,9 @@ describe('createEditApi', () => {
   it('讀取範圍：經緯度 6 位小數，含已歇業時加 inactive=1', async () => {
     const r = recorder()
     const api = createEditApi(r.f)
-    await api.listShapes('landmark_area', [120.68, 24.13, 120.69, 24.14], true)
+    await api.listShapes(['landmark_area', 'building'], [120.68, 24.13, 120.69, 24.14], true)
     const u = new URL(r.calls[0].url, 'http://x')
-    expect([u.pathname, u.searchParams.get('layer')]).toEqual(['/api/edit/shapes', 'landmark_area'])
+    expect([u.pathname, u.searchParams.get('layer')]).toEqual(['/api/edit/shapes', 'landmark_area,building'])
     expect(u.searchParams.get('bbox')).toBe('120.680000,24.130000,120.690000,24.140000')
     expect(u.searchParams.get('inactive')).toBe('1')
   })
@@ -244,5 +244,30 @@ describe('顯示對象移到哪裡（shapeShowAt，0086）', () => {
     const [lon, lat] = shapeShowAt({ bbox })
     expect(lon).toBeCloseTo(120.685, 9)
     expect(lat).toBeCloseTo(24.135, 9)
+  })
+})
+
+describe('審查流程的通知與移除（第 49 條第 15 點 P3）', () => {
+  async function told(status: number, act: (api: ReturnType<typeof createEditApi>) => Promise<unknown>) {
+    const names: string[] = []
+    vi.stubGlobal('window', { dispatchEvent: (e: Event) => names.push(e.type) })
+    const r = recorder(status, { message: 'x' })
+    await act(createEditApi(r.f)).catch(() => {})
+    vi.unstubAllGlobals()
+    return { names, calls: r.calls }
+  }
+  const save = (api: ReturnType<typeof createEditApi>) => api.updateFeature(7, 3, emptyGeneric('LMK.LIFE.HYPER'))
+  it('存檔成功通知一種、被 409 擋下通知另一種、其他錯誤不通知', async () => {
+    expect((await told(200, save)).names).toEqual([EDIT_SAVED_EVENT])
+    expect((await told(409, save)).names).toEqual([EDIT_BLOCKED_EVENT])
+    expect((await told(422, save)).names).toEqual([])
+  })
+  it('移除第幾次起：送次數；審查的動作自己不通知（成功、409 都是）', async () => {
+    const ok = await told(200, (api) => api.reviewDrop(12, 3))
+    expect(ok.calls[0].url).toBe('/api/edit/review/12/drop')
+    expect(ok.calls[0].init.method).toBe('POST')
+    expect(JSON.parse(ok.calls[0].init.body as string)).toEqual({ seq: 3 })
+    expect(ok.names).toEqual([])
+    expect((await told(409, (api) => api.reviewDrop(12, 3))).names).toEqual([])
   })
 })

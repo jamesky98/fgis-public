@@ -5,7 +5,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { hitToleranceFor, nearestFirst, pointDistance } from '@/shared/map/pickTouch'
 import OlMap from 'ol/Map'
 import View from 'ol/View'
-import { fromLonLat, toLonLat, transformExtent } from 'ol/proj'
+import { fromLonLat, get as getProjection, toLonLat, transformExtent } from 'ol/proj'
 import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
@@ -15,11 +15,11 @@ import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import { createExtraLayers, createTileLayers, setSensitiveTiles, type LayerKey, type QueryLayer, type TileLayers } from '../map/layers'
 import type VectorTileLayer from 'ol/layer/VectorTile'
 import { DEFAULT_HOME, type MapStyleConfig } from '../map/mapStyle'
-import { basemapDef, createBasemapLayer, createBasemapSource, type BasemapKey } from '../map/basemap'
+import { basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, type BasemapKey } from '../map/basemap'
 import { formatViewHash, parseViewHash } from '../map/viewState'
 import type TileLayer from 'ol/layer/Tile'
 import { createOutlineStyle, outlineFeatures, type Outline } from '../map/outline'
-import { isDimmed, MATCH_DOT_STYLE, type MapMatch } from '../map/filterMap'
+import { clampBbox, isDimmed, MATCH_DOT_STYLE, type MapMatch } from '../map/filterMap'
 import { applyAttribution, loadAttribution } from '../map/attribution'
 
 /**
@@ -85,6 +85,8 @@ const emit = defineEmits<{
   view: [hash: string]
   /** 點到篩選的小圓點（0092），而且那裡沒有點到同一筆的圖磚圖徵（還沒到出現級）：上層定位到那一筆 */
   matchPick: [id: number]
+  /** 實際用的底圖（0133）：畫面在臺灣以外時自動換成 OpenStreetMap，和使用者選的不同 */
+  basemapShown: [key: BasemapKey]
 }>()
 
 const target = ref<HTMLDivElement>()
@@ -92,6 +94,7 @@ let map: OlMap | undefined
 let layers: TileLayers | undefined
 let extraLayers: Record<string, VectorTileLayer> = {}
 let basemapLayer: TileLayer | undefined
+let shownBasemap: BasemapKey = 'emap_gray'
 let resizeObserver: ResizeObserver | undefined
 
 // 搜尋定位的標記與選到的圖徵外框（0066）：自己一個圖層、在最上面、不參與標註避讓（不會擠掉地標名稱，也不會被擠掉）。
@@ -125,7 +128,13 @@ onMounted(() => {
   matchLayer.setZIndex((layers.landmark_point.getZIndex() ?? 29) - 0.05)
   if (props.sensitive) setSensitiveTiles([...Object.values(layers), ...Object.values(extraLayers)], true)
   // crossOrigin 在建立地圖前就決定（父元件先探測），之後不再更動：canvas 一旦被污染就無法恢復
-  if (props.basemap) basemapLayer = createBasemapLayer(basemapCors(props.basemap.key), props.basemap.key)
+  const center = initial?.center ?? props.center ?? home.center
+  const startZoom = Math.max(initial?.zoom ?? props.zoom ?? home.zoom, props.minInitialZoom ?? 0)
+  if (props.basemap) {
+    shownBasemap = effectiveBasemap(props.basemap.key, center, startZoom)
+    basemapLayer = createBasemapLayer(basemapCors(shownBasemap), shownBasemap)
+    emit('basemapShown', shownBasemap)
+  }
   map = new OlMap({
     target: target.value!,
     layers: [...(basemapLayer ? [basemapLayer] : []), ...Object.values(layers), ...Object.values(extraLayers), matchLayer, filterLayer, markerLayer],
@@ -133,10 +142,12 @@ onMounted(() => {
     controls: defaultControls({ attribution: true, attributionOptions: { collapsible: false } }).extend([new ScaleLine()]),
     view: new View({
       // 網址帶著畫面（#map=…，從另一頁過來或重新整理）就用它；否則用系統參數的起始位置（0129，後台「系統參數」；預設臺灣全島）
-      center: fromLonLat(initial?.center ?? props.center ?? home.center),
+      center: fromLonLat(center),
       // 超過 maxZoom 的初始縮放由 OpenLayers 夾回（2026-10-11 實測：zoom 23、maxZoom 20 → 20）：編輯頁 z23 的網址帶回瀏覽頁時停在 z20
-      zoom: Math.max(initial?.zoom ?? props.zoom ?? home.zoom, props.minInitialZoom ?? 0),
+      zoom: startZoom,
       maxZoom: props.maxZoom ?? 20,
+      // 只有一個世界（0133）：不限制時往東西一直拖會到另一份世界，那裡點到、畫出來的經度超過 180。跨 180 度經線的範圍不支援
+      extent: getProjection('EPSG:3857')!.getExtent(),
     }),
   })
   // 畫面停下來就更新網址（不加歷史紀錄）：換頁、重新整理後回到同一處
@@ -147,6 +158,7 @@ onMounted(() => {
     const hash = formatViewHash({ center: toLonLat(c) as [number, number], zoom: v.getZoom() ?? 0 })
     if (props.syncHash !== false) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash)
     emit('view', hash)
+    updateBasemap()
   })
   applyVisibility()
   // 資料來源（0128；決策紀錄第 47 條）：讀到才設，讀不到時地圖照常
@@ -213,7 +225,9 @@ function applyVisibility() {
   for (const [code, l] of Object.entries(extraLayers)) l.setVisible(props.extraVisible?.[code] ?? false)
   if (basemapLayer && props.basemap) {
     basemapLayer.setVisible(props.basemap.visible)
-    basemapLayer.setOpacity(props.basemap.opacity ?? basemapDef(props.basemap.key).opacity)
+    // 自動換成 OSM 時最多用 OSM 的預設（正射影像設 100% 不透明，換成 OSM 會蓋過圖徵）
+    const o = props.basemap.opacity ?? basemapDef(props.basemap.key).opacity
+    basemapLayer.setOpacity(shownBasemap === (props.basemap.key ?? 'emap_gray') ? o : Math.min(o, basemapDef(shownBasemap).opacity))
   }
 }
 watch(() => ({ ...props.visible, ...Object.fromEntries(Object.entries(props.opacity ?? {}).map(([k, v]) => [`o_${k}`, v])),
@@ -224,10 +238,20 @@ watch(() => props.sensitive, (on) => {
   if (layers) setSensitiveTiles([...Object.values(layers), ...Object.values(extraLayers)], on)
 })
 // 換底圖：換圖磚來源（crossOrigin 照那一台主機的探測結果，探測在建立地圖前做完）
-watch(() => (props.basemap ? props.basemap.key : undefined), (key, old) => {
-  if (!basemapLayer || !props.basemap || key === old) return
-  basemapLayer.setSource(createBasemapSource(key ?? 'emap_gray', basemapCors(key)))
-})
+// 換了選擇、或地圖停下來時看實際要用哪一種（臺灣以外自動用 OSM，effectiveBasemap）
+function updateBasemap() {
+  if (!basemapLayer || !props.basemap || !map) return
+  const v = map.getView()
+  const c = v.getCenter()
+  const k = effectiveBasemap(props.basemap.key, c && toLonLat(c), v.getZoom() ?? 0)
+  if (k !== shownBasemap) {
+    shownBasemap = k
+    basemapLayer.setSource(createBasemapSource(k, basemapCors(k)))
+    emit('basemapShown', k)
+  }
+  applyVisibility()
+}
+watch(() => (props.basemap ? props.basemap.key : undefined), updateBasemap)
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
@@ -277,7 +301,7 @@ defineExpose({
   getViewBox: (): [number, number, number, number] | undefined => {
     const size = map?.getSize()
     if (!map || !size) return undefined
-    return transformExtent(map.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326') as [number, number, number, number]
+    return clampBbox(transformExtent(map.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326') as [number, number, number, number])
   },
   /** 篩選結果這一頁的位置（編號從 1 起）；active＝選到的那一筆；空陣列＝清掉 */
   showFilterPoints: (pts: { lon: number; lat: number; n: number; active?: boolean }[]) => {

@@ -20,7 +20,7 @@ import { altKeyOnly, mouseActionButton, platformModifierKeyOnly, primaryAction, 
 import type MapBrowserEvent from 'ol/MapBrowserEvent'
 import type { Coordinate } from 'ol/coordinate'
 import { createEditingStyle } from 'ol/style/Style'
-import { toLonLat, transformExtent } from 'ol/proj'
+import { fromLonLat, toLonLat, transformExtent } from 'ol/proj'
 import { Circle, Fill, Stroke, Style } from 'ol/style'
 import MapView from '@/shared/components/MapView.vue'
 import AppLogo from '@/shared/components/AppLogo.vue'
@@ -60,13 +60,17 @@ import MultiLineString from 'ol/geom/MultiLineString'
 import { addHole, addPart, partIndexAt, partsOf, removeHoleAt, removePartAt, shapeOf, type Part, type Result as PartResult, type Shape } from './parts'
 import { addPath, cutAt, cutLine, joinLines, pathIndexAt, pathsOf, removePathAt, reversePathAt, type LineResult, type Path } from './lineParts'
 import { reshapeParts, reshapePaths } from './reshape'
-import { BLANK_ENCODING, blankKeyOf, blankResult, colorOf, importSummary, isCrossing, newBlankId, rowOf, rowsInBox, tempLayersOf, type TempLayer, type VectorFileInfo } from './vectorImport'
+import { tempToSystem, type TempShapeMode } from './tempShape'
+import { BLANK_ENCODING, blankKeyOf, blankResult, colorOf, farKm, importSummary, isCrossing, newBlankId, rowOf, rowsInBox, tempLayersOf, type TempLayer, type VectorFileInfo } from './vectorImport'
 import { createEmpty, extend, intersects, isEmpty, type Extent } from 'ol/extent'
 import { formatValue } from './vectorWork'
 import { closestOnPath, currentTracePath, endTrace, isTracing, pulledAway } from './traceControl'
 import { lastFixedVertex, PerpendicularSnap } from './perpSnap'
 import { RegularShape, Text } from 'ol/style'
-import { distanceTwd97, fromTwd97, parseTwd97, toTwd97 } from '@/shared/map/twd97'
+import { activeSrid, activeSridAtMap, formatLonLat, localToMap, mapToLocal, parseLatLon, parseLocal, planeSridAtMap, planeSridOf, sridLabel, sridName, utmChoices } from '@/shared/map/localCoord'
+import { mapDistance } from '@/shared/map/geodesic'
+import LocalCrsDialog from '@/shared/components/LocalCrsDialog.vue'
+import type { CrsChoices } from './crsOptions'
 import { applyGenericDefaults, checkSettings, effective, loadPrefs, savePrefs, type RowKey, type SettingKey, type SystemSettings } from './editSettings'
 import { grabsTarget } from './modifyGuard'
 import FeaturePanel, { type BasicFields } from './FeaturePanel.vue'
@@ -83,6 +87,8 @@ import AddFeatureDialog from './AddFeatureDialog.vue'
 import AttrFieldsDialog from './AttrFieldsDialog.vue'
 import AttrFillDialog from './AttrFillDialog.vue'
 import VectorExportDialog from './VectorExportDialog.vue'
+import FeatureImportDialog from './FeatureImportDialog.vue'
+import { createFilterApi } from '@/shared/map/filter'
 import FeatureExportDialog from './FeatureExportDialog.vue'
 import { exportKeysOfRow } from './featureExport'
 import WorkStoreDialog from './WorkStoreDialog.vue'
@@ -92,6 +98,10 @@ import { createTempEdit, syncTempRows } from './tempEdit'
 import { DYN_START } from './dynInput'
 import TempEditOps from './TempEditOps.vue'
 import TempAttrs from './TempAttrs.vue'
+import ReviewPanel from './ReviewPanel.vue'
+import { createReadGate, readKey } from './readGate'
+import type { OverlayItem } from './reviewDiff'
+import type { ReviewConflict } from '@/shared/edit/api'
 import { deleteWork, loadWork, workKey, type RestoreItem, type WorkRecord } from './workStore'
 import type { GeorefRecord, RefImage } from './refImageLoad'
 import type { GeorefSession, GeorefStore, RunResult, SnapAt } from './georefSession'
@@ -107,6 +117,7 @@ import AccountMenu from '@/shared/components/AccountMenu.vue'
 import HelpNote from '@/shared/components/HelpNote.vue'
 import LoginDialog from '@/shared/components/LoginDialog.vue'
 import AccountMailDialog from '@/shared/components/AccountMailDialog.vue'
+import IdentityDialog from '@/shared/components/IdentityDialog.vue'
 import { Download, Funnel, Map as MapIcon, Save, Undo2 } from '@lucide/vue'
 
 // 參考影像的讀檔程式（geotiff.js、WebGL 圖層，約 400 KB）按［載入影像］才載入；這裡只能引用型別與 refImage.ts
@@ -120,6 +131,13 @@ const GeorefFilesDialog = defineAsyncComponent(() => import('./GeorefFilesDialog
 const VectorImportDialog = defineAsyncComponent(() => import('./VectorImportDialog.vue'))
 
 const api = createEditApi()
+/** 整批匯入（0135）：匯入 API＋編輯頁的屬性欄位 API */
+const importApi = { ...api, attrDefs: createFilterApi(true).attrDefs }
+/** 匯入或撤銷後：重新讀畫面內的圖徵、晚一點重新整理圖磚（後端背景補做） */
+function reloadAfterImport() {
+  void reload()
+  setTimeout(() => mapView.value?.refreshTiles(), 3000)
+}
 const auth = useAuth()
 const { user } = auth
 // 0122 一般編輯拆成四種（決策紀錄第 44 條第 17 節）：只決定畫面，真正的權限在後端與資料庫（edit.require_actor、api.export_begin）。
@@ -129,10 +147,27 @@ const canFeatExport = computed(() => can(user.value, 'feat_export'))
 const canTempEdit = computed(() => can(user.value, 'temp_edit'))
 const canTempExport = computed(() => can(user.value, 'temp_export'))
 const layerPerms = computed(() => ({
-  tempUse: canTempEdit.value || canTempExport.value, tempEdit: canTempEdit.value, tempExport: canTempExport.value, featExport: canFeatExport.value,
+  tempUse: canTempEdit.value || canTempExport.value, tempEdit: canTempEdit.value, tempExport: canTempExport.value, featExport: canFeatExport.value, featEdit: canFeatEdit.value,
 }))
 /** 輔助點線：編輯臨時圖層或系統圖徵時都用得到 */
 const canHelpers = computed(() => canTempEdit.value || canFeatEdit.value)
+// 審查流程 R3（0137、0138；決策紀錄第 49 條第 7 節）：開關打開或有審查權限才有「審查」頁籤
+const canReview = computed(() => can(user.value, 'review'))
+const reviewEnabled = ref(false)
+const reviewCount = ref(0)
+const reviewPanel = ref<InstanceType<typeof ReviewPanel> | null>(null)
+/** 草稿和正式資料衝突（P3，第 49 條第 15 點）：地圖上看到的是正式資料，要說清楚，否則像修改不見了 */
+const reviewConflict = shallowRef<ReviewConflict | null>(null)
+function openReviewTab() {
+  rightOpen.value = true
+  rightTab.value = 'review'
+}
+/** 移除或放棄了自己的修改：選取中的可能已經不存在，先收掉再重讀 */
+function onReviewRemoved() {
+  cancel()
+  void reload()
+}
+const panelTabs = computed(() => PANEL_TABS.filter((x) => x.key !== 'review' || reviewEnabled.value || canReview.value))
 /** 寫入系統圖徵的入口先問：沒有 feat_edit 就提示、不做 */
 function needFeatEdit(): boolean {
   if (canFeatEdit.value) return true
@@ -152,6 +187,8 @@ const loadError = ref('')
 const basemap = reactive<{
   crossOrigin: 'anonymous' | undefined; visible: boolean; key: BasemapKey; opacity: number; crossOrigins: Partial<Record<BasemapKey, 'anonymous' | undefined>>
 }>({ crossOrigin: undefined, visible: true, key: 'emap_gray', opacity: 0.6, crossOrigins: {} })
+/** 實際顯示的底圖：臺灣以外自動換成 OSM（MapView） */
+const shownBasemap = ref<BasemapKey>('emap_gray')
 const visible = reactive(layerVisibility({}))
 const mapView = ref<InstanceType<typeof MapView>>()
 const zoom = ref(0)
@@ -252,6 +289,32 @@ const draftLayer = new VectorLayer({
     fill: new Fill({ color: 'rgba(217,72,15,0.12)' }),
   }),
 })
+// 審查流程 R3：草稿與待審批次的疊圖（新增綠、修改橘、結束紅虛線、改之前灰虛線；決策紀錄第 49 條第 7 節）
+const reviewSource = new VectorSource()
+const REVIEW_COLOR: Record<OverlayItem['mode'], string> = { added: '#2f9e44', modified: '#e8590c', ended: '#e03131', before: '#868e96' }
+const reviewLayer = new VectorLayer({
+  source: reviewSource,
+  zIndex: 58,
+  style: (f) => {
+    const mode = f.get('mode') as OverlayItem['mode']
+    const color = REVIEW_COLOR[mode]
+    const dash = mode === 'before' || mode === 'ended' ? [6, 4] : undefined
+    return new Style({
+      image: new Circle({ radius: 7, fill: new Fill({ color: mode === 'before' || mode === 'ended' ? 'rgba(255,255,255,0.6)' : color }), stroke: new Stroke({ color, width: 2, lineDash: dash }) }),
+      stroke: new Stroke({ color, width: mode === 'before' ? 2 : 3, lineDash: dash }),
+      fill: new Fill({ color: mode === 'before' || mode === 'ended' ? 'rgba(134,142,150,0.08)' : `${color}26` }),
+    })
+  },
+})
+function setReviewOverlay(items: OverlayItem[] | null) {
+  reviewSource.clear()
+  if (!items?.length) return
+  const fs = fromGeoJSON(items.map((o) => ({ type: 'Feature' as const, geometry: o.geometry, properties: { mode: o.mode, featureId: o.featureId } })))
+  reviewSource.addFeatures(fs)
+}
+function reviewLocate([w, s, e, n]: [number, number, number, number]) {
+  mapView.value?.focusOnExtent([w, s, e, n], (w + e) / 2, (s + n) / 2, EDIT_MIN_ZOOM)
+}
 // 輔助點、輔助線、量距離（只在這次編輯；見下方「聚合端點、輔助工具」）
 const helpers = createHelperLayer()
 helpers.source.on(['addfeature', 'removefeature', 'clear'], () => {
@@ -270,6 +333,7 @@ watch(mapView, (mv) => {
   if (!map) return
   layers = createEditLayers((f) => mapFilter.dim(f))
   map.addLayer(draftLayer)
+  map.addLayer(reviewLayer)
   map.addLayer(splitLayer)
   map.addLayer(lineToolLayer)
   map.addLayer(helpers.layer)
@@ -278,7 +342,7 @@ watch(mapView, (mv) => {
   applyLayerShow()
   map.on('moveend', () => {
     clearTimeout(moveTimer)
-    moveTimer = setTimeout(() => void reload(), 300)
+    moveTimer = setTimeout(() => void reload(true), 300)
   })
   map.on('singleclick', (evt) => {
     lastClickShift = (evt.originalEvent as MouseEvent).shiftKey
@@ -360,7 +424,7 @@ watch(extraGroups, (gs) => {
     kind: r.key as GenericKind, defaultShow: extraDefs.value.find((d) => `x:${d.code}` === g.key)?.defaultOn ?? true,
   }))))
   ensureGenericLayers()
-  void reload()
+  void reload(true)
 })
 /** 新增的那一筆（先選分類再畫，使用者 2026-11-03）：選到的分類與它在這一種形狀用的角色 */
 // ref（不是 shallowRef）：選單以 v-model 改 code，要觸發畫面更新（「在地圖上畫」按鈕才會變成可以按）
@@ -388,12 +452,20 @@ function editingFeatures(): Set<Feature<OlGeometry>> {
  * 讀目前範圍的可編輯資料。選取中也照常讀，只保留正在編輯的那幾筆（editingFeatures）。
  * 原本選取中完全不讀：2026-10-12 實測，選了一筆再把地圖移遠，那裡是空的，「合併另一筆…」點不到畫面外的重複點
  */
-async function reload() {
+/** 形狀太多、只畫了靠近畫面中心那些的圖層（0143）：地圖左上提示，否則看起來像那裡本來就沒有資料 */
+const tooMany = ref<{ layer: string; total: number }[]>([])
+/** 地標的點與範圍分得出來（layerNameOf 兩個都是「地標」），名稱同圖層清單 */
+const tooManyName = (code: string) => code === 'landmark_point' ? t('edit.layers.landmarkPoints') : code === 'landmark_area' ? t('edit.layers.extentsBlocks') : layerNameOf(code)
+const readGate = createReadGate()
+/** auto：地圖停下、圖層清單讀到時自動觸發的；和剛讀的完全一樣就不送（進頁面時同一個範圍會讀兩次） */
+async function reload(auto = false) {
   if (!map || !layers) return
   const view = map.getView()
   if ((view.getZoom() ?? 0) < EDIT_MIN_ZOOM) {
     const keep = editingFeatures()
     for (const k of genericKinds.value) if (layers.sources[k]) layers.replace(k, [], keep)
+    tooMany.value = []
+    readGate.reset()
     return
   }
   // 範圍上限約 3 km（後端 MAX_BBOX_DEG）：畫面比這大時只讀中心附近
@@ -402,18 +474,26 @@ async function reload() {
   const cx = (w + e) / 2
   const cy = (s + n) / 2
   w = Math.max(w, cx - half); e = Math.min(e, cx + half); s = Math.max(s, cy - half); n = Math.min(n, cy + half)
+  const gls = genericLayers.value
+  if (!readGate.begin(readKey(gls, [w, s, e, n], showInactive.value), auto)) return
   const seq = ++loadSeq
   try {
-    const gls = genericLayers.value
-    // 通用編輯（建物、水系、地標、新圖層）：每個圖層讀一次，依點線面分到各列
-    const gs = await Promise.all(gls.map((g) => api.listShapes(g, [w, s, e, n], showInactive.value)))
+    // 通用編輯（建物、水系、地標、新圖層）：全部圖層一次讀完（0143；分開讀時資料庫要重複找五次），依圖層與點線面分到各列
+    const got = await api.listShapes(gls, [w, s, e, n], showInactive.value)
     if (seq !== loadSeq) return
+    tooMany.value = got.truncated
+    const byKind = new Map<string, typeof got.features>()
+    for (const x of got.features) {
+      const k = `${x.properties.layer}:${x.properties.dim}`
+      const list = byKind.get(k)
+      if (list) list.push(x)
+      else byKind.set(k, [x])
+    }
     ensureGenericLayers()
     const keep = editingFeatures()
     for (const k of genericKinds.value) {
       const { layer, dim } = parseGenericKind(k)
-      const i = gls.indexOf(layer)
-      if (i >= 0 && layers.sources[k]) layers.replace(k, gs[i].filter((x) => x.properties.dim === dim), keep)
+      if (gls.includes(layer) && layers.sources[k]) layers.replace(k, byKind.get(`${layer}:${dim}`) ?? [], keep)
     }
     if ((draw || partDraw) && isShape(editKind.value)) rebuildTraceSource()
     if (pendingSelect) {
@@ -430,8 +510,13 @@ async function reload() {
       if (f) select(f.get('__kind') as Kind, f as Feature<OlGeometry>)
     }
   } catch (e) {
-    if (seq === loadSeq) notice.value = { text: t('edit.couldNotLoadEditingData', { e: e instanceof Error ? e.message : e }), error: true }
+    if (seq !== loadSeq) return
+    readGate.reset()
+    notice.value = { text: t('edit.couldNotLoadEditingData', { e: e instanceof Error ? e.message : e }), error: true }
+    return
   }
+  // 別人改了同一筆時，讀到的會變成正式資料而不報錯：移動後順便問草稿還在不在（存檔後「審查」分頁自己會重讀）
+  if (auto && reviewCount.value) void reviewPanel.value?.checkConflict()
 }
 watch(showInactive, () => void reload())
 
@@ -2116,9 +2201,10 @@ function doMerge(at: Coord) {
   }
   geomDirty.value = true
   updateLinkedNames()
-  const tw = toTwd97(base)
+  const srid = activeSridAtMap(base)
+  const tw = mapToLocal(base, srid)
   notice.value = {
-    text: t('edit.mergedXYBuildingMoved', { tw: tw[0].toFixed(3), tw2: tw[1].toFixed(3), moved: mine.moved, removed: mine.removed })
+    text: t('edit.mergedAt', { crs: sridName(srid), tw: tw[0].toFixed(3), tw2: tw[1].toFixed(3), moved: mine.moved, removed: mine.removed })
       + (linkedNames.value.length ? t('edit.neighboringFeaturesChangedToo', { n: linkedNames.value.length, linkedNames: linkedNames.value.join(t('common.listSep')) }) : '') + t('edit.pressSaveWhenDone'),
     error: false,
   }
@@ -2130,11 +2216,21 @@ const HELPER_HINT: Record<HelperTool, string> = {
   point: t('edit.clickMapPlaceHelperPoint'),
   line: t('edit.clickTwiceDrawHelperLine'),
   extend: t('edit.clickEdgeBuildingHelperLine'),
-  measure: t('edit.clickTwoPointsMeasureDistance'),
+  measure: t('edit.measureHint'),
 }
 const helperTool = ref<HelperTool | null>(null)
 const helperCount = ref(0)
-const coordInput = ref<{ x: string; y: string; error: string } | null>(null)
+/** 輸入坐標放輔助點：當地坐標系統或經緯度（打開時照地圖中心決定當地是哪一個） */
+const coordInput = ref<{ mode: 'local' | 'lonlat'; srid: number; x: string; y: string; error: string } | null>(null)
+/** 地圖中心與那裡的坐標系統選擇（對話窗打開時取一次） */
+function centerLonLat(): [number, number] {
+  const c = map?.getView().getCenter()
+  return c ? (toLonLat(c) as [number, number]) : [120.68, 24.14]
+}
+function crsChoices(): CrsChoices {
+  const [lon, lat] = centerLonLat()
+  return { local: activeSrid(lon, lat), utm: utmChoices(lon, lat) }
+}
 let helperDraw: Draw | undefined
 let helperSnaps: Snap[] = []
 
@@ -2192,13 +2288,15 @@ function startHelper(tool: HelperTool) {
     f.set('helperKind', kind)
     if (kind === 'point') {
       const c = (f.getGeometry() as unknown as { getCoordinates(): Coord }).getCoordinates()
-      const tw = toTwd97(c)
-      notice.value = { text: t('edit.helperPointXYTwd97', { tw: tw[0].toFixed(3), tw2: tw[1].toFixed(3) }), error: false }
+      const srid = activeSridAtMap(c)
+      const at = mapToLocal(c, srid)
+      const [lon, lat] = toLonLat(c)
+      notice.value = { text: t('edit.helperPointAt', { latLon: formatLonLat(lon, lat), crs: sridName(srid), x: at[0].toFixed(3), y: at[1].toFixed(3) }), error: false }
     } else if (kind === 'measure') {
       const [a, b] = (f.getGeometry() as unknown as { getCoordinates(): Coord[] }).getCoordinates()
-      const d = distanceTwd97(a, b)
+      const d = mapDistance(a, b)
       f.set('label', `${d.toFixed(3)} m`)
-      notice.value = { text: t('edit.distanceMTwd97', { d: d.toFixed(3) }), error: false }
+      notice.value = { text: t('edit.distanceM', { d: d.toFixed(3) }), error: false }
     } else {
       notice.value = { text: t('edit.helperLineDrawnWhenEditing'), error: false }
     }
@@ -2241,25 +2339,32 @@ function extendAt(pixel: number[], at: Coord) {
 
 function openCoordInput() {
   stopHelper()
-  coordInput.value = { x: '', y: '', error: '' }
+  coordInput.value = { mode: 'local', srid: crsChoices().local, x: '', y: '', error: '' }
 }
 
 function placeCoordPoint() {
   const c = coordInput.value
   if (!c || !map) return
-  const xy = parseTwd97(c.x, c.y)
-  if ('error' in xy) {
-    c.error = xy.error
-    return
+  let at: Coord
+  let where: string
+  if (c.mode === 'lonlat') {
+    const p = parseLatLon(c.x, c.y)
+    if ('error' in p) return void (c.error = p.error)
+    at = fromLonLat([p.lon, p.lat]) as Coord
+    where = formatLonLat(p.lon, p.lat)
+  } else {
+    const xy = parseLocal(c.x, c.y, c.srid)
+    if ('error' in xy) return void (c.error = xy.error)
+    at = localToMap(xy, c.srid) as Coord
+    where = `${sridName(c.srid)} X ${xy[0]}${t('common.listSep')}Y ${xy[1]}`
   }
-  const at = fromTwd97(xy)
   const f = new OlFeature(new Point(at))
   f.set('helperKind', 'point')
   helpers.source.addFeature(f)
   coordInput.value = null
   map.getView().setCenter(at)
   if ((map.getView().getZoom() ?? 0) < 20) map.getView().setZoom(20)
-  notice.value = { text: t('edit.placedHelperPointXY', { xy: xy[0], xy2: xy[1] }), error: false }
+  notice.value = { text: t('edit.helperPlaced', { where }), error: false }
 }
 
 function clearHelpers() {
@@ -2275,7 +2380,10 @@ type PartTool = 'reshape' | 'add' | 'remove' | 'hole' | 'unhole' | 'reshapePath'
 const PART_TOOLS: PartTool[] = ['reshape', 'add', 'remove', 'hole', 'unhole']
 /** 線的多段（水系線，0047；lineParts.ts） */
 const PATH_TOOLS: PartTool[] = ['reshapePath', 'addPath', 'removePath']
-const PART_LABEL: Record<PartTool, string> = {
+/** 用臨時圖層的形狀改這筆（tempShape.ts）也走 applyParts／applyLines */
+type ApplyTool = PartTool | 'tempReplace' | 'tempReshape'
+const PART_LABEL: Record<ApplyTool, string> = {
+  tempReplace: t('edit.tempShape.replace'), tempReshape: t('edit.tempShape.reshape'),
   reshape: t('edit.redrawPartEdge'), add: t('edit.addPart'), remove: t('edit.deletePart'), hole: t('edit.cutHole'), unhole: t('edit.deleteHole'), reshapePath: t('edit.redrawSection'), addPath: t('edit.addSection'), removePath: t('edit.deleteSection'),
 }
 const PART_HINT: Record<PartTool, string> = {
@@ -2378,7 +2486,7 @@ function partClick(at: Coord) {
 }
 
 /** 換成新的線（一律 MultiLineString，同資料庫）；同 applyParts */
-function applyLines(r: LineResult, tool: PartTool) {
+function applyLines(r: LineResult, tool: ApplyTool) {
   const sel = selection.value
   if (!sel) return
   if ('error' in r) {
@@ -2395,7 +2503,38 @@ function applyLines(r: LineResult, tool: PartTool) {
   }
 }
 
-function applyParts(r: PartResult, tool: PartTool) {
+/** 臨時圖層選到的形狀（地圖坐標）：所有臨時圖層合起來要剛好一個 */
+function pickedTempShape(): { g: { type: string; coordinates: unknown } } | { error: string } {
+  const hits: { g: { type: string; coordinates: unknown } }[] = []
+  for (const tl of temps.value) {
+    for (const f of tl.source.getFeatures()) {
+      const g = f.getGeometry() as Shaped | undefined
+      if (g && tl.selected.has(f.get('__row') as number)) hits.push({ g: { type: g.getType(), coordinates: g.getCoordinates() } })
+    }
+  }
+  if (hits.length !== 1) return { error: t('edit.tempShape.pickOne', { n: hits.length }) }
+  return hits[0]
+}
+
+/** 用臨時圖層的形狀改選取的系統圖徵（決策紀錄第 48 條第 6 節）：放回地圖，按存檔才寫入 */
+function useTempShape(mode: TempShapeMode) {
+  if (!needFeatEdit()) return
+  const g = selection.value?.feature.getGeometry() as Shaped | undefined
+  if (!g) return
+  const picked = pickedTempShape()
+  if ('error' in picked) {
+    notice.value = { text: picked.error, error: true }
+    return
+  }
+  stopPartTool()
+  const tool: ApplyTool = mode === 'replace' ? 'tempReplace' : 'tempReshape'
+  const r = tempToSystem(mode, { type: g.getType(), coordinates: g.getCoordinates() }, picked.g, MODIFY_PX * (map?.getView().getResolution() ?? 1))
+  if ('error' in r) notice.value = { text: r.error, error: true }
+  else if ('parts' in r) applyParts(r.parts, tool)
+  else applyLines(r.lines, tool)
+}
+
+function applyParts(r: PartResult, tool: ApplyTool) {
   const sel = selection.value
   if (!sel) return
   if ('error' in r) {
@@ -3033,18 +3172,26 @@ async function onVectorLoaded(name: string, r: ImportResult, srs: ImportSrs, fil
   temps.value = [...temps.value, ...added]
   // 讀進來的不在畫面裡：移過去看（太大的範圍縮到看得到全部）
   const ext = createEmpty()
+  const center = map.getView().getCenter() ?? [0, 0]
+  let far: number | null = null
   for (const t of added.filter((x) => x.located)) {
     const e = t.source.getExtent()
     if (e) extend(ext, e)
+    const km = e && farKm(e, center)
+    if (km) far = Math.max(far ?? 0, km)
   }
   if (!isEmpty(ext) && !intersects(ext, map.getView().calculateExtent(map.getSize()))) {
     map.getView().fit(ext, { padding: [40, 40, 40, 40], maxZoom: 19, duration: 300 })
   }
-  notice.value = { text: importSummary(name, r), error: false }
+  // 離原本的畫面很遠：照樣載入，提醒看坐標系統（0133；取代「不在臺灣就不載入」）
+  const farText = far ? t('common.semi') + t('edit.vector.farFromView', { km: far.toLocaleString('en-US') }) : ''
+  notice.value = { text: importSummary(name, r) + farText, error: !!far }
+  // 通知列只顯示一行，提醒在後半：直接展開
+  if (far) void nextTick(() => (noticeWide.value = true))
   afterTempChange()
   void offerRestore(name, added)
   // 存過的定位檔（3c3）：照它放上主地圖；查的時候出錯只說明
-  if (saved?.error) notice.value = { text: t('edit.couldNotCheckSavedGeoreference', { r: importSummary(name, r), error: saved.error }), error: false }
+  if (saved?.error) notice.value = { text: t('edit.couldNotCheckSavedGeoreference', { r: importSummary(name, r) + farText, error: saved.error }), error: false }
   else if (saved?.record && added.length) {
     const more = await applySavedVector(added[0].fileId, saved.record)
     const placed = temps.value.some((t) => t.fileId === added[0].fileId && t.located && t.aligned)
@@ -3053,14 +3200,14 @@ async function onVectorLoaded(name: string, r: ImportResult, srs: ImportSrs, fil
 }
 
 // ---------------------------------------------------------------- 空的臨時圖層（使用者 2026-11-25：從零開始建立向量檔）
-// 當成 0 筆、0 個欄位、TWD97 TM2 的檔（vectorImport.ts 的 blankResult）：畫點線面、新增欄位、存在這台瀏覽器、輸出都跟讀入的檔一樣。
+// 當成 0 筆、0 個欄位的檔（vectorImport.ts 的 blankResult；坐標系統記當地坐標系統；內部的平面坐標系統照地圖的位置、接回時照工作檔）：畫點線面、新增欄位、存在這台瀏覽器、輸出都跟讀入的檔一樣。
 // 名稱只在建立時取；接回時從工作檔的鍵拆出代號與名稱（blankKeyOf）
 const blankDialogOpen = ref(false)
 const openBlankShas = computed(() => temps.value.filter((x) => x.blank).map((x) => x.sha256))
-function addBlank(name: string, sha256: string): TempLayer | null {
+function addBlank(name: string, sha256: string, srid: number): TempLayer | null {
   if (!map) return null
   const file: VectorFileInfo = { size: 0, sha256, encoding: BLANK_ENCODING }
-  const [tl] = tempLayersOf(name, blankResult(name), 3826, colorOf(importCount++), file, true)
+  const [tl] = tempLayersOf(name, blankResult(name, srid), crsChoices().local, colorOf(importCount++), file, true)
   labelFromWork(tl)
   map.addLayer(tl.layer)
   map.addLayer(tl.labels)
@@ -3072,7 +3219,7 @@ function addBlank(name: string, sha256: string): TempLayer | null {
 function createBlank(name: string) {
   if (!needTempEdit()) return
   blankDialogOpen.value = false
-  const tl = addBlank(name, newBlankId())
+  const tl = addBlank(name, newBlankId(), planeSridAtMap(map?.getView().getCenter() ?? [0, 0]))
   if (!tl) return
   attr.open(tl.id)
   notice.value = { text: t('edit.blank.created', { name }), error: false }
@@ -3085,7 +3232,7 @@ async function resumeBlank(key: string) {
     notice.value = { text: t('edit.blank.cannotRead'), error: true }
     return
   }
-  const tl = addBlank(b.name, b.sha256)
+  const tl = addBlank(b.name, b.sha256, planeSridOf(rec.srid))
   if (!tl) return
   attr.restore(tl.id, rec, rec.savedAt)
   attr.open(tl.id)
@@ -3312,7 +3459,7 @@ watch(attrHeight, (h) => {
     // 存不了就算了（只是個人偏好）
   }
 })
-const attrDialog = ref<{ kind: 'fields' | 'fill' | 'export'; id: string } | null>(null)
+const attrDialog = ref<{ kind: 'fields' | 'fill' | 'export' | 'import'; id: string } | null>(null)
 const workDialog = ref<{ mode: 'restore'; fileName: string; items: RestoreItem[]; recs: { id: string; rec: WorkRecord }[] } | { mode: 'manage' } | null>(null)
 let attrBox: DragBox | null = null
 /**
@@ -3526,7 +3673,7 @@ async function enterGeoref() {
   const img = refImages.value.find((x) => x.id === selectedTemp.value)
   const tmp = img ? null : temps.value.find((x) => x.id === selectedTemp.value)
   if (!img && !tmp) return
-  if (tmp?.blank) return   // 從零建立的空圖層本來就是 TWD97 TM2，沒有要對位的原檔
+  if (tmp?.blank) return   // 從零建立的空圖層本來就有坐標，沒有要對位的原檔
   const busy = busyReason()
   if (busy) { notice.value = { text: busy, error: true }; return }
   closeOverlap()
@@ -3603,7 +3750,7 @@ function georefStore(img: RefImage): GeorefStore {
     const { cleanPoint, recordFromSaved } = await import('./georefFile')
     const saved = await api.saveGeoref(img.sha256, {
       kind: 'image', fileName: img.title, fileSize: img.size, width: img.width, height: img.height,
-      method: d.method, points: d.points.map(cleanPoint), ...(d.origin ? { origin: d.origin } : {}),
+      method: d.method, srid: d.srid, points: d.points.map(cleanPoint), ...(d.origin ? { origin: d.origin } : {}),
     })
     const r = recordFromSaved(saved)
     if ('error' in r) throw new Error(r.error)
@@ -3616,7 +3763,7 @@ function vectorStore(v: VectorSubject): GeorefStore {
     const { cleanPoint, recordFromSaved } = await import('./georefFile')
     const saved = await api.saveGeoref(v.sha256, {
       kind: 'vector', fileName: v.title, fileSize: v.size, width: null, height: null, vector: v.meta,
-      method: d.method, points: d.points.map(cleanPoint), ...(d.origin ? { origin: d.origin } : {}),
+      method: d.method, srid: d.srid, points: d.points.map(cleanPoint), ...(d.origin ? { origin: d.origin } : {}),
     })
     const r = recordFromSaved(saved)
     if ('error' in r) throw new Error(r.error)
@@ -3635,7 +3782,7 @@ async function lookupGeoref(sha256: string): Promise<GeorefRecord | null> {
 
 // ---------------------------------------------------------------- 輸出對位好的影像（決策紀錄第 35 條「輸出對位好的影像」）
 // 兩個入口：對位側邊欄（目前控制點表的結果，含還沒儲存的）、臨時圖層的影像資訊（主地圖上現在的位置）
-type ExportReq = { title: string; width: number; height: number; transform: { forward: (p: [number, number]) => [number, number]; inverse: (p: [number, number]) => [number, number] }; sourceLabel: string; getSource: () => Promise<SourceImage> }
+type ExportReq = { srid: number; title: string; width: number; height: number; transform: { forward: (p: [number, number]) => [number, number]; inverse: (p: [number, number]) => [number, number] }; sourceLabel: string; getSource: () => Promise<SourceImage> }
 const exportReq = shallowRef<ExportReq | null>(null)
 /** 輸出用的原圖像素：一律從原檔解碼（主地圖上顯示的那張可能是重新壓縮過的 JPG） */
 async function sourceOf(img: RefImage): Promise<SourceImage> {
@@ -3651,7 +3798,7 @@ async function openExportFromSession() {
   const m = s.analysis.value.methodUsed
   const name = m ? methodName(m) : ''
   exportReq.value = {
-    title: im.title, width: im.width, height: im.height, transform: tf,
+    srid: s.srid.value, title: im.title, width: im.width, height: im.height, transform: tf,
     sourceLabel: t('edit.currentResultControlPointTable', { name, n: s.analysis.value.used.length, dirty: s.dirty.value ? t('edit.includingUnsavedChanges') : '' }),
     getSource: () => sourceOf(im),
   }
@@ -3659,9 +3806,10 @@ async function openExportFromSession() {
 async function openExportForImage(id: string) {
   const img = refImages.value.find((x) => x.id === id)
   if (!img || !img.located) return
-  const { checkAlign, fileTransformOf } = await import('./georefApply')
+  const { checkAlign, fileTransformOf, imageSrid } = await import('./georefApply')
   const { methodName } = await import('./georefTable')
-  const fileT = fileTransformOf(img.geoTransform, img.epsg)
+  const srid = imageSrid(img, img.aligned ? img.georef : null) ?? img.georef?.srid ?? 3826
+  const fileT = fileTransformOf(img.geoTransform, img.epsg, srid)
   let transform: ExportReq['transform'] | null = null
   let sourceLabel = ''
   if (img.aligned && img.georef) {
@@ -3675,7 +3823,7 @@ async function openExportForImage(id: string) {
     sourceLabel = t('edit.coordinatesFileEpsg', { world: img.georefFrom === 'world' ? t('edit.worldFile') : t('edit.embeddedFile'), epsg: img.epsg })
   }
   if (!transform) { notice.value = { text: t('edit.imageHasNoPositionYet'), error: true }; return }
-  exportReq.value = { title: img.title, width: img.width, height: img.height, transform, sourceLabel, getSource: () => sourceOf(img) }
+  exportReq.value = { srid, title: img.title, width: img.width, height: img.height, transform, sourceLabel, getSource: () => sourceOf(img) }
 }
 
 // 來源影像與主地圖之間的分隔條（使用者 2026-11-22：「做個可以拖曳的捲簾調整功能」；paneSplit.ts）。
@@ -3758,12 +3906,12 @@ async function applyVectorGeoref(r: Extract<RunResult, { kind: 'vector' }>) {
   const vec = georef.value?.vector
   if (!vec || !map) return
   exitGeoref()   // 先結束對位（還原原本圖層的顯示），再換幾何
-  const aligned = await placeVector(vec.layers.map((l) => l.id), r.forward, r.inverse, r.record)
+  const aligned = await placeVector(vec.layers.map((l) => l.id), r.forward, r.inverse, r.srid, r.record)
   vectorGeorefs.set(vec.id, r.record)
   notice.value = { text: t('edit.georeferencedLayers', { title: vec.title, n: vec.layers.length, aligned }), error: false }
 }
 /** 同一個檔的圖層換成轉換後的幾何、放上主地圖（執行對位、載入時照存過的定位檔，都走這裡）；回對位的說明 */
-async function placeVector(layerIds: string[], forward: (p: [number, number]) => [number, number], inverse: (p: [number, number]) => [number, number], rec: GeorefRecord): Promise<string> {
+async function placeVector(layerIds: string[], forward: (p: [number, number]) => [number, number], inverse: (p: [number, number]) => [number, number], srid: number, rec: GeorefRecord): Promise<string> {
   const m = map!
   const [{ transformedFeatures }, { methodName }] = await Promise.all([import('./georefVector'), import('./georefTable')])
   const ids = new Set(layerIds)
@@ -3772,11 +3920,11 @@ async function placeVector(layerIds: string[], forward: (p: [number, number]) =>
   temps.value = temps.value.map((t) => {
     if (!ids.has(t.id)) return t
     t.source.clear()
-    t.source.addFeatures(transformedFeatures(t, forward))
+    t.source.addFeatures(transformedFeatures(t, forward, srid))
     if (!t.located) { m.addLayer(t.layer); m.addLayer(t.labels) }
     t.layer.setVisible(true)
     // 本地坐標的放上地圖後照一般圖層：顯示、吸附打開
-    return { ...t, located: true, show: true, snap: t.located ? t.snap : true, aligned, forward, inverse }
+    return { ...t, located: true, show: true, snap: t.located ? t.snap : true, aligned, forward, inverse, srid }
   })
   afterTempChange()
   const ext = createEmpty()
@@ -3802,7 +3950,7 @@ async function applySavedVector(fileId: string, saved: GeorefSaved): Promise<str
   const a = analyzeVector(rec.points, sys.value?.['edit.georef_outlier_m'].value ?? 1, v.box)
   if (!a.transform) return t('edit.noTransformationCouldComputedSaved', { countText: a.error ?? a.countText })
   if (a.fold?.folded) return t('edit.savedGeoreferenceFileFoldsOver', { foldNote: a.foldNote })
-  const aligned = await placeVector(layers.map((l) => l.id), a.transform.forward, a.transform.inverse, rec)
+  const aligned = await placeVector(layers.map((l) => l.id), a.transform.forward, a.transform.inverse, rec.srid, rec)
   return t('edit.placedMainMapUsingSaved', { aligned })
 }
 
@@ -4235,6 +4383,8 @@ function onSearchSelect(hit: SearchHit) {
 const pwDialog = ref(false)
 /** 帳號選單的 email（0125） */
 const mailOpen = ref(false)
+const identityOpen = ref(false)
+const localCrsOpen = ref(false)
 /** 登出：編輯頁要登入，回地圖瀏覽（停在同一個畫面）。臨時圖層的屬性編輯先存好 */
 async function logout() {
   attr.flush()
@@ -4278,33 +4428,37 @@ watch(
         <!-- 回到地圖瀏覽：圖示按鈕（使用者 2026-11-24；同瀏覽頁的［地圖編輯］）。順序同瀏覽頁、後台：語言 → 換頁 → 帳號選單（使用者 2026-11-30） -->
         <a :href="`/${viewHash}`" class="inline-flex size-8 items-center justify-center rounded border border-base-content/30 bg-base-100 text-base-content hover:bg-base-content/10"
            :title="t('edit.backMap')" :aria-label="t('edit.backMap')" data-testid="to-browse"><MapIcon :size="17" aria-hidden="true" /></a>
-        <AccountMenu v-if="user" :user="{ displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending }" can-email @email="mailOpen = true" :georef-files="layerPerms.tempUse"
+        <AccountMenu v-if="user" :user="{ displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending }" can-email can-identity @identity="identityOpen = true" can-local-crs @email="mailOpen = true" @local-crs="localCrsOpen = true" :georef-files="layerPerms.tempUse"
                      @georef-files="georefFilesOpen = true" @change="pwDialog = true" @logout="logout" />
         <SiteLinks />
       </div>
     </header>
 
     <LoginDialog v-if="pwDialog" mode="change" @close="pwDialog = false" @done="pwDialog = false" />
+    <IdentityDialog v-if="identityOpen" @close="identityOpen = false" />
     <AccountMailDialog v-if="mailOpen" mode="email" @close="mailOpen = false" @done="mailOpen = false" @login="mailOpen = false" />
+    <LocalCrsDialog v-if="localCrsOpen" :center="centerLonLat()" @close="localCrsOpen = false" />
     <AddFeatureDialog v-if="addOpen" :groups="addGroups" :can-add="!tooFar && !!sys" :shown="addShown" :choices="addChoicesOrNull" :preset="addPreset"
                       @close="addOpen = false" @draw="addFromDialog" @bare="addBareFromDialog" />
     <GeorefExportDialog v-if="exportReq" v-bind="exportReq" @close="exportReq = null" />
-    <RefImageDialog v-if="imageDialogOpen" :lookup="lookupGeoref" @close="imageDialogOpen = false" @loaded="onImageLoaded" />
+    <RefImageDialog v-if="imageDialogOpen" :crs="crsChoices()" :lookup="lookupGeoref" @close="imageDialogOpen = false" @loaded="onImageLoaded" />
     <GeorefFilesDialog v-if="georefFilesOpen" :load="loadAllGeorefs" :remove="canTempEdit ? api.deleteGeoref : undefined" :loaded-shas="loadedShas"
                        :keep="options?.settings?.['edit.georef_keep']?.value ?? null" @close="georefFilesOpen = false" />
     <AttrFieldsDialog v-if="attrDialog?.kind === 'fields'" :ctl="attr" :id="attrDialog.id" :title="tempTitle(attrDialog.id)" @close="attrDialog = null" />
     <AttrFillDialog v-if="attrDialog?.kind === 'fill'" :ctl="attr" :id="attrDialog.id" @close="attrDialog = null"
                     @done="(n) => (notice = { text: t('edit.attr.filled', { n }), error: false })" />
-    <FeatureExportDialog v-if="featureExportReq" :scope="featureExportReq.scope" :cond="featureExportReq.cond" :bbox="featureExportReq.bbox"
+    <FeatureExportDialog v-if="featureExportReq" :crs="crsChoices()" :scope="featureExportReq.scope" :cond="featureExportReq.cond" :bbox="featureExportReq.bbox"
                          :layers="featureExportReq.layers" :extra-names="extraLayerNames" :counter="api.featureExportCount" :exporter="api.featureExport"
                          @close="featureExportReq = null" @done="(text) => (notice = { text, error: false })" />
-    <VectorExportDialog v-if="attrDialog?.kind === 'export'" :ctl="attr" :temps="temps" :initial-id="attrDialog.id" :exporter="api.exportVector"
+    <FeatureImportDialog v-if="attrDialog?.kind === 'import'" :temps="temps" :ctl="attr" :initial-id="attrDialog.id" :options="options" :api="importApi"
+                         :me="user?.username ?? ''" @close="attrDialog = null" @done="(text) => { notice = { text, error: false }; reloadAfterImport() }" />
+    <VectorExportDialog v-if="attrDialog?.kind === 'export'" :crs="crsChoices()" :ctl="attr" :temps="temps" :initial-id="attrDialog.id" :exporter="api.exportVector"
                         @close="attrDialog = null" @done="(text) => (notice = { text, error: false })" />
     <WorkStoreDialog v-if="workDialog" :mode="workDialog.mode" :items="workDialog.mode === 'restore' ? workDialog.items : undefined"
                      :file-name="workDialog.mode === 'restore' ? workDialog.fileName : undefined"
                      @close="workDialog = null" @continue="restoreWork(true)" @restart="restoreWork(false)" @manage="workDialog = { mode: 'manage' }" />
-    <BlankLayerDialog v-if="blankDialogOpen" :open-shas="openBlankShas" @close="blankDialogOpen = false" @create="createBlank" @resume="resumeBlank" />
-    <VectorImportDialog v-if="vectorDialogOpen" :importer="api.importVector" :lookup="(sha) => api.georef(sha, 'vector')" @close="vectorDialogOpen = false" @loaded="onVectorLoaded" />
+    <BlankLayerDialog v-if="blankDialogOpen" :crs-name="sridLabel(crsChoices().local)" :open-shas="openBlankShas" @close="blankDialogOpen = false" @create="createBlank" @resume="resumeBlank" />
+    <VectorImportDialog v-if="vectorDialogOpen" :crs="crsChoices()" :importer="api.importVector" :lookup="(sha) => api.georef(sha, 'vector')" @close="vectorDialogOpen = false" @loaded="onVectorLoaded" />
 
     <main class="flex min-h-0 flex-1">
       <!-- 左側：圖層清單（使用者 2026-10-18，參考 ArcGIS、QGIS；可收合） -->
@@ -4312,12 +4466,12 @@ watch(
            清單一律留捲軸的位置（scrollbar-gutter）。實測 17rem 時「範圍與區塊」會折成兩行、16.5rem 以下「主要圖層」標題那一行會折。原本 23rem 是因為表頭「勾選框＋顯示／選取／吸附」排在同一行（2026-11-22） -->
       <!-- 2026-11-23：aside 不捲，捲動在 LayerList 裡的圖層清單（上方功能按鈕固定） -->
       <aside v-if="leftOpen" v-show="!georef" class="flex w-[17.5rem] shrink-0 flex-col overflow-hidden border-e border-base-content/15 bg-base-100" :aria-label="t('browse.layers')">
-        <LayerList :perms="layerPerms" v-model="prefs" v-model:show-inactive="showInactive" :temps="tempRows"
+        <LayerList :perms="layerPerms" :basemap-auto="shownBasemap !== prefs.basemapKey" v-model="prefs" v-model:show-inactive="showInactive" :temps="tempRows"
                    :extra-groups="extraGroups" :images="imageRows" :selected-temp="selectedTemp"
                    @close="leftOpen = false" @temp-update="updateTemp" @temp-remove="removeTemp" @temp-zoom="zoomToTemp"
                    @load-image="imageDialogOpen = true" @image-update="updateImage" @image-remove="removeImage" @image-zoom="zoomToImage"
                    @load-vector="vectorDialogOpen = true" @new-blank="blankDialogOpen = true" @temp-select="selectTemp" @georef="enterGeoref" @image-export="openExportForImage"
-                   :table-open="attr.state.tabs" @temp-table="(id) => attr.open(id)" @temp-export="(id) => (attrDialog = { kind: 'export', id })"
+                   :table-open="attr.state.tabs" @temp-table="(id) => attr.open(id)" @temp-export="(id) => (attrDialog = { kind: 'export', id })" @temp-import="(id) => (attrDialog = { kind: 'import', id })"
                    :label-fields="labelFields" @temp-label="setTempLabel"
                    :map-mode="mapMode" @map-mode="(m) => (mapMode = m)" @export-view="openFeatureExport('view')"
                    :editing-temp="tempEdit.state.target" :tracing="tracing" :trace-transparency="traceTransparency" :edit-overlay="editOverlayOn"
@@ -4344,7 +4498,7 @@ watch(
         <MapView
           v-else ref="mapView" :marker="false" :map-style="mapStyle" :visible="visible" :extra-visible="extraVisible" :opacity="tileOpacityNow" :basemap="basemap" :zoom="EDIT_MIN_ZOOM" :min-initial-zoom="EDIT_MIN_ZOOM" :max-zoom="EDIT_MAX_ZOOM"
           :sensitive="can(user, 'view_r')"
-          @zoom="(z) => (zoom = z)" @view="(h) => { viewHash = h; closeOverlap(); mapFilter.moved() }"
+          @zoom="(z) => (zoom = z)" @view="(h) => { viewHash = h; closeOverlap(); mapFilter.moved() }" @basemap-shown="(k) => (shownBasemap = k)"
         />
         <FilterPanel v-if="filterMounted && mapStyle" v-show="filterOpen" ref="filterPanel" v-model:map-only="mapFilter.mapOnly.value"
                      class="absolute top-2 left-12 z-20 max-h-[calc(100%-1rem)] w-80 max-w-[calc(100%-4rem)]"
@@ -4368,17 +4522,27 @@ watch(
                 data-testid="layers-open" @click="leftOpen = true">{{ t('edit.layers') }}</button>
         <button v-if="!rightOpen && !georef" type="button" class="absolute top-2 right-2 z-10 rounded border border-base-content/30 bg-base-100 px-2 py-1 text-sm shadow"
                 data-testid="panel-open" @click="rightOpen = true">{{ t('edit.edit') }}</button>
-        <p v-if="tooFar && mapStyle" class="absolute top-3 left-14 z-10 rounded border border-base-content/20 bg-base-100 px-2 py-1 text-sm shadow" role="status">
+        <!-- 地圖左上的提示排成一欄；上方有通知時往下讓，否則會被蓋住 -->
+        <div class="pointer-events-none absolute left-14 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-1" :class="notice ? 'top-14' : 'top-3'">
+        <p v-if="tooFar && mapStyle" class="rounded border border-base-content/20 bg-base-100 px-2 py-1 text-sm shadow" role="status">
           {{ t('edit.zoomLevelMoreEditNow', { EDIT_MIN_ZOOM, zoom: zoom.toFixed(1) }) }}
         </p>
-        <p v-if="pick" class="absolute top-12 left-14 z-10 rounded border border-warning bg-base-100 px-2 py-1 text-sm shadow" role="status">{{ PICK_HINT[pick] }}</p>
+        <p v-else-if="tooMany.length" class="rounded border border-warning bg-base-100 px-2 py-1 text-sm shadow" role="status" data-testid="too-many">
+          {{ t('edit.tooManyShapes', { layers: tooMany.map((x) => t('edit.tooManyLayer', { layer: tooManyName(x.layer), total: x.total.toLocaleString() })).join(t('common.listSep')) }) }}
+        </p>
+        <p v-if="pick" class="rounded border border-warning bg-base-100 px-2 py-1 text-sm shadow" role="status">{{ PICK_HINT[pick] }}</p>
+        <p v-if="reviewConflict" class="rounded border border-error bg-base-100 px-2 py-1 text-sm shadow" role="alert" data-testid="review-conflict-map">
+          {{ t('edit.review.conflictMap') }}
+          <button type="button" class="pointer-events-auto ms-1 underline" data-testid="review-conflict-open" @click="openReviewTab">{{ t('edit.review.conflictOpen') }}</button>
+        </p>
+        </div>
         <!-- 移動、複製時游標旁的輸入框（使用者 2026-11-24：仿 AutoCAD 的動態輸入；dynInput.ts）：直接打數字就出現在這裡，Enter 確定、Esc 清掉 -->
         <div v-if="tempEdit.dynActive() && tempEdit.state.dyn.shown" class="pointer-events-none absolute z-30"
              :style="{ left: `${tempEdit.state.dyn.x + 18}px`, top: `${tempEdit.state.dyn.y + 18}px` }" data-testid="dyn-box">
           <div class="pointer-events-auto flex flex-col gap-0.5 rounded border border-base-content/30 bg-base-100 px-1.5 py-1 text-xs text-base-content shadow">
-            <span class="text-base-content/75">{{ tempEdit.state.base ? t('edit.dyn.promptDest') : t('edit.dyn.promptBase') }}</span>
+            <span class="text-base-content/75">{{ tempEdit.state.base ? t('edit.dyn.promptDest') : t('edit.dyn.promptBaseCrs', { crs: tempEdit.crsName() }) }}</span>
             <input ref="dynInputEl" v-model="tempEdit.state.dyn.text" class="input input-xs w-44 font-mono" :class="tempEdit.state.dyn.error ? 'input-error' : ''"
-                   inputmode="decimal" autocomplete="off" :aria-label="tempEdit.state.base ? t('edit.dyn.promptDest') : t('edit.dyn.promptBase')" data-testid="dyn-input"
+                   inputmode="decimal" autocomplete="off" :aria-label="tempEdit.state.base ? t('edit.dyn.promptDest') : t('edit.dyn.promptBaseCrs', { crs: tempEdit.crsName() })" data-testid="dyn-input"
                    @keydown.enter.prevent="onDynEnter" @keydown.esc.prevent="onDynEsc" />
             <span v-if="tempEdit.state.dyn.error" class="text-error" role="alert" data-testid="dyn-error">{{ tempEdit.state.dyn.error }}</span>
           </div>
@@ -4396,13 +4560,17 @@ watch(
         </div>
 
         <!-- 對話框（輸入坐標、主體歇業、合併）蓋在地圖上 -->
-        <!-- 輸入 TWD97 坐標放輔助點 -->
+        <!-- 輸入坐標放輔助點：當地坐標系統或經緯度 -->
         <div v-if="coordInput" class="absolute inset-0 z-30 flex items-center justify-center bg-base-content/30 p-4" role="dialog" :aria-label="t('edit.enterCoordinates')">
           <form class="w-full max-w-sm rounded-lg border border-base-content/20 bg-base-100 p-4 text-sm shadow-lg" data-testid="coord-dialog" @submit.prevent="placeCoordPoint">
-            <h2 class="mb-2 font-semibold">{{ t('edit.enterTwd97CoordinatesPlaceHelper') }}</h2>
-            <p class="mb-2 text-base-content/70">{{ t('edit.twd97Tm2Epsg3826Coordinates') }}</p>
-            <label class="mb-2 flex items-center gap-2">{{ t('edit.xEast') }}<input v-model="coordInput.x" class="input input-sm flex-1" inputmode="decimal" placeholder="217900.123" data-testid="coord-x" /></label>
-            <label class="mb-2 flex items-center gap-2">{{ t('edit.yNorth') }}<input v-model="coordInput.y" class="input input-sm flex-1" inputmode="decimal" placeholder="2670750.456" data-testid="coord-y" /></label>
+            <h2 class="mb-2 font-semibold">{{ t('edit.coordTitle') }}</h2>
+            <div class="mb-2 flex flex-wrap gap-x-4 gap-y-1">
+              <label class="flex items-center gap-1.5"><input v-model="coordInput.mode" type="radio" value="local" class="radio radio-xs" data-testid="coord-local" @change="coordInput.error = ''" />{{ sridLabel(coordInput.srid) }}</label>
+              <label class="flex items-center gap-1.5"><input v-model="coordInput.mode" type="radio" value="lonlat" class="radio radio-xs" data-testid="coord-lonlat" @change="coordInput.error = ''" />{{ t('mapMenu.latLon') }}</label>
+            </div>
+            <p class="mb-2 text-base-content/70">{{ coordInput.mode === 'local' ? t('edit.coordHintLocal', { crs: sridName(coordInput.srid) }) : t('edit.coordHintLonLat') }}</p>
+            <label class="mb-2 flex items-center gap-2">{{ coordInput.mode === 'local' ? t('edit.xEast') : t('localCrs.lat') }}<input v-model="coordInput.x" class="input input-sm flex-1" inputmode="decimal" :placeholder="coordInput.mode === 'lonlat' ? '24.12345678' : coordInput.srid > 32600 ? '265781.730' : '217900.123'" data-testid="coord-x" /></label>
+            <label class="mb-2 flex items-center gap-2">{{ coordInput.mode === 'local' ? t('edit.yNorth') : t('localCrs.lon') }}<input v-model="coordInput.y" class="input input-sm flex-1" inputmode="decimal" :placeholder="coordInput.mode === 'lonlat' ? '120.68765432' : '2670750.456'" data-testid="coord-y" /></label>
             <p v-if="coordInput.error" class="mb-2 text-error" role="alert">{{ coordInput.error }}</p>
             <div class="flex justify-end gap-2">
               <button type="button" class="rounded border border-base-content/30 bg-base-100 px-3 py-1" @click="coordInput = null">{{ t('common.cancel') }}</button>
@@ -4483,12 +4651,12 @@ watch(
           </div>
           <div class="flex border-b border-base-content/20" role="tablist" :aria-label="t('edit.editingPanel')">
             <button
-              v-for="tab in PANEL_TABS" :key="tab.key" type="button" role="tab" :aria-selected="rightTab === tab.key" :data-testid="`tab-${tab.key}`"
+              v-for="tab in panelTabs" :key="tab.key" type="button" role="tab" :aria-selected="rightTab === tab.key" :data-testid="`tab-${tab.key}`"
               class="-mb-px border-b-2 px-3 py-1.5"
               :class="rightTab === tab.key ? 'border-base-content font-semibold text-base-content' : 'border-transparent text-base-content/70 hover:text-base-content'"
               @click="rightTab = tab.key"
             >
-              {{ tab.title }}{{ tab.key === 'helpers' && helperCount ? t('common.paren', { text: helperCount }) : '' }}
+              {{ tab.title }}{{ tab.key === 'helpers' && helperCount ? t('common.paren', { text: helperCount }) : tab.key === 'review' && reviewCount ? t('common.paren', { text: reviewCount }) : '' }}
             </button>
           </div>
         </div>
@@ -4702,6 +4870,17 @@ watch(
               >
                 {{ PART_LABEL[t] }}
               </button>
+              <!-- 用臨時圖層的形狀改這筆（決策紀錄第 48 條第 6 節）：先在臨時圖層選一個形狀 -->
+              <template v-if="temps.length">
+                <span class="basis-full text-base-content/70">{{ t('edit.tempShape.title') }}</span>
+                <button
+                  v-for="m in (['replace', 'reshape'] as const)" :key="m" type="button"
+                  class="rounded border border-base-content/30 bg-base-100 px-2 py-1 text-base-content"
+                  :data-testid="`temp-shape-${m}`" @click="useTempShape(m)"
+                >
+                  {{ PART_LABEL[m === 'replace' ? 'tempReplace' : 'tempReshape'] }}
+                </button>
+              </template>
             </div>
 
             </template>
@@ -4742,8 +4921,17 @@ watch(
           </div>
         </section>
 
+        <!-- 審查流程 R3：一直掛著（聽存檔事件、維持疊圖與頁籤上的數字），只是切到這個頁籤才看得到 -->
+        <section v-show="rightTab === 'review'" role="tabpanel" :aria-label="t('edit.review.tab')" data-testid="sec-review">
+          <ReviewPanel
+            v-if="user" ref="reviewPanel" :api="api" :options="options" :can-feat-edit="canFeatEdit" :can-review="canReview" :active="rightTab === 'review'"
+            @overlay="setReviewOverlay" @locate="reviewLocate" @count="(n) => (reviewCount = n)" @enabled="(on) => (reviewEnabled = on)" @approved="reloadAfterImport"
+            @conflict="(c) => (reviewConflict = c)" @removed="onReviewRemoved"
+          />
+        </section>
+
         <section v-show="rightTab === 'helpers'" role="tabpanel" :aria-label="t('edit.helperTools')" data-testid="sec-helpers">
-          <!-- 只在這次編輯，不存檔（使用者決定）：輔助點、輔助線、延長邊、輸入 TWD97 坐標、量距離 -->
+          <!-- 只在這次編輯，不存檔（使用者決定）：輔助點、輔助線、延長邊、輸入坐標、量距離 -->
           <div class="flex flex-wrap items-center gap-2" data-testid="helper-bar">
             <button
               v-for="ht in (['point', 'line', 'extend', 'measure'] as const)" :key="ht" type="button" class="rounded border px-2 py-0.5" :disabled="tooFar || !sys || !canHelpers"

@@ -44,6 +44,18 @@ describe('屬性表的控制（決策紀錄第 43 條）', () => {
     expect([c.state.tabs, c.state.active, temps[1].selected.size]).toEqual([['a'], 'a', 0])
   })
 
+  it('存工作檔時記平面坐標系統，接回時換到圖層現在的（F2）', async () => {
+    const c = make()
+    temps[0].planeSrid = 32654
+    c.changeGeom('a', { geoms: [{ row: 0, geom: { type: 'Point', coordinates: [388000, 3949000] } }] })
+    await c.persist('a')
+    expect(saved[0].srid).toBe(32654)
+    temps[1].planeSrid = 3826
+    c.restore('b', { fields: c.workOf('b')!.fields, cells: [], nextKey: 0, geoms: [[0, { type: 'Point', coordinates: [265781.7303683, 2669820.8834153] }]], srid: 32651 }, 'x')
+    const p = c.workOf('b')!.geom(0)!.coordinates as number[]
+    expect(Math.hypot(p[0] - 219042.30979, p[1] - 2668729.34082)).toBeLessThan(1e-4)
+  })
+
   it('選取：set 只選這些、add 加、toggle 有的拿掉沒有的加、remove 拿掉；每次都讓地圖重畫；focus 給表格捲過去', () => {
     const c = make()
     const sel = temps[0].selected

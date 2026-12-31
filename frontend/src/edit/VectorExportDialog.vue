@@ -4,13 +4,15 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/shared/i18n'
 import type { AttrCtl } from './attrCtl'
+import { planeCoversMap, sridLabel, sridName } from '@/shared/map/localCoord'
+import { fileSrsOptions, geojsonPlanes, type CrsChoices } from './crsOptions'
 import type { TempLayer } from './vectorImport'
 import {
   byteLengthOf, exportLayerOf, exportRows, layerOutName, outputExt, safeName, shpNameProblems, shpNames, splitByFamily, textWidths, uniqueNames,
   type ExportEncoding, type ExportFormat, type ExportLayer, type ExportRequest, type ExportSrs, type ShpName,
 } from './vectorExport'
 
-const props = defineProps<{ ctl: AttrCtl; temps: TempLayer[]; initialId: string; exporter: (req: ExportRequest) => Promise<{ blob: Blob; warnings: string[] }> }>()
+const props = defineProps<{ crs: CrsChoices; ctl: AttrCtl; temps: TempLayer[]; initialId: string; exporter: (req: ExportRequest) => Promise<{ blob: Blob; warnings: string[] }> }>()
 const emit = defineEmits<{ close: []; done: [text: string] }>()
 
 /** 一次送的上限（nginx 與後端都是 50 MB，留一點空間） */
@@ -20,8 +22,8 @@ const format = ref<ExportFormat>('shp')
 const initial = props.temps.find((x) => x.id === props.initialId)
 const scope = ref<'all' | 'selected'>(initial?.selected.size ? 'selected' : 'all')
 const checked = ref<Set<string>>(new Set(initial ? [initial.id] : []))
-const srs = ref<ExportSrs>(3826)
-const geojsonSrs = ref<4326 | 3826>(4326)
+const srs = ref<ExportSrs>(props.crs.local)
+const geojsonSrs = ref<ExportSrs>(4326)
 const encoding = ref<ExportEncoding>('utf8')
 /** Shapefile 欄位的輸出名稱（「臨時圖層 id:欄位代號」→ 名稱） */
 const overrides = ref<Record<string, string>>({})
@@ -29,11 +31,7 @@ const busy = ref(false)
 const error = ref('')
 
 const SUFFIX = computed(() => ({ point: t('edit.vexport.suffixPoint'), line: t('edit.vexport.suffixLine'), polygon: t('edit.vexport.suffixPolygon') }))
-const SRS_LIST: { value: ExportSrs; label: string }[] = [
-  { value: 3826, label: 'TWD97 TM2' + t('common.paren', { text: 'EPSG:3826' }) },
-  { value: 4326, label: t('edit.vexport.srs4326') },
-  { value: 3828, label: 'TWD67 TM2' + t('common.paren', { text: 'EPSG:3828' }) },
-]
+const SRS_LIST = fileSrsOptions(props.crs)
 
 const single = (tl: TempLayer) => props.temps.filter((x) => x.fileId === tl.fileId).length === 1
 /** 要輸出的列：選到的或全部；刪除的（V2，只標記）不輸出 */
@@ -115,6 +113,7 @@ const outName = computed(() => safeName(fileName.value.trim() || defaultName.val
 /** 要送後端的內容 */
 function buildRequest(): { req: ExportRequest; skipped: number } {
   const enc = format.value === 'shp' ? encoding.value : 'utf8'
+  const outSrs: ExportSrs = format.value === 'geojson' ? geojsonSrs.value : srs.value
   let layers: ExportLayer[] = []
   let skipped = 0
   for (const i of chosen.value) {
@@ -124,7 +123,7 @@ function buildRequest(): { req: ExportRequest; skipped: number } {
     if (format.value === 'shp') for (const n of names.value[i.tl.id] ?? []) nm[n.key] = n.out
     const layer = exportLayerOf({
       name: layerOutName(i.tl.fileName, i.tl.layerName, single(i.tl)), work: w, plane: i.tl.plane, rows: i.rows,
-      located: i.tl.located, forward: i.tl.forward, names: nm, widths: textWidths(w, i.rows, format.value).widths,
+      located: i.tl.located, forward: i.tl.forward, srid: i.tl.srid, outSrs, names: nm, widths: textWidths(w, i.rows, format.value).widths,
     })
     if (format.value === 'shp') {
       const sp = splitByFamily(layer, SUFFIX.value)
@@ -133,14 +132,31 @@ function buildRequest(): { req: ExportRequest; skipped: number } {
     } else layers.push(layer)
   }
   layers = uniqueNames(layers)
-  const outSrs: ExportSrs = format.value === 'geojson' ? geojsonSrs.value : srs.value
   return { req: { format: format.value, srs: outSrs, encoding: enc, name: outName.value, layers }, skipped }
+}
+
+/** 選的坐標系統用不到資料所在的地方（例如東京的資料選 TWD97 TM2）：回說明；可以就 null */
+function crsMisfit(): string | null {
+  const out: ExportSrs = format.value === 'geojson' ? geojsonSrs.value : srs.value
+  if (out === 4326) return null
+  for (const i of chosen.value) {
+    if (!i.tl.located || out === i.tl.srid) continue
+    const want = new Set(i.rows)
+    const bad = i.tl.source.getFeatures().some((f) => {
+      const e = want.has(f.get('__row') as number) ? f.getGeometry()?.getExtent() : undefined
+      return !!e && ![[e[0], e[1]], [e[2], e[3]]].every((c) => planeCoversMap(out === 3828 ? 3826 : out, c))
+    })
+    if (bad) return t('edit.vexport.crsMisfit', { title: i.tl.title, crs: sridLabel(out) })
+  }
+  return null
 }
 
 const canExport = computed(() => !busy.value && total.value > 0 && !nameProblems.value.length)
 async function doExport() {
   if (!canExport.value) return
   error.value = ''
+  const far = crsMisfit()
+  if (far) return void (error.value = far)
   const { req, skipped } = buildRequest()
   if (!req.layers.length) return void (error.value = t('edit.vexport.nothing'))
   const body = JSON.stringify(req)
@@ -235,7 +251,7 @@ async function doExport() {
             <fieldset v-else class="flex flex-col gap-1">
               <legend class="mb-1 font-semibold">{{ t('edit.vexport.srs') }}</legend>
               <label class="flex items-center gap-1.5"><input v-model.number="geojsonSrs" type="radio" :value="4326" class="radio radio-xs" />{{ t('edit.vexport.geojson4326') }}</label>
-              <label class="flex items-center gap-1.5"><input v-model.number="geojsonSrs" type="radio" :value="3826" class="radio radio-xs" data-testid="vexport-geojson-tm2" />{{ t('edit.vexport.geojson3826') }}</label>
+              <label v-for="n in geojsonPlanes(crs)" :key="n" class="flex items-center gap-1.5"><input v-model.number="geojsonSrs" type="radio" :value="n" class="radio radio-xs" :data-testid="`vexport-geojson-${n}`" />{{ t('edit.vexport.geojsonPlane', { crs: sridName(n) }) }}</label>
             </fieldset>
             <fieldset v-if="format === 'shp'" class="flex flex-col gap-1">
               <legend class="mb-1 font-semibold">{{ t('edit.vexport.encoding') }}</legend>

@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 
 const NAS = process.argv[2] || 'http://127.0.0.1:8088'   // 轉送目標（NAS 的 nginx）由第一個參數指定（.claude/launch.json）
 const PORT = 8099
+let maxShapes = 5000
 const log = []
 
 const sq = (lon, lat, d = 0.0002) => ({
@@ -196,6 +197,10 @@ const gfeatRow = (f) => ({ ...f, nShapes: [...db.gshape.values()].filter((g) => 
 const conflict = (res, what, cur, base) => send(res, 409, { message: `${what}已被其他人修改（目前版本 ${cur}，你編輯的是版本 ${base}），請重新載入後再編輯` })
 let nextGeneric = 9850
 let nextGeom = 9700
+/** 整批匯入的批次（0135） */
+const importBatches = new Map()
+/** 0136：匯入過的外部識別碼（種類|識別碼 → 圖徵）：再匯入時算更新 */
+const importedExt = new Map()
 // 沒有幾何的圖徵（0070、0071；0078 起走通用編輯，在 gfeat 裡 noGeom＝true）：9301 冒煙大道，冒煙門市（9001）歸屬於它
 db.gfeat.set(9301, { id: 9301, name: '冒煙大道', shortName: null, typeCode: 'LMK.LIFE.DEPT', extraTypes: [], mainCode: 'LMK', status: 'active', noGeom: true,
   existFrom: null, existFromPrec: null, existTo: null, existToPrec: null, shapeZoom: null, generic: true, nMembers: 0, endStatus: 'inactive',
@@ -348,7 +353,7 @@ const expandPerms = (ps) => {
   const s = new Set(ps)
   for (const p of ps) if (p.endsWith('_r')) s.add(p.slice(0, -2))
   if (s.has('edit_r')) s.add('feat_edit')
-  for (const p of [...s]) if (EDIT_FOUR.includes(p)) s.add('edit')
+  for (const p of [...s]) if (EDIT_FOUR.includes(p) || p === 'review') s.add('edit')   // 0138：審查者也能進編輯頁
   for (const p of [...s]) if ([...EDIT_FOUR, 'review', 'admin', 'gis'].includes(p)) s.add('view')
   for (const p of [...s]) if (['edit_r', 'review_r', 'admin_r', 'gis_r'].includes(p)) s.add('view_r')
   return [...ALL_PERMS, 'edit'].filter((p) => s.has(p))
@@ -371,6 +376,10 @@ const MOCK_ME = {
   featedit: { displayName: '測試只編輯系統', groups: ['editor'], permissions: expandPerms(['feat_edit']) },
   // 0125：還沒填 email（?r=noemail）——登入後要先填
   noemail: { displayName: '測試沒填信箱', groups: ['viewer'], permissions: expandPerms(['view']) },
+  // 0142：用 Google 建立的（沒有密碼）
+  gnew: { displayName: '測試 Google', groups: ['viewer'], permissions: expandPerms(['view']) },
+  // 0138：只有審查（?r=reviewer）——進得了編輯頁、系統圖徵唯讀、看得到待審清單
+  reviewer: { displayName: '測試審查者', groups: ['viewer'], permissions: expandPerms(['review']) },
 }
 const mockUsers = [
   { id: 1, username: 'mock.admin', displayName: '測試管理者', groups: [4], email: 'mock.admin@example.com', emailPending: null },
@@ -458,6 +467,47 @@ const emailOf = (role) => (mockEmail[role] ??= role === 'noemail' ? { email: nul
 function mockSend(kind, to, subject, link, refId = null) {
   mockMail.box.unshift({ at: new Date().toISOString(), kind, to, subject, link })
   mockMail.log.unshift({ id: mockMail.log.length + 1, kind, refId, ok: true, error: null, sentAt: new Date().toISOString() })
+}
+/** Google 登入（0141）：只模擬回應形狀。/__google?on=1 打開；credential 是任意文字、密碼 mock-password 才對；綁定記在記憶體 */
+// 0142：&signup=1 打開「用 Google 建立帳號」；建好變成角色 gnew（檢視者、沒有密碼）
+const mockGoogle = { on: false, signup: false, bound: {} }
+async function googleRoute(req, res, u) {
+  const p = u.pathname
+  if (p === '/__google') { mockGoogle.on = u.searchParams.get('on') === '1'; mockGoogle.signup = u.searchParams.get('signup') === '1'; return send(res, 200, mockGoogle) }
+  const list = () => ({ hasPassword: mockRole !== 'gnew', identities: mockGoogle.bound[mockRole] ? [{ provider: 'google', email: mockGoogle.bound[mockRole], linkedAt: new Date().toISOString() }] : [] })
+  if (p === '/api/auth/google') return send(res, 200, mockGoogle.on ? { enabled: true, clientId: 'mock-client', nonce: 'mock-nonce' } : { enabled: false })
+  if (p === '/api/auth/google/login') {
+    await readBody(req)
+    const role = Object.keys(mockGoogle.bound)[0]
+    if (!role && mockGoogle.signup) return send(res, 403, { message: '這個 Google 帳號還沒有對應的帳號', signup: { username: 'mock.google', displayName: '測試 Google', email: 'mock.google@example.com' } })
+    if (!role) return send(res, 403, { message: '這個 Google 帳號不能登入：請先用帳號密碼登入，再從帳號選單的「登入方式」綁定' })
+    mockRole = role
+    const g = MOCK_ME[role]
+    return send(res, 200, { user: { username: `mock.${role}`, displayName: g.displayName, permissions: g.permissions, groups: [], mustChangePassword: false, mustSetEmail: false } })
+  }
+  if (p === '/api/auth/google/signup') {
+    const b = await readBody(req)
+    if (!mockGoogle.signup) return send(res, 400, { message: '目前沒有開放用 Google 建立帳號' })
+    if (b.username === 'admin') return send(res, 409, { message: '這個帳號名稱已有人使用' })
+    mockRole = 'gnew'
+    mockGoogle.bound.gnew = 'mock.google@example.com'
+    const g = MOCK_ME.gnew
+    return send(res, 201, { user: { username: b.username, displayName: b.displayName, permissions: g.permissions, groups: [], mustChangePassword: false, mustSetEmail: false }, emailSent: false })
+  }
+  if (p === '/api/auth/identities' || p === '/api/auth/google/link') {
+    if (mockRole === 'guest') return send(res, 401, { message: '尚未登入' })
+    if (req.method === 'POST') {
+      const b = await readBody(req)
+      if (b.password !== 'mock-password') return send(res, 400, { message: '目前的密碼不正確；連續失敗多次時請稍候 15 分鐘再試' })
+      mockGoogle.bound[mockRole] = 'mock.google@example.com'
+      mockSend('identity_linked', emailOf(mockRole).email, '[fGIS] 你的帳號綁定了 Google 登入', mockMail.linkOrigin)
+    } else if (req.method === 'DELETE') {
+      if (!mockGoogle.bound[mockRole]) return send(res, 404, { message: '沒有綁定這種登入方式' })
+      delete mockGoogle.bound[mockRole]
+    }
+    return send(res, 200, list())
+  }
+  return false
 }
 async function mailRoute(req, res, u) {
   const p = u.pathname
@@ -660,6 +710,7 @@ async function accountRoute(req, res, u) {
   return send(res, 404, { message: '找不到' })
 }
 let mockLocale = null
+let mockLocalSrid = null
 const LOCALE_RE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/
 function checkLanguage(code, messages, enRef) {
   const keys = Object.keys(CATALOG.keys)
@@ -715,6 +766,15 @@ async function i18nRoute(req, res, u) {
     const l = langs.get(decodeURIComponent(mm[1]))
     if (!l) return send(res, 404, { message: '沒有這個語言' })
     return send(res, 200, { code: l.code, messages: Object.fromEntries(Object.entries(l.messages).filter(([, v]) => v.text !== '').map(([k, v]) => [k, v.text])) })
+  }
+  if (u.pathname === '/api/auth/local-crs' && req.method === 'PUT') {
+    const b = await readBody(req)
+    log.push({ method: 'PUT', path: u.pathname, body: b })
+    const ok = b.srid === null || b.srid === 3826 || b.srid === 3828 || (b.srid >= 32601 && b.srid <= 32660) || (b.srid >= 32701 && b.srid <= 32760)
+    if (!ok) return send(res, 400, { message: '當地坐標系統只能選自動、TWD97 TM2、TWD67 TM2、UTM' })
+    mockLocalSrid = b.srid
+    res.writeHead(204).end()
+    return true
   }
   if (u.pathname === '/api/auth/locale' && req.method === 'PUT') {
     const b = await readBody(req)
@@ -789,19 +849,171 @@ async function i18nRoute(req, res, u) {
   return false
 }
 
+// ---- 審查流程（0137、R3；決策紀錄第 49 條）：只模擬回應形狀。假後端存檔照樣直接寫入（不會退回、不會重做），
+//      開關打開時記下每次存檔動到哪些圖徵與「改之前」的樣子，前後對照用它；規則（重做、版本檢查、誰能審）在資料庫，冒煙測試第 354～358 項。
+//      GET /__review?on=1 打開、on=0 關；conflict=N 假裝自己的草稿第 N 次修改和正式資料衝突（error=原因；conflict=0 拿掉）。
+//      假後端的列已經直接寫入，所以衝突時讀到的仍是修改後的樣子（真的後端給正式資料）；移除、放棄會把那些列還原
+const mockReview = { on: false, batches: [], nextId: 1 }
+const reviewUser = () => `mock.${mockRole}`
+const reviewCan = () => MOCK_ME[mockRole]?.permissions.includes('review')
+const featState = (id) => {
+  const f = db.gfeat.get(id)
+  if (!f || f.status === 'merged') return null   // 已合併的讀不到（edit.feature 不列）
+  const shapes = [...db.gshape.values()].filter((g) => g.featureId === id).map(({ geom, ...p }) => ({ type: 'Feature', id: p.id, geometry: geom, properties: p }))
+  return JSON.parse(JSON.stringify({ feature: toFeature(gfeatRow(f)), shapes, attrs: null }))
+}
+/** 前後對照：被合併的帶「併入哪一筆」（後端用 edit.locate_feature） */
+const mergedIntoOf = (id) => {
+  const h = db.gfeat.get(id)?.status === 'merged' && history.findLast((x) => x.from === id && x.rel === 'merged_into')
+  return h ? { mergedInto: { id: h.to, name: db.gfeat.get(h.to)?.name ?? null } } : {}
+}
+const openBatch = (u) => mockReview.batches.find((b) => b.kind !== 'import' && b.editor === u && ['draft', 'submitted', 'returned'].includes(b.status))
+/** 匯入自成一批直接送審（0139；只模擬回應形狀：假後端的列照樣已經寫入） */
+function queueImport(importId, label, note) {
+  const now = new Date().toISOString()
+  const b = { id: mockReview.nextId++, editor: reviewUser(), kind: 'import', importBatch: importId, status: 'submitted', note, createdAt: now, updatedAt: now,
+    submittedAt: now, reviewedBy: null, reviewedAt: null, returnReason: null, ops: [{ seq: 1, label, features: [], sensitive: false, createdAt: now }], before: new Map() }
+  mockReview.batches.push(b)
+  return batchJson(b)
+}
+/** 還原第 seq 次起的修改（由後往前） */
+function undoOps(b, seq) {
+  for (const o of b.ops.filter((x) => x.seq >= seq).reverse()) {
+    for (const id of o.features) {
+      const old = b.raw.get(o.seq)?.get(id)
+      for (const [k, g] of db.gshape) if (g.featureId === id) db.gshape.delete(k)
+      if (!old) db.gfeat.delete(id)
+      else {
+        db.gfeat.set(id, old.f)
+        for (const [k, g] of old.shapes) db.gshape.set(k, g)
+      }
+    }
+    b.raw.delete(o.seq)
+  }
+  b.ops = b.ops.filter((x) => x.seq < seq)
+  const left = new Set(b.ops.flatMap((o) => o.features))
+  for (const id of [...b.before.keys()]) if (!left.has(id)) b.before.delete(id)
+}
+const batchJson = ({ before, ops, raw, ...b }) => ({ ...b, nOps: ops.length, sensitive: false })
+/** 存檔前的快照：回傳一個函式，存檔回應之後呼叫它記操作 */
+function reviewRecorder(req, u) {
+  if (!mockReview.on || req.method === 'GET' || !/^\/api\/edit\/(features|shapes|junctions)(\/|$)/.test(u.pathname) || u.pathname.endsWith('/preview')) return null
+  const ids = new Set(db.gfeat.keys())
+  const snap = new Map([...ids].map((id) => [id, JSON.stringify(featState(id))]))
+  const rawSnap = structuredClone({ f: [...db.gfeat], g: [...db.gshape] })
+  return (code) => {
+    if (code >= 300) return
+    const touched = [...db.gfeat.keys()].filter((id) => !ids.has(id) || JSON.stringify(featState(id)) !== snap.get(id))
+    if (!touched.length) return
+    let b = openBatch(reviewUser())
+    if (!b) mockReview.batches.push((b = { id: mockReview.nextId++, editor: reviewUser(), status: 'draft', note: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      submittedAt: null, reviewedBy: null, reviewedAt: null, returnReason: null, ops: [], before: new Map(), raw: new Map() }))
+    const rawF = new Map(rawSnap.f)
+    b.raw.set(b.ops.length + 1, new Map(touched.filter((id) => rawF.has(id)).map((id) => [id, { f: rawF.get(id), shapes: rawSnap.g.filter(([, g]) => g.featureId === id) }])))
+    for (const id of touched) if (!b.before.has(id)) b.before.set(id, ids.has(id) ? JSON.parse(snap.get(id)) : null)
+    const what = u.pathname.includes('/shapes') ? 'shape' : 'feature'
+    const verb = req.method === 'POST' ? (u.pathname === '/api/edit/features' ? 'INSERT' : 'UPDATE') : req.method === 'DELETE' ? 'DELETE' : 'UPDATE'
+    // 形狀操作等在真的後端是函式，名稱照它（backend/src/review/review.ts 的 opLabel）
+    const FN = { cut: 'shape_cut', join: 'shape_join', 'merge-area': 'shape_merge_area', collect: 'shape_collect', split: 'shape_split', junctions: 'cut_junction',
+      group: 'set_group', duplicate: 'mark_duplicate', unduplicate: 'unmark_duplicate', 'close-with-parts': 'close_with_parts', attrs: 'patch_class_attrs', sensitive: 'set_feature_sensitive' }
+    const fn = FN[u.pathname.split('/').pop()]
+    b.ops.push({ seq: b.ops.length + 1, label: fn ? `edit.${fn}` : `${verb} edit.${what}`, features: touched, sensitive: false, createdAt: new Date().toISOString() })
+    b.updatedAt = new Date().toISOString()
+  }
+}
+async function reviewRoute(req, res, u) {
+  const p = u.pathname
+  if (p === '/__review') {
+    if (u.searchParams.has('on')) mockReview.on = u.searchParams.get('on') === '1'
+    if (u.searchParams.has('conflict')) {
+      const seq = Number(u.searchParams.get('conflict'))
+      const mine = openBatch(reviewUser())
+      if (mine) mine.conflict = seq ? { seq, error: u.searchParams.get('error') ?? '這筆資料已被其他人修改（目前版本 4，你編輯的是版本 3），請重新載入後再編輯' } : null
+    }
+    return send(res, 200, { on: mockReview.on, conflict: openBatch(reviewUser())?.conflict ?? null })
+  }
+  if (!p.startsWith('/api/edit/review/')) return false
+  const nf = () => send(res, 404, { message: '沒有這個待審批次' })
+  if (p === '/api/edit/review/mine') {
+    const b = openBatch(reviewUser())
+    const imports = mockReview.batches.filter((x) => x.kind === 'import' && x.editor === reviewUser() && ['submitted', 'returned'].includes(x.status)).map(batchJson)
+    return send(res, 200, { enabled: mockReview.on, mine: b ? { batch: batchJson(b), ops: b.ops } : null, imports })
+  }
+  if (p === '/api/edit/review/queue') {
+    if (!reviewCan()) return send(res, 403, { message: '只有審查者能看待審的修改' })
+    return send(res, 200, { batches: mockReview.batches.filter((b) => b.status === 'submitted').map(batchJson) })
+  }
+  const m = p.match(/^\/api\/edit\/review\/(\d+)\/(\w+)$/)
+  const b = m && mockReview.batches.find((x) => x.id === Number(m[1]))
+  if (!b || (b.editor !== reviewUser() && !reviewCan())) return nf()
+  const act = m[2]
+  if (act === 'ops') return send(res, 200, { ops: b.ops })
+  const conflicted = () => send(res, 409, { message: `第 ${b.conflict.seq} 次修改和目前的資料衝突：${b.conflict.error}` })
+  if (act === 'diff' && b.conflict) return conflicted()
+  if (act === 'diff') return send(res, 200, { features: [...b.before.keys()].sort((x, y) => x - y).map((id) => ({ id, before: b.before.get(id), after: featState(id), ...mergedIntoOf(id) })), truncated: false })
+  const body = req.method === 'POST' ? await readBody(req) : {}
+  log.push({ method: req.method, path: p, body })
+  const bad = () => send(res, 409, { message: `這一批現在不能這樣處理（狀態 ${b.status}）` })
+  const now = new Date().toISOString()
+  if (act === 'submit') {
+    if (!['draft', 'returned'].includes(b.status)) return bad()
+    if (!b.ops.length) return send(res, 409, { message: '這一批還沒有修改' })
+    if (b.conflict) return send(res, 409, { message: `第 ${b.conflict.seq} 次修改和目前的資料衝突，不能送審：${b.conflict.error}` })
+    Object.assign(b, { status: 'submitted', note: body.note ?? null, submittedAt: now, updatedAt: now })
+  } else if (act === 'withdraw') {
+    if (b.status !== 'submitted' || b.kind === 'import') return bad()
+    Object.assign(b, { status: 'draft', updatedAt: now })
+  } else if (act === 'drop') {
+    if (!Number.isInteger(body.seq) || body.seq < 1) return send(res, 400, { message: '要移除的次數不正確' })
+    if (!['draft', 'returned'].includes(b.status)) return bad()
+    if (!b.ops.some((o) => o.seq >= body.seq)) return send(res, 409, { message: `沒有第 ${body.seq} 次修改` })
+    undoOps(b, body.seq)
+    Object.assign(b, { conflict: null, updatedAt: now })
+  } else if (act === 'discard') {
+    if (!['draft', 'returned', ...(b.kind === 'import' ? ['submitted'] : [])].includes(b.status)) return bad()
+    if (b.raw) undoOps(b, 1)
+    Object.assign(b, { status: 'discarded', updatedAt: now })
+    const ib = b.importBatch && importBatches.get(b.importBatch)
+    if (ib && ib.head.status === 'pending') ib.head.status = 'rejected'
+  } else if (act === 'return') {
+    if (!reviewCan()) return send(res, 403, { message: '權限不足' })
+    if (!String(body.reason ?? '').trim()) return send(res, 400, { message: '退回要寫原因' })
+    if (b.status !== 'submitted') return bad()
+    Object.assign(b, { status: 'returned', returnReason: body.reason.trim(), reviewedBy: reviewUser(), reviewedAt: now, updatedAt: now })
+  } else if (act === 'approve') {
+    if (!reviewCan()) return send(res, 403, { message: '權限不足' })
+    if (b.status !== 'submitted') return bad()
+    Object.assign(b, { status: 'approved', reviewedBy: reviewUser(), reviewedAt: now, updatedAt: now })
+    const ib = b.importBatch && importBatches.get(b.importBatch)
+    if (ib && ib.head.status === 'pending') ib.head.status = 'done'
+    return send(res, 200, { ok: true, batch: batchJson(b) })
+  } else return nf()
+  return send(res, 200, batchJson(b))
+}
+
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x')
   if (u.pathname === '/__log') return send(res, 200, log)
+  if (await reviewRoute(req, res, u) !== false) return
+  // 審查流程打開時：存檔回應之後記操作（假後端照樣直接寫入）
+  const rec = reviewRecorder(req, u)
+  const cf = rec && openBatch(reviewUser())?.conflict
+  if (cf) return send(res, 409, { message: `第 ${cf.seq} 次修改和目前的資料衝突：${cf.error}` })
+  if (rec) {
+    const end = res.end.bind(res)
+    res.end = (...a) => { try { rec(res.statusCode) } catch (e) { console.error('review record', e) } return end(...a) }
+  }
   if (u.pathname === '/api/auth/me' && mockRole === 'guest') return send(res, 401, { message: '尚未登入' })
   if (u.pathname === '/api/auth/me') {
     // 0115 起是權限與群組：editor＝內建群組「編輯者」、admin＝「系統管理者」（全部權限）、plainadmin＝「管理者」（沒有 admin_r）
     const g = MOCK_ME[mockRole] ?? MOCK_ME.editor
     const groups = g.groups.map((c) => mockGroups.find((x) => x.code === c)).map(({ code, name, nameEn }) => ({ code, name, nameEn }))
     const em = emailOf(mockRole)
-    return send(res, 200, { user: { username: `mock.${mockRole}`, displayName: g.displayName, permissions: g.permissions, groups, mustChangePassword: false, locale: mockLocale,
+    return send(res, 200, { user: { username: `mock.${mockRole}`, displayName: g.displayName, permissions: g.permissions, groups, mustChangePassword: false, locale: mockLocale, localSrid: mockLocalSrid,
       email: em.email, emailPending: em.pending, mustSetEmail: !em.email && !em.pending } })
   }
   if (await i18nRoute(req, res, u) !== false) return
+  if (await googleRoute(req, res, u) !== false) return
   if (await mailRoute(req, res, u) !== false) return
   if (await signupRoute(req, res, u) !== false) return
   if (await accountRoute(req, res, u) !== false) return
@@ -899,13 +1111,22 @@ http.createServer(async (req, res) => {
     })
   }
   // ---------------------------------------------------------------- 通用編輯（全面整合 U2；只模擬回應形狀與版本號，規則在資料庫，冒煙測試第 234、235 項）
+  if (u.pathname === '/__shapes') { maxShapes = Number(u.searchParams.get('max')) || 5000; return send(res, 200, { maxShapes }) }
   if (u.pathname === '/api/edit/shapes' && req.method === 'GET') {
     const inactive = u.searchParams.get('inactive') === '1'
-    const layer = u.searchParams.get('layer')
+    const want = (u.searchParams.get('layer') ?? '').split(',')
     // 0087：同一個形狀先列畫它的那筆（路口）
     const rows = [...[...db.gshape.values()].map(gshapeRow), ...jlinks.map(linkRow)]
-      .filter((r) => r.layer === layer && r.status !== 'merged' && (inactive || r.status === 'active'))
-    return send(res, 200, { type: 'FeatureCollection', features: rows.map(toFeature) })
+      .filter((r) => want.includes(r.layer) && r.status !== 'merged' && (inactive || r.status === 'active'))
+    // 0143：超過上限的圖層回報總數；直接開 8099 的 /__shapes?max=2 可以把上限調小來看提示（這裡照順序留，資料庫是留靠近中心的）
+    const max = maxShapes
+    const truncated = []
+    const kept = want.flatMap((layer) => {
+      const list = rows.filter((r) => r.layer === layer)
+      if (list.length > max) truncated.push({ layer, total: list.length })
+      return list.slice(0, max)
+    })
+    return send(res, 200, { type: 'FeatureCollection', features: kept.map(toFeature), truncated })
   }
   const gsm = u.pathname.match(/^\/api\/edit\/shapes\/(\d+)$/)
   if (gsm) {
@@ -1245,7 +1466,7 @@ http.createServer(async (req, res) => {
   const gkind = u.searchParams.get('kind') === 'vector' ? 'vector' : 'image'
   if (u.pathname === '/api/edit/georef' && req.method === 'GET') {
     const records = [...georefStore.values()].filter((r) => r.kind === gkind).sort((x, y) => (x.updatedAt < y.updatedAt ? 1 : x.updatedAt > y.updatedAt ? -1 : 0)).map((r) => ({
-      kind: r.kind, sha256: r.sha256, fileName: r.fileName, fileSize: r.fileSize, width: r.width, height: r.height, vector: r.vector ?? null, method: r.method,
+      kind: r.kind, sha256: r.sha256, fileName: r.fileName, fileSize: r.fileSize, width: r.width, height: r.height, vector: r.vector ?? null, srid: r.srid, method: r.method,
       pointCount: r.points?.length ?? 0, enabledCount: (r.points ?? []).filter((p) => p.enabled).length, origin: r.origin, createdAt: r.createdAt, updatedAt: r.updatedAt,
     }))
     return send(res, 200, { records })
@@ -1262,7 +1483,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method === 'PUT') {
       const b = await readBody(req)
-      log.push({ method: 'GEOREF', sha, fileName: b.fileName, points: b.points?.length, origin: b.origin })
+      log.push({ method: 'GEOREF', sha, srid: b.srid, fileName: b.fileName, points: b.points?.length, origin: b.origin })
       if (/^fail-save\./.test(b.fileName ?? '')) return send(res, 400, { message: '控制點：點號 #1 重複（假後端模擬）' })
       const kind = b.kind ?? 'image'
       // 方法分種類、向量檔要有檔案資訊（規則在資料庫 0106，這裡只模擬擋下的樣子）
@@ -1271,7 +1492,7 @@ http.createServer(async (req, res) => {
       const iso = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 19) + '+08:00'
       const r = {
         kind, sha256: sha, fileName: b.fileName, fileSize: b.fileSize, width: kind === 'vector' ? null : b.width, height: kind === 'vector' ? null : b.height,
-        vector: kind === 'vector' ? b.vector : null, method: b.method, points: b.points,
+        vector: kind === 'vector' ? b.vector : null, method: b.method, points: b.points, srid: b.srid ?? 3826,
         origin: 'origin' in b ? b.origin : old?.origin ?? null, owner: 'mock.editor', createdAt: old?.createdAt ?? iso, updatedAt: iso,
       }
       georefStore.set(`${kind}:${sha}`, r)
@@ -1294,11 +1515,20 @@ http.createServer(async (req, res) => {
     if (u.searchParams.get('srs') === 'local') {
       return send(res, 200, {
         layers: [{
-          name: 'entities', count: 2, sourceCount: 3, srsFrom: 'local', geojson: null,
+          name: 'entities', count: 2, sourceCount: 3, srsFrom: 'local', geojson: null, planeSrid: null,
           plane: { type: 'FeatureCollection', features: [feat('BLD', [[0, 0], [40, 0], [40, 30], [0, 30], [0, 0]]), feat('RD', [[-40, 55], [200, 55]])] },
         }],
         warnings: [],
       })
+    }
+    // 國外的檔（F2）：檔名含 nairobi 時回奈洛比的兩筆，平面坐標是 UTM 37S
+    if (/nairobi/i.test(name)) {
+      // 經緯度 ↔ EPSG:32737（pyproj 算的）
+      const NAI = [[[36.82, -1.29], [257422.7797, 9857312.0679]], [[36.8206, -1.29], [257489.5765, 9857312.1251]], [[36.8206, -1.2895], [257489.5291, 9857367.4307]], [[36.82, -1.2895], [257422.7324, 9857367.3735]], [[36.82, -1.29], [257422.7797, 9857312.0679]], [[36.819, -1.2892], [257311.3759, 9857400.4614]], [[36.8215, -1.2892], [257589.6959, 9857400.6998]]]
+      const pick = (k) => ({ type: 'FeatureCollection', features: [
+        { type: 'Feature', properties: { NAME: 'A' }, geometry: { type: 'Polygon', coordinates: [NAI.slice(0, 5).map((r) => r[k])] } },
+        { type: 'Feature', properties: { NAME: 'B' }, geometry: { type: 'LineString', coordinates: NAI.slice(5).map((r) => r[k]) } }] })
+      return send(res, 200, { layers: [{ name: 'nairobi', count: 2, sourceCount: 2, srsFrom: 'file', fields: [{ name: 'NAME', type: 'String', width: 10 }], geojson: pick(0), plane: pick(1), planeSrid: 32737 }], warnings: [] })
     }
     const to3826 = ([lon, lat]) => [Math.round((218000 + (lon - 120.687) * 101600) * 1000) / 1000, Math.round((2670300 + (lat - 24.1378) * 110700) * 1000) / 1000]
     // 屬性編輯與輸出（決策紀錄第 43 條）：檔名含 zones 時回一個有欄位定義的面圖層（20×15＝300 筆方格），測虛擬捲動、型別、選取
@@ -1430,6 +1660,109 @@ http.createServer(async (req, res) => {
     const type = b.format === 'gpkg' ? 'application/geopackage+sqlite3' : b.format === 'geojson' && b.layers.length === 1 ? 'application/geo+json' : 'application/zip'
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Fgis-Warnings': encodeURIComponent(JSON.stringify([])) })
     return res.end(Buffer.from(`MOCK ${b.format} ${b.layers.length}`))
+  }
+  // 整批匯入成系統圖徵（0135）：只模擬回應的形狀（規則在資料庫 edit.import_*，NAS 冒煙測試第 347～350 項）；圖徵不會真的出現在地圖上。
+  // 建物給點會被擋；名稱含「重複」的標成疑似重複；撤銷時名稱含「改過」的留下
+  // 0136：外部識別碼匯入過的算更新（名稱一樣算沒有變動）；名稱含「人工」或「住宅」的多一個名稱的差異（zones 測試檔重新匯入時看得到差異）
+  if (u.pathname.startsWith('/api/edit/import/')) {
+    const chunks = []
+    for await (const ch of req) chunks.push(ch)
+    const b = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') : {}
+    const judge = (r) => (!r.type ? '請選擇主分類' : r.type.startsWith('STR.BLD') && r.g?.type === 'Point' ? '「建物」不能有點' : null)
+    const bm = u.pathname.match(/^\/api\/edit\/import\/batches\/(\d+)\/(rows|finish|undo|problems|conflicts|resolve)$/)
+    const info = (x) => ({ ...x.head, nOk: x.items.filter((i) => i.status === 'ok').length, nFailed: x.items.filter((i) => i.status === 'failed').length,
+      nUndone: x.items.filter((i) => i.status === 'undone').length, nKept: x.items.filter((i) => i.status === 'kept').length,
+      nNew: x.items.filter((i) => i.status !== 'failed' && i.action === 'new').length, nUpdated: x.items.filter((i) => i.status !== 'failed' && i.action === 'update').length,
+      nSame: x.items.filter((i) => i.status !== 'failed' && i.action === 'same').length, nConflicts: x.conflicts.filter((c) => c.status === 'open').length })
+    const actionOf = (scheme, r) => {
+      const hit = r.ext && scheme ? importedExt.get(`${scheme}|${r.ext}`) : null
+      if (!hit) return { action: 'new', conflicts: 0 }
+      const conflicts = /人工|住宅/.test(r.name ?? '') ? 1 : 0
+      return { action: hit.name === r.name && !conflicts ? 'same' : 'update', conflicts, id: hit.id, hit }
+    }
+    if (u.pathname === '/api/edit/import/missing' && req.method === 'POST') {
+      const have = new Set(b.exts)
+      const items = [...importedExt.entries()].filter(([k]) => k.startsWith(`${b.scheme}|`) && !have.has(k.slice(b.scheme.length + 1)))
+        .map(([k, v]) => ({ id: v.id, name: v.name, ext: k.slice(b.scheme.length + 1) }))
+      return send(res, 200, { missing: { n: items.length, items: items.slice(0, 100) } })
+    }
+    if (u.pathname === '/api/edit/import/check' && req.method === 'POST') {
+      log.push({ method: 'IMPORT-CHECK', srid: b.srid, scheme: b.scheme, n: b.rows.length, first: b.rows[0] })
+      return send(res, 200, { results: b.rows.map((r) => {
+        const e = judge(r)
+        const a = e ? {} : actionOf(b.scheme, r)
+        return { row: r.row, ok: !e, ...(e ? { error: e } : { action: a.action, conflicts: a.conflicts, ...(a.id ? { id: a.id } : {}) }),
+          dups: !a.id && /重複/.test(r.name ?? '') ? [{ id: 9805, name: '既有的', why: 'shape' }] : [] }
+      }) })
+    }
+    if (u.pathname === '/api/edit/import/batches' && req.method === 'GET') return send(res, 200, { batches: [...importBatches.values()].reverse().map(info) })
+    if (u.pathname === '/api/edit/import/batches' && req.method === 'POST') {
+      const id = importBatches.size + 1
+      importBatches.set(id, { head: { id, createdBy: 'mock', createdAt: new Date().toISOString(), fileName: b.fileName, layerName: b.layerName ?? '', srid: b.srid,
+        scheme: b.scheme, mapping: b.mapping, nRows: b.nRows, status: 'running', finishedAt: null, undoneAt: null, undoneBy: null }, items: [], conflicts: [] })
+      log.push({ method: 'IMPORT-BEGIN', ...b })
+      return send(res, 200, { id })
+    }
+    const x = bm && importBatches.get(Number(bm[1]))
+    if (!x) return send(res, 404, { message: '沒有這個匯入批次' })
+    if (bm[2] === 'rows') {
+      if (x.head.status !== 'running') return send(res, 400, { message: '這一批已經結束，不能再寫入' })
+      await new Promise((ok) => setTimeout(ok, 300))
+      const results = b.rows.filter((r) => !x.items.some((i) => i.row === r.row)).map((r) => {
+        const e = judge(r)
+        const a = e ? null : actionOf(x.head.scheme, r)
+        const it = e ? { row: r.row, status: 'failed', error: e } : { row: r.row, status: 'ok', id: a.id ?? nextGeneric++, name: r.name, action: a.action }
+        x.items.push(it)
+        if (a?.hit) {
+          if (a.conflicts) x.conflicts.push({ id: 7000 + x.conflicts.length + 100 * x.head.id, featureId: a.id, name: a.hit.name, path: 'name', status: 'open', current: { name: a.hit.name }, incoming: { name: r.name } })
+          else a.hit.name = r.name
+        } else if (a && r.ext && x.head.scheme) importedExt.set(`${x.head.scheme}|${r.ext}`, { id: it.id, name: r.name })
+        return e ? { row: r.row, ok: false, error: e } : { row: r.row, ok: true, id: it.id, action: a.action, conflicts: a.conflicts }
+      })
+      log.push({ method: 'IMPORT-ROWS', id: x.head.id, n: b.rows.length })
+      return send(res, 200, { results })
+    }
+    if (bm[2] === 'finish') {
+      x.head.finishedAt = new Date().toISOString()
+      if (mockReview.on) {   // 0139：自成一批送審
+        x.head.status = 'pending'
+        return send(res, 200, { batch: { ...info(x), review: queueImport(x.head.id, `import_run:${x.items.length}`, x.head.fileName) } })
+      }
+      x.head.status = 'done'
+      return send(res, 200, { batch: info(x) })
+    }
+    if (mockReview.on && bm[2] === 'undo') return send(res, 200, { batch: { ...info(x), deleted: 0, kept: [], review: queueImport(x.head.id, 'import_undo', x.head.fileName) } })
+    if (mockReview.on && bm[2] === 'resolve') {
+      return send(res, 200, { results: [], review: queueImport(x.head.id, `import_resolve_${b.take ? 'take' : 'keep'}:${b.ids.length}`, x.head.fileName) })
+    }
+    if (bm[2] === 'conflicts') return send(res, 200, { conflicts: x.conflicts })
+    if (bm[2] === 'resolve') {
+      const results = x.conflicts.filter((c) => b.ids.includes(c.id) && c.status === 'open').map((c) => {
+        c.status = b.take ? 'take_incoming' : 'keep_current'
+        return { id: c.id, ok: true }
+      })
+      log.push({ method: 'IMPORT-RESOLVE', id: x.head.id, ids: b.ids, take: b.take })
+      return send(res, 200, { results })
+    }
+    if (bm[2] === 'problems') return send(res, 200, { problems: x.items.filter((i) => i.status === 'failed' || i.status === 'kept').map((i) => ({ row: i.row, status: i.status, id: i.id, error: i.error })) })
+    if (x.head.status === 'undone') return send(res, 400, { message: '這一批已經撤銷過了' })
+    let deleted = 0
+    let restored = 0
+    const kept = []
+    for (const i of x.items.filter((i) => i.status === 'ok' || i.status === 'kept')) {
+      if (/改過/.test(i.name ?? '')) { i.status = 'kept'; i.error = '匯入後被修改過'; kept.push({ row: i.row, id: i.id, error: i.error }) } else {
+        i.status = 'undone'
+        if (i.action === 'update') restored++
+        else if (i.action !== 'same') {
+          deleted++
+          for (const [k, v] of importedExt) if (v.id === i.id) importedExt.delete(k)
+        }
+      }
+    }
+    for (const c of x.conflicts) if (c.status === 'open') c.status = 'obsolete'
+    x.head.status = kept.length ? 'partly_undone' : 'undone'
+    x.head.undoneAt = new Date().toISOString()
+    return send(res, 200, { batch: { ...info(x), deleted, restored, kept } })
   }
   // 地標、區塊、沒有幾何、建物、水系的舊路徑（0083 以前）：拿掉了（不要轉給 NAS，部署之前那裡還有舊的）
   if (/^\/api\/edit\/(landmarks|sites|bare|buildings|water)(\/|$)/.test(u.pathname)) return send(res, 404, { message: '這個路徑已經拿掉（改走通用編輯）' })

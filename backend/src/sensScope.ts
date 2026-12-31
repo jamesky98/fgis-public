@@ -2,6 +2,7 @@
 // 資料庫預設「只有公開的」：沒設 fgis.sens_scope 時，api 函式與 pub view 看不到機敏圖徵、受限欄位沒有值。
 // 有進階檢視（view_r）的請求要看得到全部：在交易裡 set_config(..., true)，交易結束就失效，不會留在連線池的連線上。
 import type pg from 'pg'
+import { readDraft } from './review/review.js'
 
 /** all＝看得到機敏圖徵與受限欄位（有 view_r 的請求）；undefined＝只有公開的（預設） */
 export type SensScope = 'all' | undefined
@@ -43,11 +44,8 @@ export async function readAs<R extends pg.QueryResultRow = pg.QueryResultRow>(
   if (!actor) return pool.query<R>(text, values)
   const c = await pool.connect()
   try {
-    await c.query('BEGIN READ ONLY')
-    await c.query('SELECT core.set_actor($1)', [actor])
-    const r = await c.query<R>(text, values)
-    await c.query('COMMIT')
-    return r
+    // 0137：審查流程打開時先重播自己的待審修改再讀（編輯者看得到自己的草稿），讀完退回
+    return await readDraft(c, actor, (cc) => cc.query<R>(text, values))
   } catch (e) {
     await c.query('ROLLBACK').catch(() => undefined)
     throw e

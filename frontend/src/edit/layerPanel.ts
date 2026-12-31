@@ -203,11 +203,13 @@ export function toggleSnap(p: Prefs, r: LayerRow, on: boolean): void {
 }
 
 /** 右側欄的頁籤（使用者 2026-10-19：［屬性］［編輯操作］［輔助工具］改成頁籤） */
-export type PanelTab = 'attrs' | 'ops' | 'helpers'
+export type PanelTab = 'attrs' | 'ops' | 'helpers' | 'review'
 export const PANEL_TABS: { key: PanelTab; title: string }[] = [
   { key: 'attrs', title: t('filter.attrs') },
   { key: 'ops', title: t('edit.editingOperations') },
   { key: 'helpers', title: t('edit.helperTools') },
+  // 審查流程 R3（決策紀錄第 49 條第 7 節）：開關打開或有審查權限才出現
+  { key: 'review', title: t('edit.review.tab') },
 ]
 
 /**

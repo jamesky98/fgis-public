@@ -2,6 +2,7 @@
 // 條件的組合、權限（訪客不能用屬性、只有編輯者能篩狀態）、排序（地圖範圍內的排前面）都在資料庫（0091 api.filter_features；
 // 0092 條件抽成 api.filter_where、畫面內符合的 api.filter_in_view）；這裡只檢查輸入格式、依登入身分決定角色，並把資料庫擋下的訊息轉成 422。
 import type pg from 'pg'
+import { okLat, okLon } from '../crs.js'
 import { scopedQuery, type SensScope } from '../sensScope.js'
 
 /** guest：瀏覽頁沒登入；viewer：瀏覽頁登入（檢視者以上）；editor：編輯頁 */
@@ -83,8 +84,6 @@ function strList(v: unknown, re: RegExp, max: number, what: string): string[] | 
   if (!Array.isArray(v) || v.length > max || !v.every((x) => typeof x === 'string' && re.test(x))) return { error: `${what}格式不正確` }
   return [...new Set(v as string[])]
 }
-const okLon = (n: unknown) => typeof n === 'number' && n >= 118 && n <= 124
-const okLat = (n: unknown) => typeof n === 'number' && n >= 21 && n <= 27
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
 /** 檢查篩選條件的格式；角色的限制（訪客不能用屬性、只有編輯者能篩狀態）也先擋一次 */

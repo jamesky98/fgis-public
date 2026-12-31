@@ -30,6 +30,7 @@ const KIND_KEYS: Record<MailKind, string> = {
   email_verify: 'admin.mail.kindEmailVerify', application_verify: 'admin.mail.kindApplicationVerify', application_new: 'admin.mail.kindApplicationNew',
   application_approved: 'admin.mail.kindApproved', application_rejected: 'admin.mail.kindRejected', invite: 'admin.mail.kindInvite',
   password_reset: 'admin.mail.kindReset', test: 'admin.mail.kindTest',
+  identity_linked: 'admin.mail.kindIdentityLinked', identity_unlinked: 'admin.mail.kindIdentityUnlinked',
 }
 const kindName = (k: MailKind) => t(KIND_KEYS[k] ?? k)
 /** 用過、作廢、過期的也列出來（預設只列還能用的） */

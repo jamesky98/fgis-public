@@ -171,6 +171,8 @@ export type PlaneFeature = { type?: string; properties?: Record<string, unknown>
 export type WorkDiff = {
   fields: FieldDef[]; cells: [number, string, Value][]; nextKey: number
   geoms?: [number, Geom | null][]; added?: number; deleted?: number[]
+  /** geoms 的平面坐標系統（F2）；本地坐標是 null；舊的沒有這一欄＝TWD97 TM2 */
+  srid?: number | null
 }
 /** 一次幾何的改動（一步復原）：改幾何、新增幾列（值沒給的空白）、刪除、取消刪除 */
 export type GeomChange = { geoms?: { row: number; geom: Geom | null }[]; add?: { geom: Geom | null; values?: Row }[]; del?: number[]; undel?: number[] }

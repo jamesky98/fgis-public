@@ -3,6 +3,7 @@
 // 這裡只擋格式，讓錯誤早一點、清楚一點，並把資料庫的錯誤轉成 HTTP 狀態碼。
 import type pg from 'pg'
 import { readAs, scopedQuery, type SensScope } from '../sensScope.js'
+import { editTx } from '../review/review.js'
 import { TYPE_CODE } from '../admin/admin.js'
 import { nameEnArg, nameEnOf } from '../i18n/nameEn.js'
 
@@ -300,8 +301,10 @@ export class PgAttrRepo implements AttrRepo {
   }
 
   async patch(actor: string, id: number, type: string, values: Record<string, AttrValue>, expected: Record<string, AttrValue>) {
-    return this.tx(actor, '編輯：修改屬性', 422, async (c) =>
-      (await c.query(`SELECT edit.patch_class_attrs($1, $2, $3::jsonb, $4::jsonb) AS j`, [id, type, JSON.stringify(values), JSON.stringify(expected)])).rows[0].j)
+    // 0137：圖徵的修改走編輯交易（審查流程打開時記成待審的操作）；後台的欄位定義照舊直接寫
+    return editTx(this.pool, actor, async (c) =>
+      (await c.query(`SELECT edit.patch_class_attrs($1, $2, $3::jsonb, $4::jsonb) AS j`, [id, type, JSON.stringify(values), JSON.stringify(expected)])).rows[0].j,
+      { reason: '編輯：修改屬性', toError: (e) => toAttrError(e, 422) })
   }
 
   async adminDefs(type: string): Promise<AdminAttrDef[]> {

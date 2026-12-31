@@ -4,6 +4,7 @@
 // 有效值（哪幾筆是機敏）由觸發器維護在 core.feature_sensitive，這裡只讀。
 import type pg from 'pg'
 import { readAs } from '../sensScope.js'
+import { editTx } from '../review/review.js'
 import { LAYER_CODE, TYPE_CODE } from '../admin/admin.js'
 
 export type SensitiveKind = 'type' | 'layer' | 'attr'
@@ -121,8 +122,10 @@ export class PgSensitiveRepo implements SensitiveRepo {
     return ((await readAs(this.pool, actor, 'SELECT edit.feature_sensitive($1) AS j', [id])).rows[0]?.j as FeatureSensitive | null) ?? null
   }
 
+  // 逐筆標記是圖徵的修改：經過 editTx（審查開關打開時記成操作、核可後才生效；0139 R4）
   async setFeature(actor: string, id: number, on: boolean): Promise<boolean> {
-    return this.tx(actor, on ? '編輯：標成機敏' : '編輯：取消機敏標記', async (c) =>
-      (await c.query('SELECT edit.set_feature_sensitive($1, $2, $3) AS j', [actor, id, on])).rows[0].j as boolean)
+    return editTx(this.pool, actor, async (c) =>
+      (await c.query('SELECT edit.set_feature_sensitive($1, $2, $3) AS j', [actor, id, on])).rows[0].j as boolean,
+    { reason: on ? '編輯：標成機敏' : '編輯：取消機敏標記', toError: toSensitiveError })
   }
 }

@@ -33,6 +33,7 @@ from shapely.geometry import MultiPolygon, Point, Polygon, shape
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import match_poi_building as mpb  # noqa: E402
+import store4326  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RUN = '2026-10-08'
@@ -222,10 +223,10 @@ def load_village(cur):
                 'village_name text, note text, geom text) ON COMMIT DROP')
     copy_csv(cur, 'stg_village', ['village_code', 'county_name', 'town_name', 'village_name', 'note', 'geom'],
              'villages.csv')
-    cur.execute("""
+    cur.execute(f"""
       INSERT INTO ref.village (village_code, county_name, town_name, village_name, note, geom, source_code)
       SELECT village_code, county_name, town_name, village_name, note,
-             ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 3826), 'D05'
+             {store4326.TO_STORE}, 'D05'
       FROM stg_village
       ON CONFLICT (village_code) DO UPDATE SET county_name = EXCLUDED.county_name, town_name = EXCLUDED.town_name,
         village_name = EXCLUDED.village_name, note = EXCLUDED.note, geom = EXCLUDED.geom, source_code = EXCLUDED.source_code""")
@@ -241,10 +242,10 @@ def load_building(cur, t0, limit=None):
                                       fid = nextval(pg_get_serial_sequence('core.feature', 'id'))""")
     n = cur.rowcount
     t0 = step(f'建物 COPY 與取號（{n} 棟）', t0)
-    cur.execute("""
+    cur.execute(f"""
       INSERT INTO core.geom (id, geom, source_code, method_code, survey_date, survey_prec)
       OVERRIDING SYSTEM VALUE
-      SELECT gid, ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 3826), 'D01', 'tc_bld',
+      SELECT gid, {store4326.TO_STORE}, 'D01', 'tc_bld',
              CASE WHEN survey_year IS NOT NULL THEN make_date(survey_year, 1, 1) END,
              CASE WHEN survey_year IS NOT NULL THEN 'Y' END
       FROM stg_bld""")
@@ -285,9 +286,9 @@ def load_osm(cur, t0):
         'LMK.OTH'),
         gid = nextval(pg_get_serial_sequence('core.geom', 'id')),
         fid = nextval(pg_get_serial_sequence('core.feature', 'id'))""")
-    cur.execute("""
+    cur.execute(f"""
       INSERT INTO core.geom (id, geom, source_code, method_code) OVERRIDING SYSTEM VALUE
-      SELECT gid, ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 3826), 'D03', 'osm' FROM stg_lm""")
+      SELECT gid, {store4326.TO_STORE}, 'D03', 'osm' FROM stg_lm""")
     # 英文名稱（0107；決策紀錄第 40 條）：OSM 的 name:en（attrs.osm 照舊留著原始值）
     cur.execute("""INSERT INTO core.feature (id, name, attrs, name_en) OVERRIDING SYSTEM VALUE
                    SELECT fid, NULLIF(name, ''), attrs, NULLIF(btrim(attrs #>> '{osm,name:en}'), '') FROM stg_lm""")
@@ -301,9 +302,9 @@ def load_osm(cur, t0):
     cur.execute('CREATE TEMP TABLE stg_site (site_osm text, geom text, gid bigint) ON COMMIT DROP')
     copy_csv(cur, 'stg_site', ['site_osm', 'geom'], 'sites.csv')
     cur.execute("UPDATE stg_site SET gid = nextval(pg_get_serial_sequence('core.geom', 'id'))")
-    cur.execute("""
+    cur.execute(f"""
       INSERT INTO core.geom (id, geom, source_code, method_code) OVERRIDING SYSTEM VALUE
-      SELECT gid, ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 3826), 'D04', 'osm' FROM stg_site""")
+      SELECT gid, {store4326.TO_STORE}, 'D04', 'osm' FROM stg_site""")
 
     # 關聯：坐落於（含待確認）、共用建物面、區塊面
     # ON CONFLICT 一律指定判斷欄位：feature_class 有可延遲的 EXCLUDE，不能當隱含判斷依據（踩過的坑）
@@ -380,6 +381,7 @@ def load(trial=None, start='village'):
 
     t0 = t_all = time.time()
     with psycopg.connect(autocommit=False) as conn, conn.cursor() as cur:
+        store4326.create(cur)
         if trial:
             n, t0 = load_building(cur, t0, limit=trial)
             conn.rollback()

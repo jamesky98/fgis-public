@@ -49,16 +49,16 @@ SET LOCAL statement_timeout = '15min';
 
 \warn '[1/6] 讀取範圍內的建物…'
 
--- 範圍內的建物範圍面（3826，公尺）
+-- 範圍內的建物範圍面（存的是經緯度，轉到當地投影算公尺；頂點往返差不到 0.00001 mm）
 CREATE TEMP TABLE t_bld ON COMMIT DROP AS
-SELECT fg.feature_id AS bid, g.geom
+SELECT fg.feature_id AS bid, ST_Transform(g.geom, core.local_srid_at(:lon, :lat)) AS geom
 FROM core.feature_geom fg
 JOIN core.geom g ON g.id = fg.geom_id
 JOIN core.feature f ON f.id = fg.feature_id
 JOIN ref.feature_status s ON s.code = f.status AND s.is_visible
 JOIN core.feature_class c ON c.feature_id = f.id AND c.is_primary AND (c.type_code = 'STR.BLD' OR c.type_code LIKE 'STR.BLD.%')
 WHERE fg.role = 'footprint'
-  AND g.geom && ST_Expand(ST_Transform(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326), 3826), :half);
+  AND g.geom && core.expand_m(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326), :half);
 CREATE INDEX ON t_bld USING gist (geom);
 ANALYZE t_bld;
 
@@ -67,8 +67,8 @@ ANALYZE t_bld;
 CREATE TEMP TABLE t_v ON COMMIT DROP AS
 SELECT DISTINCT b.bid, ST_X((d).geom) AS x, ST_Y((d).geom) AS y
 FROM t_bld b, LATERAL ST_DumpPoints(b.geom) d;
-ALTER TABLE t_v ADD COLUMN pt geometry(Point, 3826);
-UPDATE t_v SET pt = ST_SetSRID(ST_MakePoint(x, y), 3826);
+ALTER TABLE t_v ADD COLUMN pt geometry(Point);
+UPDATE t_v SET pt = ST_SetSRID(ST_MakePoint(x, y), core.local_srid_at(:lon, :lat));
 CREATE INDEX ON t_v USING gist (pt);
 ANALYZE t_v;
 

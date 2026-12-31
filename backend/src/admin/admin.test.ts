@@ -11,6 +11,7 @@ import {
   AdminError, parseDisplay, parseFeatured, parseFeaturedQuery, parseGroup, parseIds, parseNewType, parseNewUser, parseTypeInfo, parseUserPatch, parseViewBox,
   parseDensityBody, parseDensityRange,
   parseLayerOrder, parseMainLayer, parseMapLayer,
+  PgAdminRepo,
   type AdminRepo, type AdminUser, type FeaturedQuery, type GroupInput,
 } from './admin.js'
 
@@ -279,6 +280,18 @@ describe('臨時密碼', () => {
   })
 })
 
+describe('管理者重設密碼（0141）', () => {
+  it('同一個交易裡解除綁定的外部帳號，帶操作者（誰能清由資料庫擋，冒煙測試第 367 項）', async () => {
+    const calls: [string, unknown[] | undefined][] = []
+    const client = { query: async (sql: string, args?: unknown[]) => (calls.push([sql, args]), { rows: [], rowCount: 1 }), release: () => {} }
+    await new PgAdminRepo({ connect: async () => client } as never).resetPassword('boss', 7, 'hash')
+    const at = (s: string) => calls.findIndex(([q]) => q.includes(s))
+    expect(calls[at('admin.identity_clear')]?.[1]).toEqual(['boss', 7])
+    expect(at('BEGIN')).toBeLessThan(at('admin.identity_clear'))
+    expect(at('admin.identity_clear')).toBeLessThan(at('COMMIT'))
+  })
+})
+
 describe('資料庫擋下的錯誤原樣轉給使用者', () => {
   it('保護規則（400）、找不到（404）、帳號重複（409）', async () => {
     const c = await cookieFor('admin1')
@@ -387,9 +400,10 @@ describe('輸入檢查', () => {
 })
 
 describe('地圖模式（0025）', () => {
-  it('範圍：格式、方向、服務區域、大小', () => {
+  it('範圍：格式、方向、合理的經緯度（全世界都可以）、大小', () => {
     expect(parseViewBox('120.6,24.1,120.7,24.2')).toEqual([120.6, 24.1, 120.7, 24.2])
-    for (const bad of [undefined, '120.6,24.1,120.7', '120.7,24.1,120.6,24.2', '120.6,24.2,120.7,24.1', '100,24,101,25', '119,22,121.5,23', 'a,b,c,d']) {
+    expect(parseViewBox('-0.2,51.4,0.1,51.6')).toEqual([-0.2, 51.4, 0.1, 51.6])
+    for (const bad of [undefined, '120.6,24.1,120.7', '120.7,24.1,120.6,24.2', '120.6,24.2,120.7,24.1', '180,24,181,25', '100,89,101,91', '119,22,121.5,23', 'a,b,c,d']) {
       expect(parseViewBox(bad), String(bad)).toHaveProperty('error')
     }
   })

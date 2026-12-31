@@ -36,6 +36,8 @@ describe('信件樣板', () => {
       invite: { inviter: '管理者', groups: '檢視者', until: '2026/12/06 10:00', link: 'https://x/#invite=T' },
       password_reset: { name: '甲', username: 'ap1', link: 'https://x/#reset=T' },
       test: { name: '甲', at: '2026/11/29 15:00' },
+      identity_linked: { name: '甲', username: 'ap1', provider: 'Google', at: '2026/12/26 15:00', link: 'https://x/' },
+      identity_unlinked: { name: '甲', username: 'ap1', provider: 'Google', at: '2026/12/26 15:00', link: 'https://x/' },
     }
     for (const lang of ['zh-TW', 'en'] as const) {
       for (const [kind, params] of Object.entries(P) as [MailKind, Record<string, string>][]) {
@@ -206,12 +208,16 @@ describe('後台：寄信的狀態、測試信', () => {
     expect(mail.sent[0].to).toBe('admin1@example.com')
     const s = await app.inject({ method: 'GET', url: '/api/admin/mail', headers: { cookie: c } })
     expect(s.json()).toMatchObject({ enabled: true, from: 'me@example.com', linkOrigin: 'https://map.example', log: [{ kind: 'test', ok: true }] })
-    mail.failWith = '535 bad credentials'
+    mail.failWith = '550 no such user: someone@example.net'
     const f = await app.inject({ method: 'POST', url: '/api/admin/mail/test', headers: { cookie: c } })
     expect(f.statusCode).toBe(502)
-    expect(f.json().message).toContain('535')
+    expect(f.json().message).toContain('550')
+    // 後台看得到原因；/api/health 訪客也讀得到：只有時間，沒有寄件地址、也沒有錯誤原文（可能帶收件人的地址）
+    const s2 = await app.inject({ method: 'GET', url: '/api/admin/mail', headers: { cookie: c } })
+    expect(s2.json()).toMatchObject({ from: 'me@example.com', lastError: '550 no such user: someone@example.net' })
     const h = await app.inject({ method: 'GET', url: '/api/health' })
-    expect(h.json().mail).toMatchObject({ enabled: true, lastError: '535 bad credentials' })
+    expect(h.json().mail).toEqual({ enabled: true, lastOkAt: expect.any(String), lastErrorAt: expect.any(String) })
+    expect(h.body).not.toContain('@')
     // 寄件帳號的密碼不會出現在任何回應
     expect(JSON.stringify(s.json()) + JSON.stringify(h.json())).not.toMatch(/password/i)
   })

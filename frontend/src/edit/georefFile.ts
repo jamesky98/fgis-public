@@ -6,6 +6,7 @@
 // 3c3（0106）：向量檔也用同一種交換檔，kind＝vector；沒有像素寬高，改記讀入選項與各圖層名稱、筆數（vector），來源點是平面坐標（可以是負的）。
 // 比對：SHA-256 相同、讀入的坐標系統也相同直接用；不同但圖層名稱與筆數相同要確認；都不同（或坐標系統不同）擋下。
 import { t } from '@/shared/i18n'
+import { isLocalSrid, isPlaneSrid, sridName } from '@/shared/map/localCoord'
 import type { GeorefSaved, VectorFileMeta } from '@/shared/edit/api'
 import type { AlignMethod, Gcp } from './georefTable'
 import type { GeorefRecord, RefImage } from './refImageLoad'
@@ -22,11 +23,11 @@ const VECTOR_METHODS: AlignMethod[] = ['pwaffine']
 /** 向量檔交換檔的來源點慣例 */
 export const PLANE_CONVENTION = 'plane'
 // i18n-ok: 寫進交換檔的固定說明（檔案格式的一部分，不隨介面語言）
-export const PLANE_CONVENTION_NOTE = '平面坐標：讀入時的本地坐標或轉成的 TWD97 TM2；col＝x、row＝y（y 向上），不是像素'
+export const PLANE_CONVENTION_NOTE = '平面坐標：讀入時的本地坐標或轉成的當地平面坐標（臺灣 TWD97 TM2，其他地方 UTM）；col＝x、row＝y（y 向上），不是像素'
 export const MAX_POINTS = 1000
 
 export type ExchangeFileInfo = { name: string; size: number; sha256: string; width: number; height: number }
-type ExchangeCommon = { format: typeof EXCHANGE_FORMAT; version: typeof EXCHANGE_VERSION; crs: 'EPSG:3826'; method: AlignMethod; points: Gcp[]; createdBy: string; updatedAt: string }
+type ExchangeCommon = { format: typeof EXCHANGE_FORMAT; version: typeof EXCHANGE_VERSION; /** 目標坐標系統：EPSG:3826；F2 起也可以是 UTM、EPSG:3857 */ crs: string; method: AlignMethod; points: Gcp[]; createdBy: string; updatedAt: string }
 export type ExchangeFile =
   | ExchangeCommon & { kind: 'image'; file: ExchangeFileInfo; pixelConvention: typeof PIXEL_CONVENTION; pixelConventionNote: string }
   | ExchangeCommon & { kind: 'vector'; file: { name: string; size: number; sha256: string }; vector: VectorFileMeta; sourceConvention: typeof PLANE_CONVENTION; sourceConventionNote: string }
@@ -37,6 +38,8 @@ export type ParsedExchange = {
   vector: VectorFileMeta | null
   method: AlignMethod
   points: Gcp[]
+  /** 目標點的平面坐標系統 */
+  srid: number
   createdBy: string
   updatedAt: string
 }
@@ -90,12 +93,12 @@ export function pointsProblem(points: unknown, width: number | null, height: num
   }
   return null
 }
-/** 向量檔的檔案資訊的格式問題（第一個）；沒有問題回 null。規則同資料庫 core.georef_vector_problem（0106） */
+/** 向量檔的檔案資訊的格式問題（第一個）；沒有問題回 null。規則同資料庫 core.georef_vector_problem（0106；UTM 0132） */
 export function vectorProblem(v: unknown): string | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return t('edit.georef.vectorFileInformationMustObject')
   const o = v as Record<string, unknown>
   if (Object.keys(o).some((k) => !['srs', 'encoding', 'layers'].includes(k))) return t('edit.georef.vectorFileInformationHasUnknown')
-  if (typeof o.srs !== 'string' || !['3826', '4326', '3828', 'local'].includes(o.srs)) return t('edit.georef.coordinateSystemReadMustOne')
+  if (typeof o.srs !== 'string' || !(o.srs === 'local' || o.srs === '4326' || (/^\d{4,5}$/.test(o.srs) && isLocalSrid(Number(o.srs))))) return t('edit.georef.readSrsInvalid')
   if (typeof o.encoding !== 'string' || !['auto', 'big5', 'utf8'].includes(o.encoding)) return t('edit.georef.textEncodingReadMustOne')
   if (!Array.isArray(o.layers) || o.layers.length < 1 || o.layers.length > 20) return t('edit.georef.thereMust120Layers')
   for (let i = 0; i < o.layers.length; i++) {
@@ -113,20 +116,20 @@ const toGcp = (e: Record<string, unknown>): Gcp => cleanPoint({
 })
 
 /** 做交換檔（目前控制點表上的內容，含還沒儲存的） */
-export function buildExchange(img: Pick<RefImage, 'title' | 'size' | 'sha256' | 'width' | 'height'>, method: AlignMethod, points: Gcp[], createdBy: string, now = new Date()): ExchangeFile {
+export function buildExchange(img: Pick<RefImage, 'title' | 'size' | 'sha256' | 'width' | 'height'>, method: AlignMethod, points: Gcp[], srid: number, createdBy: string, now = new Date()): ExchangeFile {
   return {
     format: EXCHANGE_FORMAT, version: EXCHANGE_VERSION, kind: 'image',
     file: { name: img.title, size: img.size, sha256: img.sha256, width: img.width, height: img.height },
-    pixelConvention: PIXEL_CONVENTION, pixelConventionNote: PIXEL_CONVENTION_NOTE, crs: 'EPSG:3826',
+    pixelConvention: PIXEL_CONVENTION, pixelConventionNote: PIXEL_CONVENTION_NOTE, crs: `EPSG:${srid}`,
     method, points: points.map(cleanPoint), createdBy, updatedAt: taipeiIso(now),
   }
 }
 /** 做向量檔的交換檔（3c3）：檔案資訊是讀入選項與各圖層，來源點是平面坐標 */
-export function buildVectorExchange(f: { title: string; size: number; sha256: string; meta: VectorFileMeta }, method: AlignMethod, points: Gcp[], createdBy: string, now = new Date()): ExchangeFile {
+export function buildVectorExchange(f: { title: string; size: number; sha256: string; meta: VectorFileMeta }, method: AlignMethod, points: Gcp[], srid: number, createdBy: string, now = new Date()): ExchangeFile {
   return {
     format: EXCHANGE_FORMAT, version: EXCHANGE_VERSION, kind: 'vector',
     file: { name: f.title, size: f.size, sha256: f.sha256 }, vector: f.meta,
-    sourceConvention: PLANE_CONVENTION, sourceConventionNote: PLANE_CONVENTION_NOTE, crs: 'EPSG:3826',
+    sourceConvention: PLANE_CONVENTION, sourceConventionNote: PLANE_CONVENTION_NOTE, crs: `EPSG:${srid}`,
     method, points: points.map(cleanPoint), createdBy, updatedAt: taipeiIso(now),
   }
 }
@@ -150,7 +153,8 @@ export function parseExchange(text: string): ParsedExchange | { error: string } 
   const vec = j.kind === 'vector'
   if (!vec && j.pixelConvention !== PIXEL_CONVENTION) return { error: t('edit.georef.pixelConventionMust', { PIXEL_CONVENTION }) }
   if (vec && j.sourceConvention !== PLANE_CONVENTION) return { error: t('edit.georef.sourcePointConventionMust', { PLANE_CONVENTION }) }
-  if (j.crs !== 'EPSG:3826') return { error: t('edit.georef.targetCoordinatesMustEpsg3826') }
+  const srid = typeof j.crs === 'string' && /^EPSG:\d{4,5}$/.test(j.crs) ? Number(j.crs.slice(5)) : NaN
+  if (!isPlaneSrid(srid)) return { error: t('edit.georef.targetCrsInvalid') }
   const f = j.file as Record<string, unknown> | null
   const posInt = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0
   if (!f || typeof f !== 'object' || typeof f.name !== 'string' || typeof f.sha256 !== 'string' || !/^[0-9a-fA-F]{64}$/.test(f.sha256)
@@ -172,6 +176,7 @@ export function parseExchange(text: string): ParsedExchange | { error: string } 
     vector: vec ? (j.vector as VectorFileMeta) : null,
     method: j.method as AlignMethod,
     points: (j.points as Record<string, unknown>[]).map(toGcp),
+    srid,
     createdBy: typeof j.createdBy === 'string' ? j.createdBy : '',
     updatedAt: typeof j.updatedAt === 'string' ? j.updatedAt : '',
   }
@@ -197,7 +202,7 @@ export function matchVector(f: { sha256: string; vector: VectorFileMeta }, cur: 
   return sameLayers(f.vector.layers, cur.meta.layers) ? 'similar' : 'different'
 }
 /** 坐標系統的名稱（訊息用） */
-export const srsName = (s: string) => (s === 'local' ? t('edit.georef.noCoordinatesLocalCoordinates') : s === '4326' ? t('edit.georef.twd97LongitudeLatitude') : s === '3828' ? 'TWD67 TM2' : s === '3826' ? 'TWD97 TM2' : s)
+export const srsName = (s: string) => (s === 'local' ? t('edit.georef.noCoordinatesLocalCoordinates') : s === '4326' ? t('edit.georef.twd97LongitudeLatitude') : isLocalSrid(Number(s)) ? sridName(Number(s)) : s)
 
 /** 合併：匯入的點接在後面，點號從現有的最大號 +1 起依原順序重新編 */
 export function mergePoints(existing: Gcp[], incoming: Gcp[]): Gcp[] {
@@ -210,7 +215,10 @@ export function recordFromSaved(s: GeorefSaved): GeorefRecord | { error: string 
   if (!(s.kind === 'vector' ? VECTOR_METHODS : METHODS).includes(s.method as AlignMethod)) return { error: t('edit.georef.methodNotRecognized', { method: s.method }) }
   const problem = pointsProblem(s.points, s.width, s.height)
   if (problem) return { error: t('edit.georef.controlPoints', { problem }) }
-  const out: GeorefRecord = { method: s.method as AlignMethod, points: (s.points as Record<string, unknown>[]).map(toGcp), savedAt: displayTime(new Date(s.updatedAt)) }
+  // 0134 之前存的沒有這一欄：都是 TWD97 TM2
+  const srid = s.srid ?? 3826
+  if (!isPlaneSrid(srid)) return { error: t('edit.georef.targetCrsInvalid') }
+  const out: GeorefRecord = { method: s.method as AlignMethod, srid, points: (s.points as Record<string, unknown>[]).map(toGcp), savedAt: displayTime(new Date(s.updatedAt)) }
   if (s.evicted?.length) out.evicted = s.evicted.map((e) => ({ kind: e.kind, fileName: e.fileName }))
   return out
 }

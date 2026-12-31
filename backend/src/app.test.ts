@@ -55,7 +55,7 @@ describe('登入', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json().user).toEqual({
       username: 'editor1', displayName: 'editor1', permissions: ['temp_edit', 'temp_export', 'feat_edit', 'feat_export', 'edit', 'view'], groups: [{ code: 'editor', name: 'editor', nameEn: null }],
-      mustChangePassword: false, locale: null, email: null, emailPending: null, mustSetEmail: false,
+      mustChangePassword: false, locale: null, localSrid: null, email: null, emailPending: null, mustSetEmail: false,
     })
     const c = res.cookies.find((x) => x.name === SESSION_COOKIE)!
     expect(c.httpOnly).toBe(true)
@@ -63,6 +63,21 @@ describe('登入', () => {
     expect(c.secure).toBe(true)
     expect(repo.sessions).toHaveLength(1)
     expect(repo.sessions[0].tokenHash.toString('base64url')).not.toBe(c.value) // 資料庫只存雜湊
+  })
+
+  it('當地坐標系統存在帳號：me 讀得到、可以改回自動；不在清單的與沒登入的擋下', async () => {
+    const put = (cookie: string, srid: unknown) => app.inject({ method: 'PUT', url: '/api/auth/local-crs', headers: { cookie }, payload: { srid } })
+    const me = async (cookie: string) => (await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } })).json().user.localSrid
+    expect((await put('', 3826)).statusCode).toBe(401)
+    const c = cookieOf(await login('editor1'))
+    for (const srid of [32651, 3828, 32760, 3826]) {
+      expect((await put(c, srid)).statusCode).toBe(204)
+      expect(await me(c)).toBe(srid)
+    }
+    for (const bad of [4326, 3857, 32600, 32661, 32761, '3826', 32651.5]) expect((await put(c, bad)).statusCode, String(bad)).toBe(400)
+    expect(await me(c)).toBe(3826)
+    expect((await put(c, null)).statusCode).toBe(204)
+    expect(await me(c)).toBeNull()
   })
 
   it('密碼錯、帳號不存在、帳號停用（密碼正確）：同一個訊息，不洩漏是哪一種', async () => {
@@ -389,5 +404,78 @@ describe('機敏的讀取範圍（0118；決策紀錄第 44 條 P3）：有 view
     const c = await sapLogin('secretnew')
     await sapp.inject({ method: 'GET', url: '/api/search?q=abc', headers: { cookie: c } })
     expect(seen).toEqual(['search:-'])
+  })
+})
+
+describe('向量檔整批匯入（0135）', () => {
+  let iapp: FastifyInstance
+  let seen: string[]
+  const g = { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }
+  beforeEach(() => {
+    seen = []
+    const auth = new AuthService(repo, { now: () => clock, sessionTtlMs: 3600_000, maxFailures: 5, lockMs: 15 * 60_000 })
+    const info = { id: 7, status: 'done' } as never
+    iapp = buildApp({
+      auth, search: { search: async () => [] }, cookieSecure: true, allowedOrigins: [ORIGIN],
+      featureImport: {
+        check: async (a, srid, scheme, rows) => { seen.push(`check:${a}:${srid}:${scheme}:${rows.length}`); return [] },
+        begin: async (a, b) => { seen.push(`begin:${a}:${b.nRows}`); return 7 },
+        rows: async (a, id, rows) => { seen.push(`rows:${a}:${id}:${rows.map((r) => r.row).join(',')}`); return [] },
+        finish: async (a, id) => { seen.push(`finish:${a}:${id}`); return info },
+        list: async (a) => { seen.push(`list:${a}`); return [] },
+        problems: async () => [],
+        undo: async (a, id) => { seen.push(`undo:${a}:${id}`); return info },
+        missing: async (a, scheme, exts) => { seen.push(`missing:${a}:${scheme}:${exts.join(',')}`); return { n: 0, items: [] } },
+        conflicts: async (a, id) => { seen.push(`conflicts:${a}:${id}`); return [] },
+        resolve: async (a, id, ids, take) => { seen.push(`resolve:${a}:${id}:${ids.join(',')}:${take}`); return { results: [] } },
+      },
+    })
+  })
+  const as = async (u: string) => cookieOf(await iapp.inject({ method: 'POST', url: '/api/auth/login', payload: { username: u, password: PW } }))
+  const post = async (u: string, url: string, payload: unknown = {}) =>
+    iapp.inject({ method: 'POST', url, headers: { cookie: await as(u), origin: ORIGIN }, payload: payload as object })
+
+  it('要 feat_edit：檢視者被擋，資料庫不會被叫到', async () => {
+    const r = await post('viewer1', '/api/edit/import/check', { srid: 3826, rows: [{ row: 0, type: 'STR.BLD', g }] })
+    expect(r.statusCode).toBe(403)
+    expect(seen).toEqual([])
+  })
+  it('試算、開始、寫入、結束、撤銷都以操作者身分呼叫', async () => {
+    expect((await post('editor1', '/api/edit/import/check', { srid: 3826, scheme: ' OSM ', rows: [{ row: 0, type: 'STR.BLD', g }] })).statusCode).toBe(200)
+    expect((await post('editor1', '/api/edit/import/batches', { fileName: 'a.shp', srid: 3826, nRows: 2 })).json()).toEqual({ id: 7 })
+    expect((await post('editor1', '/api/edit/import/batches/7/rows', { rows: [{ row: 1, type: 'STR.BLD', g }, { row: 0, type: 'STR.BLD', g }] })).statusCode).toBe(200)
+    expect((await post('editor1', '/api/edit/import/batches/7/finish')).statusCode).toBe(200)
+    expect((await post('editor1', '/api/edit/import/batches/7/undo')).statusCode).toBe(200)
+    expect(seen).toEqual(['check:editor1:3826:OSM:1', 'begin:editor1:2', 'rows:editor1:7:1,0', 'finish:editor1:7', 'undo:editor1:7'])
+  })
+  it('輸入的形狀不對就擋下：坐標系統、列號重複、形狀種類、日期、批次編號', async () => {
+    const bad: [string, unknown][] = [
+      ['/api/edit/import/check', { srid: 3828, rows: [{ row: 0, type: 'STR.BLD', g }] }],
+      ['/api/edit/import/check', { srid: 3826, rows: [{ row: 0, type: 'STR.BLD', g }, { row: 0, type: 'STR.BLD', g }] }],
+      ['/api/edit/import/check', { srid: 3826, rows: [{ row: 0, type: 'STR.BLD', g: { type: 'GeometryCollection', coordinates: [] } }] }],
+      ['/api/edit/import/check', { srid: 3826, rows: [{ row: 0, type: 'STR.BLD', exist_from: '2020/1/1', g }] }],
+      ['/api/edit/import/check', { srid: 3826, rows: [{ row: 0, type: 'STR.BLD', attrs: { name: 'x' }, g }] }],
+      ['/api/edit/import/batches', { fileName: 'a.shp', srid: 3826, nRows: 50001 }],
+    ]
+    for (const [url, p] of bad) expect((await post('editor1', url, p)).statusCode, JSON.stringify(p)).toBe(400)
+    expect((await post('editor1', '/api/edit/import/batches/0/undo')).statusCode).toBe(404)
+    expect(seen).toEqual([])
+  })
+  it('重新匯入（0136）：新版沒有的、差異的列表與決定都以操作者身分呼叫；輸入不對擋下', async () => {
+    expect((await post('editor1', '/api/edit/import/missing', { scheme: 'OSM', exts: ['a', 'b'] })).statusCode).toBe(200)
+    const c = await iapp.inject({ method: 'GET', url: '/api/edit/import/batches/7/conflicts', headers: { cookie: await as('editor1') } })
+    expect(c.statusCode).toBe(200)
+    expect((await post('editor1', '/api/edit/import/batches/7/resolve', { ids: [3, 4], take: false })).statusCode).toBe(200)
+    expect(seen).toEqual(['missing:editor1:OSM:a,b', 'conflicts:editor1:7', 'resolve:editor1:7:3,4:false'])
+    seen = []
+    for (const [url, p] of [
+      ['/api/edit/import/missing', { exts: ['a'] }],
+      ['/api/edit/import/missing', { scheme: 'OSM', exts: [1] }],
+      ['/api/edit/import/batches/7/resolve', { ids: [], take: true }],
+      ['/api/edit/import/batches/7/resolve', { ids: [1.5], take: true }],
+      ['/api/edit/import/batches/7/resolve', { ids: [1], take: 'yes' }],
+    ] as [string, unknown][]) expect((await post('editor1', url, p)).statusCode, JSON.stringify(p)).toBe(400)
+    expect((await post('viewer1', '/api/edit/import/batches/7/resolve', { ids: [1], take: true })).statusCode).toBe(403)
+    expect(seen).toEqual([])
   })
 })

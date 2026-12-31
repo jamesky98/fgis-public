@@ -2,8 +2,10 @@
 // 圖徵與形狀的讀寫 0083 起全部走通用編輯（generic.ts，全面整合 U2～U6b）：地標（edit.landmark）、區塊（edit.site）的舊路徑拿掉。
 // 拆表、改名留舊名、刪除改歇業、版本號等規則全在資料庫的觸發器，這裡不重寫一份；只做形狀檢查（型別、範圍、筆數上限），
 // 並把觸發器的錯誤訊息原樣轉給編輯者。
-// 坐標以 GeoJSON 經緯度往返，資料庫轉 3826（小數 9 位約 0.1 mm，在容許值內：系統參數 edit.geom_moved_m，預設 1 mm，0019）。
+// 坐標以 GeoJSON 經緯度往返，資料庫也存經緯度（0131），原樣寫入（小數 9 位約 0.1 mm，在容許值內：系統參數 edit.geom_moved_m，預設 1 mm，0019）。
+import { MAX_EDIT_LAT, okLon } from '../crs.js'
 import type pg from 'pg'
+import { editTx } from '../review/review.js'
 import { readAs } from '../sensScope.js'
 
 export type Geometry =
@@ -89,9 +91,6 @@ export type EditOptions = {
 
 // ---------------------------------------------------------------- 輸入檢查
 
-// 服務範圍（與圖磚函式、搜尋相同）：118～124°E、21～27°N
-const LON = [118, 124] as const
-const LAT = [21, 27] as const
 export const MAX_VERTICES = 5000
 /** 一次讀取的範圍上限（經緯度）：約 3 km 見方，編輯頁放大到 z17 以上才讀 */
 export const MAX_BBOX_DEG = 0.03
@@ -100,10 +99,10 @@ export type Problem = { error: string }
 export const fail = (error: string): Problem => ({ error })
 export const isProblem = (x: unknown): x is Problem => typeof x === 'object' && x !== null && 'error' in x
 
+/** 地圖畫得到的經緯度（不限地區；0133）。跨 180 度經線的不支援：畫到另一邊時經度超過 180，會被擋 */
 export function inRange(c: unknown): c is [number, number] {
   return Array.isArray(c) && c.length >= 2 && typeof c[0] === 'number' && typeof c[1] === 'number'
-    && Number.isFinite(c[0]) && Number.isFinite(c[1])
-    && c[0] >= LON[0] && c[0] <= LON[1] && c[1] >= LAT[0] && c[1] <= LAT[1]
+    && okLon(c[0]) && Math.abs(c[1]) <= MAX_EDIT_LAT
 }
 
 export function checkRings(rings: unknown, count: { n: number }): boolean {
@@ -118,7 +117,7 @@ export function checkRings(rings: unknown, count: { n: number }): boolean {
   return true
 }
 
-/** 線：每一段至少兩個點、都在服務範圍內 */
+/** 線：每一段至少兩個點、坐標都在地圖的範圍內 */
 export function checkPath(path: unknown, count: { n: number }): boolean {
   if (!Array.isArray(path) || path.length < 2) return false
   for (const c of path) {
@@ -178,7 +177,7 @@ export function parseBaseVersion(v: unknown): number | Problem {
 // ---------------------------------------------------------------- PostgreSQL
 
 // 去掉高程：帶 Z 值的 GeoJSON 會違反 core.geom 的二維檢查，編輯者看到看不懂的錯誤
-export const GEOM_IN = (p: string) => `ST_Transform(ST_SetSRID(ST_Force2D(ST_GeomFromGeoJSON(${p})), 4326), 3826)`
+export const GEOM_IN = (p: string) => `ST_SetSRID(ST_Force2D(ST_GeomFromGeoJSON(${p})), 4326)`
 
 const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
 
@@ -197,21 +196,9 @@ export class PgEditRepo implements EditRepo {
   constructor(private readonly pool: pg.Pool) {}
 
   /** 以編輯者身分在一個交易內執行；觸發器的錯誤轉成 EditError */
-  private async tx<T>(actor: string, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
-    const c = await this.pool.connect()
-    try {
-      await c.query('BEGIN')
-      // 0120：操作者＋依他有沒有 view_r 設定看得到機敏的範圍（core.set_actor）
-      await c.query('SELECT core.set_actor($1)', [actor])
-      const r = await fn(c)
-      await c.query('COMMIT')
-      return r
-    } catch (e) {
-      await c.query('ROLLBACK').catch(() => {})
-      throw toEditError(e)
-    } finally {
-      c.release()
-    }
+  // 0137：審查流程打開時記成待審的操作、不寫入（review/review.ts）
+  private tx<T>(actor: string, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+    return editTx(this.pool, actor, fn)
   }
 
   // ---------------------------------------------------------------- 關係樹（0061）

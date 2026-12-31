@@ -9,7 +9,7 @@ import { FilterError, parseFilterInView, parseFilterQuery, type FilterRepo, type
 import type { PurgeStatus } from './tiles/purge.js'
 import type { TileBuildStatus } from './tiles/build.js'
 import {
-  EditError, isProblem, parseBaseVersion, parseBBox, parseUnlink,
+  EditError, fail as editFail, isProblem, parseBaseVersion, parseBBox, parseUnlink,
   type EditRepo,
 } from './edit/edit.js'
 import {
@@ -25,20 +25,25 @@ import {
   parseShapeGeometry, type GenericRepo,
 } from './edit/generic.js'
 import type { StyleRepo } from './style/style.js'
+import { isFileSrid, isLocalSrid } from './crs.js'
 import { ImportError, importVector as defaultImportVector, MAX_IMPORT_BYTES, type ImportEncoding, type ImportSrs } from './vector/vectorImport.js'
 import { ExportError, exportVector as defaultExportVector, MAX_EXPORT_BYTES, parseExportRequest } from './vector/vectorExport.js'
-import { buildExportRequest, FeatureExportError, parseFeatureExport, ROW_LIMIT, type FeatureExportRepo } from './vector/featureExport.js'
+import { exportFrom, buildExportRequest, FeatureExportError, parseFeatureExport, ROW_LIMIT, type FeatureExportRepo } from './vector/featureExport.js'
 import { originAllowed } from './origin.js'
-import { isSignupProblem, parseApplication, parseEmail, parseInviteInput, parseLocale, parseNewAccount, parseToken, SignupError, type SignupRepo } from './signup/signup.js'
+import { isSignupProblem, parseApplication, parseEmail, parseInviteInput, parseLocale, parseNames, parseNewAccount, parseToken, SignupError, type SignupRepo, suggestUsername } from './signup/signup.js'
 import type { Mailer } from './mail/mail.js'
 import type { AccountMailRepo, Verified } from './mail/account.js'
 import { mailLang, mailTime } from './mail/templates.js'
 import { passwordProblem } from './auth/password.js'
 import { hashSessionToken, newSessionToken } from './auth/tokens.js'
+import { GoogleLoginError, nonceOf, nonceSecret, type GoogleClaims, type GoogleIdTokenVerifier } from '@jamesky98/google-login-server'
+import type { IdentityRepo } from './auth/identity.js'
 import type { SensScope } from './sensScope.js'
 import type { CachedAttribution, SiteInfo } from './attribution/attribution.js'
 import { parseOn, parseSensitiveTarget, SensitiveError, type SensitiveRepo } from './sensitive/sensitive.js'
 import { GeorefError, parseGeorefInput, parseKind, SHA256_RE, type GeorefRepo } from './georef/georef.js'
+import type { ReviewMailEvent, ReviewRepo } from './review/review.js'
+import { ImportError as FeatureImportError, okSrid, parseBegin, parseConflictIds, parseExts, parseRows, parseScheme, type ImportRepo } from './import/featureImport.js'
 import {
   BASE_LANGUAGES, checkLanguage, I18nError, isProblem as isI18nProblem, LOCALE_RE, parseChangeQuery, parseMessages, seedBaseLanguages, type Catalog, type I18nRepo,
 } from './i18n/i18n.js'
@@ -48,6 +53,9 @@ import {
 } from './attrs/attrs.js'
 
 export const SESSION_COOKIE = 'fgis_session'
+/** Google 登入的 nonce（0141）：cookie 放隨機值，交給 Google 的是它的雜湊；別處拿到的 ID token 沒有這個 cookie 就不能用 */
+export const GOOGLE_NONCE_COOKIE = 'fgis_gnonce'
+const GOOGLE_NONCE_PATH = '/api/auth/google'
 export const LOGIN_FAILED_MESSAGE = '帳號或密碼不正確；連續失敗多次時請稍候 15 分鐘再試'
 
 export type AppOptions = {
@@ -82,11 +90,18 @@ export type AppOptions = {
   featureExport?: FeatureExportRepo
   /** 參考影像的定位檔（0098；決策紀錄第 35 條 3b2）；沒給時定位檔 API 回 503 */
   georef?: GeorefRepo
+  /** 向量檔整批匯入成系統圖徵（0135；決策紀錄第 48 條）；沒給時 /api/edit/import/* 回 503 */
+  featureImport?: ImportRepo
+  /** 審查流程（0137；決策紀錄第 49 條）；沒給時審查 API 回 503 */
+  review?: ReviewRepo
   /** 使用者自己申請帳號、邀請連結（0124；決策紀錄第 45 條）；沒給時申請與邀請 API 回 503 */
   signup?: SignupRepo
   /** 系統寄信（0125；決策紀錄第 46 條）：沒給時 email、忘記密碼的 API 回 503；沒設定 SMTP 時 mailer.enabled 是 false */
   mailer?: Mailer
   accountMail?: AccountMailRepo
+  /** 用 Google 帳號登入（0141；決策紀錄第 50 條）：沒設定 GOOGLE_CLIENT_ID 時沒有 google（不提供登入與綁定，仍可解除） */
+  google?: Pick<GoogleIdTokenVerifier, 'clientId' | 'verify'>
+  identities?: IdentityRepo
   /** 介面的語言檔（0108；決策紀錄第 40 條）；沒給時語言 API 回 503 */
   i18n?: I18nRepo
   /** 索引目錄（前端建置時產生、隨前端部署）；讀不到回 null（檢核標成無法檢核） */
@@ -336,6 +351,140 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     return reply.code(204).send()
   })
 
+  // ---- 用 Google 帳號登入（0141；決策紀錄第 50 條）：前端用 Google 的按鈕拿到 ID token，這裡驗過才信。
+  // 只用 Google 的識別碼（sub）找綁定的帳號：不用 email 合併。綁定要先登入並再輸入一次密碼。
+  // 沒綁定的人：後台打開開關（0142 auth.google_signup_open）時可以建立檢視者帳號，要他自己按「建立」，不會一登入就自動建。
+  // nginx 對 POST /api/auth/google/login、/link 依來源限速。token、識別碼、Google 的 email 都不寫進紀錄
+  const GOOGLE_OFF = '這個網站沒有啟用 Google 登入'
+  app.get('/api/auth/google', async (req, reply) => {
+    if (!opts.google || !opts.identities) return noStore(reply).send({ enabled: false })
+    // 已經有的沿用：同時開兩個分頁時，後開的不能讓先開的失效
+    const secret = nonceSecret(req.cookies[GOOGLE_NONCE_COOKIE])
+    reply.setCookie(GOOGLE_NONCE_COOKIE, secret, { path: GOOGLE_NONCE_PATH, httpOnly: true, sameSite: 'strict', secure: cookieSecureFor(req), maxAge: 3600 })
+    return noStore(reply).send({ enabled: true, clientId: opts.google.clientId, nonce: nonceOf(secret) })
+  })
+  /** 驗請求裡的 ID token；不能用時已經回應，回 null */
+  const googleClaims = async (req: FastifyRequest, reply: FastifyReply): Promise<GoogleClaims | null> => {
+    if (!opts.google || !opts.identities) {
+      reply.code(503).send({ message: GOOGLE_OFF })
+      return null
+    }
+    const credential = (req.body as { credential?: unknown } | null)?.credential
+    try {
+      return await opts.google.verify(credential, req.cookies[GOOGLE_NONCE_COOKIE])
+    } catch (e) {
+      if (!(e instanceof GoogleLoginError)) throw e
+      req.log.warn({ reason: e.reason }, 'Google 的 ID token 驗證失敗')
+      if (e.reason === 'unavailable') reply.code(503).send({ message: '現在連不到 Google，請稍後再試，或用帳號密碼登入' })
+      else reply.code(401).send({ message: 'Google 登入的驗證失敗或已過期，請重新整理頁面再試' })
+      return null
+    }
+  }
+  const GOOGLE_EMAIL_TAKEN = '這個 Google 帳號的 email 已有帳號使用：請先用原本的帳號登入，再從帳號選單的「登入方式」綁定'
+  const trustedEmail = (g: GoogleClaims) => (g.emailTrusted ? parseEmail(g.email) : null)
+  const clearNonce = (reply: FastifyReply) => reply.clearCookie(GOOGLE_NONCE_COOKIE, { path: GOOGLE_NONCE_PATH })
+  app.post('/api/auth/google/login', async (req, reply) => {
+    const g = await googleClaims(req, reply)
+    if (!g) return
+    const uid = await opts.identities!.findUser('google', g.subject)
+    const r = uid === null ? null : await auth.loginExternal(uid, { userAgent: req.headers['user-agent'], ip: req.ip })
+    if (!r?.ok) {
+      // 可以建立帳號的：帶回預填的內容，前端換成「建立帳號」的表單（同一個 ID token 再送一次，nonce 的 cookie 不清）
+      const st = uid === null ? await opts.identities!.signupState('google', g.subject, trustedEmail(g)) : 'bound'
+      if (st === 'ok') {
+        return noStore(reply).code(403).send({
+          message: '這個 Google 帳號還沒有對應的帳號',
+          signup: { username: suggestUsername(g.email), displayName: (g.name ?? '').trim().slice(0, 50), email: g.email },
+        })
+      }
+      if (st === 'email_taken') return reply.code(409).send({ message: GOOGLE_EMAIL_TAKEN })
+      // 沒綁定、帳號停用都回同一句
+      return reply.code(403).send({ message: '這個 Google 帳號不能登入：請先用帳號密碼登入，再從帳號選單的「登入方式」綁定' })
+    }
+    clearNonce(reply)
+    setSessionCookie(req, reply, r.token, r.expiresAt)
+    return { user: r.user }
+  })
+  // 用 Google 建立檢視者帳號（0142；決策紀錄第 50 條第 5 節）：建好就登入。開關、上限、名稱與 email 重複由資料庫擋
+  app.post('/api/auth/google/signup', async (req, reply) => {
+    const g = await googleClaims(req, reply)
+    if (!g) return
+    const body = req.body as Record<string, unknown>
+    const a = parseNames(body)
+    if (isSignupProblem(a)) return reply.code(400).send({ message: a.error })
+    const locale = parseLocale(body.locale)
+    const email = parseEmail(g.email)
+    const emailToken = newSessionToken()
+    let uid: number
+    try {
+      uid = await opts.identities!.signup({ provider: 'google', subject: g.subject, email, emailTrusted: email !== null && g.emailTrusted, ...a, locale, emailTokenHash: hashSessionToken(emailToken) })
+    } catch (e) {
+      return sendSignupError(reply, e)
+    }
+    req.log.info({ username: a.username }, '用 Google 建立帳號')
+    // Google 不能擔保的 email 照舊寄確認信（帳號照常可用；寄不出去時從帳號選單重寄）
+    const sent = email && !g.emailTrusted && mailer
+      ? await mailer.send('email_verify', email, locale, { name: a.displayName, email, link: mailer.link('verify', emailToken) }, uid)
+      : { ok: false as const, error: '' }
+    clearNonce(reply)
+    const r = await auth.loginExternal(uid, { userAgent: req.headers['user-agent'], ip: req.ip })
+    if (r.ok) setSessionCookie(req, reply, r.token, r.expiresAt)
+    return noStore(reply).code(201).send({ user: r.ok ? r.user : null, emailSent: sent.ok })
+  })
+  /** 管自己的登入方式：要登入，而且改過臨時密碼、填過 email（同 auth.check 的關卡，但不看權限） */
+  const identityUser = async (req: FastifyRequest, reply: FastifyReply) => {
+    const u = await auth.currentUser(tokenOf(req))
+    if (!u) reply.code(401).send({ message: '尚未登入' })
+    else if (u.mustChangePassword || u.mustSetEmail) reply.code(403).send({ message: gateText(u.mustChangePassword ? 'must_change_password' : 'must_set_email', '') })
+    else if (!opts.identities) reply.code(503).send({ message: GOOGLE_OFF })
+    else return u
+    return null
+  }
+  /** 通知本人（確認過的 email；背景寄，結果記進寄信紀錄）：帳號被別人動手腳時看得到 */
+  const notifyIdentity = (kind: 'identity_linked' | 'identity_unlinked', u: { id: number; username: string; displayName: string; email?: string | null; locale?: string | null }) => {
+    if (!mailer?.enabled || !u.email) return
+    void mailer.send(kind, u.email, u.locale,
+      { name: u.displayName, username: u.username, provider: 'Google', at: mailTime(new Date(), u.locale), link: `${mailer.linkOrigin}/` }, u.id)
+  }
+  app.get('/api/auth/identities', async (req, reply) => {
+    const u = await identityUser(req, reply)
+    if (!u) return
+    // hasPassword：沒有密碼的（用 Google 建立的）不能解除，畫面改成說明怎麼設密碼
+    return noStore(reply).send({ identities: await opts.identities!.list(u.id), hasPassword: await auth.hasPassword(u.id) })
+  })
+  app.post<{ Body: { credential?: unknown; password?: unknown } }>('/api/auth/google/link', async (req, reply) => {
+    const u = await identityUser(req, reply)
+    if (!u) return
+    const g = await googleClaims(req, reply)
+    if (!g) return
+    const password = req.body?.password
+    const hash = typeof password === 'string' ? await auth.confirmPassword(u.id, password) : null
+    if (!hash) {
+      return reply.code(400).send({ message: '目前的密碼不正確；連續失敗多次時請稍候 15 分鐘再試' })
+    }
+    try {
+      await opts.identities!.link(u.id, 'google', g.subject, g.email, hash)
+    } catch (e) {
+      return sendSignupError(reply, e)
+    }
+    clearNonce(reply)
+    req.log.info({ username: u.username }, '綁定 Google 登入')
+    notifyIdentity('identity_linked', u)
+    return noStore(reply).send({ identities: await opts.identities!.list(u.id) })
+  })
+  app.delete('/api/auth/google/link', async (req, reply) => {
+    const u = await identityUser(req, reply)
+    if (!u) return
+    try {
+      await opts.identities!.unlink(u.id, 'google')
+    } catch (e) {
+      return sendSignupError(reply, e)
+    }
+    req.log.info({ username: u.username }, '解除 Google 登入')
+    notifyIdentity('identity_unlinked', u)
+    return noStore(reply).send({ identities: await opts.identities!.list(u.id) })
+  })
+
   // nginx auth_request：X-Fgis-Require 由 nginx 依網址設定要的權限（view／edit／admin…；0115 起，舊的 viewer／editor／admin 照舊接受）；
   // 通過回 204 並帶 X-Fgis-User、X-Fgis-Permissions（展開後的權限），nginx 轉給後面的服務
   app.get('/auth/check', QUIET, async (req, reply) => {
@@ -542,6 +691,152 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     }
   })
 
+  // ---------------------------------------------------------------- 審查流程（0137；決策紀錄第 49 條 R2）
+  // 編輯者：自己的批次（送審、撤回、放棄）；審查者（review，機敏的要 review_r）：待審清單、看操作、退回、核可。
+  // 誰能做什麼、狀態怎麼轉只寫在資料庫（edit._review_set、edit.review_can_review）；這裡只擋輸入形狀與登入
+  const requireReviewer = (req: FastifyRequest, reply: FastifyReply) => requirePerm(req, reply, 'review', '只有審查者能看待審的修改')
+  const reviewText = (v: unknown, max: number): string | null | { error: string } => {
+    if (v === undefined || v === null) return null
+    if (typeof v !== 'string') return editFail('說明的格式不正確')
+    const t = v.trim()
+    if (t.length > max) return editFail(`說明太長（最多 ${max} 字）`)
+    return t || null
+  }
+
+  app.get('/api/edit/review/mine', async (req, reply) => {
+    const actor = await requireEditor(req, reply)
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    const enabled = await opts.review.enabled()
+    return reply.header('Cache-Control', 'no-store').send({ enabled, mine: await opts.review.mine(actor), imports: await opts.review.imports(actor) })
+  })
+
+  // 審查的通知（0139；決策紀錄第 49 條第 8 節）：收件人由資料庫決定（edit.review_mail_to），在背景寄，每一封都記進寄信紀錄
+  const notifyReview = (log: FastifyRequest['log'], b: Record<string, unknown> | null | undefined, event: ReviewMailEvent) => {
+    const review = opts.review
+    if (!review || !mailer?.enabled || !b || b.id === undefined) return
+    const id = Number(b.id)
+    void (async () => {
+      for (const c of await review.mailTo(id, event)) {
+        const link = `${mailer.linkOrigin}/edit/`
+        if (event === 'submitted') {
+          await mailer.send('review_submitted', c.email, c.locale,
+            { name: c.displayName, editor: String(b.editor ?? ''), batch: id, summary: String(b.note ?? ''), nOps: Number(b.nOps ?? 0), link }, id)
+        } else if (event === 'approved') {
+          await mailer.send('review_approved', c.email, c.locale, { name: c.displayName, batch: id, reviewer: String(b.reviewedBy ?? ''), link }, id)
+        } else {
+          await mailer.send('review_returned', c.email, c.locale,
+            { name: c.displayName, batch: id, reviewer: String(b.reviewedBy ?? ''), reason: String(b.returnReason ?? ''), link }, id)
+        }
+      }
+    })().catch((e) => log.error(e, '寄審查的通知失敗'))
+  }
+
+  app.post<{ Params: { id: string; act: string }; Body: { note?: unknown } }>('/api/edit/review/:id/:act(submit|withdraw|discard)', async (req, reply) => {
+    const id = idOf(req.params.id)
+    if (!id) return reply.code(404).send({ message: '沒有這個待審批次' })
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    const act = req.params.act
+    try {
+      if (act === 'submit') {
+        const note = reviewText(req.body?.note, 2000)
+        if (isProblem(note)) return reply.code(400).send({ message: note.error })
+        const b = await opts.review.submit(actor, id, note)
+        notifyReview(req.log, b, 'submitted')
+        return reply.send(b)
+      }
+      return reply.send(act === 'withdraw' ? await opts.review.withdraw(actor, id) : await opts.review.discard(actor, id))
+    } catch (e) {
+      return sendEditError(reply, e)
+    }
+  })
+
+  // 移除第 seq 次起的修改（0144）：和目前的資料衝突、送不出去時用
+  app.post<{ Params: { id: string }; Body: { seq?: unknown } }>('/api/edit/review/:id/drop', async (req, reply) => {
+    const id = idOf(req.params.id)
+    if (!id) return reply.code(404).send({ message: '沒有這個待審批次' })
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    const seq = req.body?.seq
+    if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 1 || seq > 1_000_000) return reply.code(400).send({ message: '要移除的次數不正確' })
+    try {
+      return reply.send(await opts.review.dropFrom(actor, id, seq))
+    } catch (e) {
+      return sendEditError(reply, e)
+    }
+  })
+
+  app.get('/api/edit/review/queue', async (req, reply) => {
+    const actor = await requireReviewer(req, reply)
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    return reply.header('Cache-Control', 'no-store').send({ batches: await opts.review.queue(actor) })
+  })
+
+  app.get<{ Params: { id: string } }>('/api/edit/review/:id/ops', async (req, reply) => {
+    const id = idOf(req.params.id)
+    if (!id) return reply.code(404).send({ message: '沒有這個待審批次' })
+    const actor = await requireEditor(req, reply)   // 本人或審查者：資料庫判斷
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    try {
+      return reply.header('Cache-Control', 'no-store').send({ ops: await opts.review.ops(actor, id) })
+    } catch (e) {
+      return sendEditError(reply, e)
+    }
+  })
+
+  // 前後對照（R3）：本人看草稿疊圖、審查者看差異；同一支
+  app.get<{ Params: { id: string } }>('/api/edit/review/:id/diff', async (req, reply) => {
+    const id = idOf(req.params.id)
+    if (!id) return reply.code(404).send({ message: '沒有這個待審批次' })
+    const actor = await requireEditor(req, reply)   // 本人或審查者：資料庫判斷
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    try {
+      return reply.header('Cache-Control', 'no-store').send(await opts.review.diff(actor, id))
+    } catch (e) {
+      return sendEditError(reply, e)
+    }
+  })
+
+  app.post<{ Params: { id: string }; Body: { reason?: unknown } }>('/api/edit/review/:id/return', async (req, reply) => {
+    const id = idOf(req.params.id)
+    if (!id) return reply.code(404).send({ message: '沒有這個待審批次' })
+    const actor = await requireReviewer(req, reply)
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    const reason = reviewText(req.body?.reason, 2000)
+    if (isProblem(reason)) return reply.code(400).send({ message: reason.error })
+    if (!reason) return reply.code(400).send({ message: '退回要寫原因' })
+    try {
+      const b = await opts.review.returnBatch(actor, id, reason)
+      notifyReview(req.log, b, 'returned')
+      return reply.send(b)
+    } catch (e) {
+      return sendEditError(reply, e)
+    }
+  })
+
+  app.post<{ Params: { id: string } }>('/api/edit/review/:id/approve', async (req, reply) => {
+    const id = idOf(req.params.id)
+    if (!id) return reply.code(404).send({ message: '沒有這個待審批次' })
+    const actor = await requireReviewer(req, reply)
+    if (!actor) return
+    if (!opts.review) return reply.code(503).send({ message: '審查功能未啟用' })
+    try {
+      const r = await opts.review.approve(actor, id)
+      req.log.info({ reviewBatch: id, ok: r.ok, ms: r.ms }, 'review approve')   // 決策紀錄第 49 條第 3 節：核可（整批重做）的時間
+      notifyReview(req.log, r.batch, r.ok ? 'approved' : 'returned')   // 重做失敗時資料庫已退回並寫原因
+      return reply.send(r)
+    } catch (e) {
+      return sendEditError(reply, e)
+    }
+  })
+
   // ---------------------------------------------------------------- 關係樹（0061，屬性頁籤第 3 區）
   // 讀：任何種類的圖徵都用同一支（id 是圖徵的 id）
   app.get<{ Params: { id: string } }>('/api/edit/features/:id/relations', async (req, reply) => {
@@ -649,7 +944,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       const name = typeof req.query.name === 'string' ? req.query.name.slice(0, 200) : ''
       // local＝沒有坐標（本地坐標，3c1）：檔案沒記錄坐標系統的圖層照原值，等對位
       const srs = req.query.srs === 'local' ? 'local' : Number(req.query.srs ?? 3826)
-      if (srs !== 'local' && srs !== 3826 && srs !== 4326 && srs !== 3828) return reply.code(400).send({ message: '坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2、沒有坐標（本地坐標）' })
+      if (srs !== 'local' && !isFileSrid(srs)) return reply.code(400).send({ message: '坐標系統只能選 TWD97 TM2、TWD97 經緯度、TWD67 TM2、UTM、沒有坐標（本地坐標）' })
       const encoding = req.query.encoding ?? 'auto'
       if (encoding !== 'auto' && encoding !== 'big5' && encoding !== 'utf8') return reply.code(400).send({ message: '文字編碼只能選自動、Big5、UTF-8' })
       if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ message: '請用 application/octet-stream 送檔案內容' })
@@ -691,7 +986,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     if ('error' in b) return reply.code(400).send({ message: b.error })
     try {
       if (b.mode === 'count') return reply.header('Cache-Control', 'no-store').send(await opts.featureExport.count(b.query, actor))
-      const rows = await opts.featureExport.rows(b.query, ROW_LIMIT, actor)
+      const rows = await opts.featureExport.rows(b.query, ROW_LIMIT, actor, exportFrom(b.out!.srs))
       if (!rows.length) return reply.code(422).send({ message: '沒有要匯出的圖徵' })
       if (rows.length >= ROW_LIMIT) return reply.code(422).send({ message: `圖徵太多（超過 ${(ROW_LIMIT - 1).toLocaleString('en-US')} 筆）：請多加條件或縮小範圍` })
       const er = buildExportRequest(rows, b.out!)
@@ -763,6 +1058,128 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     }
   })
 
+  // ---------------------------------------------------------------- 向量檔整批匯入成系統圖徵（0135；決策紀錄第 48 條）
+  // 要 feat_edit（資料庫 edit.require_actor 再擋）；撤銷別人的批次要 gis（資料庫擋）
+  const importOff = (reply: FastifyReply) => reply.code(503).send({ message: '匯入功能未啟用' })
+  const batchIdOf = (v: string): number | null => (/^[1-9]\d{0,15}$/.test(v) ? Number(v) : null)
+  const importRun = async <T>(reply: FastifyReply, f: () => Promise<T>) => {
+    try {
+      return reply.header('Cache-Control', 'no-store').send(await f())
+    } catch (e) {
+      if (e instanceof FeatureImportError) return reply.code(e.status).send({ message: e.message })
+      throw e
+    }
+  }
+  app.post<{ Body: Record<string, unknown> }>('/api/edit/import/check', { bodyLimit: MAX_EXPORT_BYTES }, async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const b = req.body ?? {}
+    if (!okSrid(b.srid)) return reply.code(400).send({ message: '不能用的坐標系統' })
+    const scheme = parseScheme(b.scheme)
+    if (scheme !== null && typeof scheme === 'object') return reply.code(400).send({ message: scheme.error })
+    const rows = parseRows(b.rows)
+    if ('error' in rows) return reply.code(400).send({ message: rows.error })
+    const repo = opts.featureImport
+    return importRun(reply, async () => ({ results: await repo.check(actor, b.srid as number, scheme, rows) }))
+  })
+  app.get('/api/edit/import/batches', async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const repo = opts.featureImport
+    return importRun(reply, async () => ({ batches: await repo.list(actor) }))
+  })
+  app.post<{ Body: Record<string, unknown> }>('/api/edit/import/batches', async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const input = parseBegin(req.body)
+    if ('error' in input) return reply.code(400).send({ message: input.error })
+    const repo = opts.featureImport
+    return importRun(reply, async () => {
+      const id = await repo.begin(actor, input)
+      req.log.info({ actor, batch: id, file: input.fileName, rows: input.nRows }, 'import batch begun')
+      return { id }
+    })
+  })
+  app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/api/edit/import/batches/:id/rows', { bodyLimit: MAX_EXPORT_BYTES }, async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const id = batchIdOf(req.params.id)
+    if (id === null) return reply.code(404).send({ message: '沒有這個匯入批次' })
+    const rows = parseRows(req.body?.rows)
+    if ('error' in rows) return reply.code(400).send({ message: rows.error })
+    const repo = opts.featureImport
+    return importRun(reply, async () => ({ results: await repo.rows(actor, id, rows) }))
+  })
+  for (const [path, act] of [['finish', 'finish'], ['undo', 'undo']] as const) {
+    app.post<{ Params: { id: string } }>(`/api/edit/import/batches/:id/${path}`, async (req, reply) => {
+      const actor = await requireFeatEdit(req, reply)
+      if (!actor) return
+      if (!opts.featureImport) return importOff(reply)
+      const id = batchIdOf(req.params.id)
+      if (id === null) return reply.code(404).send({ message: '沒有這個匯入批次' })
+      const repo = opts.featureImport
+      return importRun(reply, async () => {
+        const batch = await repo[act](actor, id)
+        req.log.info({ actor, batch: id, status: batch.status }, `import batch ${act}`)
+        notifyReview(req.log, batch.review, 'submitted')   // 0139：審查開關打開時自成一批送審
+        return { batch }
+      })
+    })
+  }
+  app.get<{ Params: { id: string } }>('/api/edit/import/batches/:id/problems', async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const id = batchIdOf(req.params.id)
+    if (id === null) return reply.code(404).send({ message: '沒有這個匯入批次' })
+    const repo = opts.featureImport
+    return importRun(reply, async () => ({ problems: await repo.problems(actor, id) }))
+  })
+  // 0136：新版沒有的、差異的列表與逐筆決定
+  app.post<{ Body: Record<string, unknown> }>('/api/edit/import/missing', { bodyLimit: MAX_EXPORT_BYTES }, async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const scheme = parseScheme(req.body?.scheme)
+    if (scheme === null) return reply.code(400).send({ message: '有外部識別碼時要指定種類' })
+    if (typeof scheme === 'object') return reply.code(400).send({ message: scheme.error })
+    const exts = parseExts(req.body?.exts)
+    if ('error' in exts) return reply.code(400).send({ message: exts.error })
+    const repo = opts.featureImport
+    return importRun(reply, async () => ({ missing: await repo.missing(actor, scheme, exts) }))
+  })
+  app.get<{ Params: { id: string } }>('/api/edit/import/batches/:id/conflicts', async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const id = batchIdOf(req.params.id)
+    if (id === null) return reply.code(404).send({ message: '沒有這個匯入批次' })
+    const repo = opts.featureImport
+    return importRun(reply, async () => ({ conflicts: await repo.conflicts(actor, id) }))
+  })
+  app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/api/edit/import/batches/:id/resolve', async (req, reply) => {
+    const actor = await requireFeatEdit(req, reply)
+    if (!actor) return
+    if (!opts.featureImport) return importOff(reply)
+    const id = batchIdOf(req.params.id)
+    if (id === null) return reply.code(404).send({ message: '沒有這個匯入批次' })
+    const ids = parseConflictIds(req.body?.ids)
+    if ('error' in ids) return reply.code(400).send({ message: ids.error })
+    if (typeof req.body?.take !== 'boolean') return reply.code(400).send({ message: '資料格式不對' })
+    const take = req.body.take
+    const repo = opts.featureImport
+    return importRun(reply, async () => {
+      const r = await repo.resolve(actor, id, ids, take)
+      req.log.info({ actor, batch: id, n: ids.length, take, review: r.review?.id }, 'import conflicts resolved')
+      notifyReview(req.log, r.review, 'submitted')   // 0139：審查開關打開時自成一批送審
+      return r
+    })
+  })
+
   // ---------------------------------------------------------------- 通用編輯（全面整合 U2；決策紀錄第 34 條，0074、0075）
   // 新增的圖層先用；內建四類與沒有幾何的由資料庫擋寫入。放在 /api/edit/:kind 之前（固定的路徑優先）
   const posIntOf = (v: unknown): number | null => (typeof v === 'string' && /^[1-9]\d{0,15}$/.test(v) ? Number(v) : null)
@@ -771,12 +1188,13 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     const actor = await requireEditor(req, reply)
     if (!actor) return
     if (!opts.generic) return reply.code(503).send({ message: '通用編輯未啟用' })
-    const layer = req.query.layer
-    if (typeof layer !== 'string' || !LAYER_RE.test(layer)) return reply.code(400).send({ message: '請指定圖層代碼（layer）' })
+    // 可以一次讀好幾個圖層：layer=building,water（最多 50 個）
+    const layers = typeof req.query.layer === 'string' ? [...new Set(req.query.layer.split(','))] : []
+    if (!layers.length || layers.length > 50 || !layers.every((x) => LAYER_RE.test(x))) return reply.code(400).send({ message: '請指定圖層代碼（layer）' })
     const bbox = parseBBox(req.query.bbox)
     if (isProblem(bbox)) return reply.code(400).send({ message: bbox.error })
-    const features = await opts.generic.listShapes(layer, bbox, req.query.inactive === '1', actor)
-    return reply.header('Cache-Control', 'no-store').send({ type: 'FeatureCollection', features })
+    const r = await opts.generic.listShapes(layers, bbox, req.query.inactive === '1', actor)
+    return reply.header('Cache-Control', 'no-store').send({ type: 'FeatureCollection', ...r })
   })
 
   app.get<{ Params: { id: string }; Querystring: { featureId?: unknown } }>('/api/edit/shapes/:id', async (req, reply) => {
@@ -1802,7 +2220,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     }))
 
   // 健康檢查一律 200（清快取失敗不該讓容器被判定不健康而重啟），清快取的狀態另外列出，部署驗收會看
-  app.get('/api/health', QUIET, async () =>({ ok: true, tilePurge: opts.tilePurge?.() ?? null, tileBuild: opts.tileBuild?.() ?? null, mail: mailer?.getStatus() ?? null, attribution: opts.attribution?.status() ?? null }))
+  app.get('/api/health', QUIET, async () =>({ ok: true, tilePurge: opts.tilePurge?.() ?? null, tileBuild: opts.tileBuild?.() ?? null, mail: mailer?.getPublicStatus() ?? null, attribution: opts.attribution?.status() ?? null }))
 
   // ---- 介面的語言（0108；決策紀錄第 40 條「修改」）：語言清單與譯文訪客也要；帳號記住語言；後台上傳、下載、檢核 ----
   const loadCatalog = async () => (opts.i18nCatalog ? await opts.i18nCatalog() : null)
@@ -1842,6 +2260,16 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     const locale = req.body?.locale ?? null
     if (locale !== null && (typeof locale !== 'string' || !LOCALE_RE.test(locale))) return reply.code(400).send({ message: '語言代碼不正確' })
     await opts.i18n.setUserLocale(user.username, locale as string | null)
+    return reply.code(204).send()
+  })
+
+  // 操作用的當地坐標系統（0130；決策紀錄第 1 條）：只影響畫面上的坐標與臨時圖層的預設；null＝自動
+  app.put<{ Body: { srid?: unknown } }>('/api/auth/local-crs', async (req, reply) => {
+    const user = await auth.me(tokenOf(req))
+    if (!user) return reply.code(401).send({ message: '尚未登入' })
+    const srid = req.body?.srid ?? null
+    if (srid !== null && !isLocalSrid(srid)) return reply.code(400).send({ message: '當地坐標系統只能選自動、TWD97 TM2、TWD67 TM2、UTM' })
+    await auth.setLocalSrid(user.username, srid)
     return reply.code(204).send()
   })
 

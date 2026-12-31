@@ -133,7 +133,7 @@ const tolText = computed(() => props.edit.closeTolText())
     <!-- 移動、複製 -->
     <section class="flex flex-col gap-1.5 rounded border border-base-content/20 px-2 py-1.5" :aria-label="t('edit.temp.moveCopy')">
       <h3 class="flex items-center gap-0.5 font-semibold">{{ t('edit.temp.moveCopy') }}
-        <HelpNote :title="t('edit.temp.moveCopy')" testid="temp-move"><p>{{ t('edit.temp.moveCopyHint') }}</p><p>{{ t('edit.temp.dynHint') }}</p></HelpNote></h3>
+        <HelpNote :title="t('edit.temp.moveCopy')" testid="temp-move"><p>{{ t('edit.temp.moveCopyHint') }}</p><p>{{ t('edit.temp.dynHintCrs', { crs: edit.crsName() }) }}</p></HelpNote></h3>
       <div class="flex flex-wrap gap-1.5">
         <button type="button" class="ob" :class="{ on: s.tool === 'move' }" :aria-pressed="s.tool === 'move'" :disabled="!info?.count" data-testid="temp-move"
                 @click="s.tool === 'move' ? edit.cancel() : edit.startShift('move')">{{ t('edit.temp.move') }}</button>

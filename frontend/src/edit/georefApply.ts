@@ -4,15 +4,21 @@
 import { t } from '@/shared/i18n'
 import { foldCheck, orientationSign, toPlane, type Pt } from './georef'
 import { analyze, isComplete, methodName, type AlignMethod, type Analysis, type Gcp } from './georefTable'
-import { fileTransform, registerWarp, warpedExtent3857, warpedLayer } from './georefLayer'
+import { fileTransform, planeSridOfFile, registerWarp, warpedExtent3857, warpedLayer } from './georefLayer'
 import type { GeoTransform } from './refImage'
 
 export type AlignFailure = { step: 'fit' | 'fold'; title: string; detail: string }
 type Transform = NonNullable<Analysis['transform']>
 
 /** 影像帶的坐標（GeoTIFF 內含或世界檔）當「檔案坐標」轉換；沒有是 null */
-export function fileTransformOf(gt: GeoTransform | null, epsg: number | null) {
-  return gt && epsg ? fileTransform(gt, epsg) : null
+export function fileTransformOf(gt: GeoTransform | null, epsg: number | null, srid: number) {
+  return gt && epsg ? fileTransform(gt, epsg, srid) : null
+}
+type Placed = { geoTransform: GeoTransform | null; epsg: number | null; width: number; height: number }
+/** 影像對位用的平面坐標系統：存過而且有目標點的照紀錄；否則照檔案坐標的位置；都沒有是 null（由第一個目標點決定） */
+export function imageSrid(img: Placed, rec: { points: Gcp[]; srid: number } | null): number | null {
+  if (rec?.points.some(isComplete)) return rec.srid
+  return img.geoTransform && img.epsg ? planeSridOfFile(img.geoTransform, img.epsg, img.width, img.height) : null
 }
 
 /** 翻摺檢查（執行時 96×96 格）：有折疊回錯誤訊息（最接近折疊處的兩個點號），沒有回 null */
@@ -37,9 +43,9 @@ export function checkAlign(method: AlignMethod, points: Gcp[], fileT: ReturnType
 }
 
 /** 對位後主地圖上的圖層與範圍 */
-export function alignedLayer(id: string, url: string, width: number, height: number, transform: Transform, zIndex: number) {
-  const proj = registerWarp(id, width, height, transform)
-  return { layer: warpedLayer(url, width, height, proj, zIndex), extent3857: warpedExtent3857(transform.forward, width, height) }
+export function alignedLayer(id: string, url: string, width: number, height: number, transform: Transform, zIndex: number, srid: number) {
+  const proj = registerWarp(id, width, height, transform, srid)
+  return { layer: warpedLayer(url, width, height, proj, zIndex), extent3857: warpedExtent3857(transform.forward, width, height, srid) }
 }
 
 /** 臨時圖層上那一列的說明：「800×600；控制點對位（TPS，6 點；2026/11/19 12:40）」 */

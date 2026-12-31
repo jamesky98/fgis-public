@@ -1,6 +1,6 @@
 // 系統寄信（0125；決策紀錄第 46 條）：用 SMTP 寄純文字信（設定見 config.ts 的 mailConfig；Gmail＋應用程式密碼）。
 // 每一封都記進資料庫的寄信紀錄（auth.mail_log：只記種類、對象編號、成功與否，不記收件地址），
-// 失敗不能只寫 log（使用者全域設定「驗證與回報」）：後台看得到最近的紀錄，/api/health 也帶最後一次的結果。
+// 失敗不能只寫 log（使用者全域設定「驗證與回報」）：後台看得到最近的紀錄與原因，/api/health 只帶最後一次成功、失敗的時間（訪客也讀得到，不含地址與錯誤原文）。
 import { createTransport } from 'nodemailer'
 import type pg from 'pg'
 import type { MailConfig } from '../config.js'
@@ -104,8 +104,15 @@ export class Mailer {
     return this.transport !== null
   }
 
+  /** 完整的狀態：只給後台（/api/admin/mail，要管理權限） */
   getStatus(): MailStatus {
     return { ...this.status }
+  }
+
+  /** 給 /api/health（訪客也讀得到）：不含寄件地址；失敗原因也不給，SMTP 的錯誤原文常帶收件人的地址 */
+  getPublicStatus(): Pick<MailStatus, 'enabled' | 'lastOkAt' | 'lastErrorAt'> {
+    const { enabled, lastOkAt, lastErrorAt } = this.status
+    return { enabled, lastOkAt, lastErrorAt }
   }
 
   /** 連結：/#<鍵>=<權杖>（權杖放在 # 後面，不會進伺服器的存取紀錄） */

@@ -8,9 +8,12 @@ import type { FeatureExportCount } from '@/shared/edit/api'
 import type { FilterCond } from '@/shared/map/filterMap'
 import { attrFieldNames, BASE_KEYS, baseFieldName, exportLayerName } from './featureExport'
 import { byteLengthOf, outputExt, safeName, shpNameProblems, shpNames, type ExportEncoding, type ExportFormat, type ExportSrs } from './vectorExport'
+import { sridName } from '@/shared/map/localCoord'
+import { fileSrsOptions, geojsonPlanes, type CrsChoices } from './crsOptions'
 import type { FieldDef } from './vectorWork'
 
 const props = defineProps<{
+  crs: CrsChoices
   scope: 'filter' | 'view'
   cond: FilterCond
   /** 目前畫面（經緯度 [西, 南, 東, 北]；scope＝view） */
@@ -28,18 +31,14 @@ const loading = ref(true)
 const counted = ref<FeatureExportCount | null>(null)
 const checked = ref<Set<string>>(new Set())
 const format = ref<ExportFormat>('gpkg')
-const srs = ref<ExportSrs>(3826)
-const geojsonSrs = ref<4326 | 3826>(4326)
+const srs = ref<ExportSrs>(props.crs.local)
+const geojsonSrs = ref<ExportSrs>(4326)
 const encoding = ref<ExportEncoding>('utf8')
 const overrides = ref<Record<string, string>>({})
 const busy = ref(false)
 const error = ref('')
 
-const SRS_LIST: { value: ExportSrs; label: string }[] = [
-  { value: 3826, label: 'TWD97 TM2' + t('common.paren', { text: 'EPSG:3826' }) },
-  { value: 4326, label: t('edit.vexport.srs4326') },
-  { value: 3828, label: 'TWD67 TM2' + t('common.paren', { text: 'EPSG:3828' }) },
-]
+const SRS_LIST = fileSrsOptions(props.crs)
 
 const query = computed(() => ({ scope: props.scope, cond: props.cond, bbox: props.bbox, layers: props.layers }))
 onMounted(async () => {
@@ -178,7 +177,7 @@ async function doExport() {
               <fieldset v-else class="flex flex-col gap-1">
                 <legend class="mb-1 font-semibold">{{ t('edit.vexport.srs') }}</legend>
                 <label class="flex items-center gap-1.5"><input v-model.number="geojsonSrs" type="radio" :value="4326" class="radio radio-xs" />{{ t('edit.vexport.geojson4326') }}</label>
-                <label class="flex items-center gap-1.5"><input v-model.number="geojsonSrs" type="radio" :value="3826" class="radio radio-xs" data-testid="fexport-geojson-tm2" />{{ t('edit.vexport.geojson3826') }}</label>
+                <label v-for="n in geojsonPlanes(crs)" :key="n" class="flex items-center gap-1.5"><input v-model.number="geojsonSrs" type="radio" :value="n" class="radio radio-xs" :data-testid="`fexport-geojson-${n}`" />{{ t('edit.vexport.geojsonPlane', { crs: sridName(n) }) }}</label>
               </fieldset>
               <fieldset v-if="format === 'shp'" class="flex flex-col gap-1">
                 <legend class="mb-1 font-semibold">{{ t('edit.vexport.encoding') }}</legend>

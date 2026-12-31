@@ -2,6 +2,7 @@
 // 資料庫換成假的 AttrRepo；型別、範圍、路徑、換分類保留、有值不能刪等規則在資料庫，由冒煙測試第 157～165 項驗
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
+import { EditError } from '../edit/edit.js'
 import { buildApp, SESSION_COOKIE } from '../app.js'
 import { AuthService } from '../auth/service.js'
 import { MemoryAuthRepo } from '../auth/memoryRepo.js'
@@ -131,6 +132,12 @@ describe('屬性 API 的權限', () => {
     for (const [m, u, p] of EDITOR_ROUTES) expect((await go(m, u, e, p)).statusCode, `${m} ${u}`).toBe(200)
     expect(attrs.calls.find((c) => c.op === 'featureAttrs')!.args).toEqual([5, 'edit'])
     expect(attrs.calls.find((c) => c.op === 'patch')).toEqual({ op: 'patch', actor: 'editor1', args: [5, 'LMK.LIFE.SHOP', PATCH.values, PATCH.expected] })
+  })
+
+  it('改屬性被審查流程擋下（EditError）：回原因，不是 500', async () => {
+    attrs.fail = new EditError('這一批已經送審：要繼續改，先撤回送審', 409)
+    const r = await go('PATCH', '/api/edit/features/5/attrs', await cookieFor('editor1'), PATCH)
+    expect([r.statusCode, r.json().message]).toEqual([409, '這一批已經送審：要繼續改，先撤回送審'])
   })
 
   it('後台：沒登入 401、檢視者與編輯者 403，都沒碰到資料；管理者每一支都通，操作者是登入的帳號', async () => {

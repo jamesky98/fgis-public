@@ -10,7 +10,7 @@ import { deleteWork, listWorks, type WorkSummary } from './workStore'
 // 時間照工作檔對話窗（WorkStoreDialog）的寫法：台灣時間
 const fmtTime = (iso: string) => new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-const props = defineProps<{ openShas: readonly string[] }>()
+const props = defineProps<{ openShas: readonly string[]; crsName: string }>()
 const emit = defineEmits<{ create: [name: string]; resume: [key: string]; close: [] }>()
 
 const name = ref('')
@@ -54,7 +54,7 @@ onMounted(() => {
           <h2 id="blank-layer-title" class="text-base font-semibold">{{ t('edit.blank.title') }}</h2>
           <button type="button" class="ms-auto rounded px-1 text-base-content/70 hover:bg-base-content/10" :aria-label="t('common.close')" @click="emit('close')">✕</button>
         </div>
-        <p class="text-xs text-base-content/80">{{ t('edit.blank.intro') }}</p>
+        <p class="text-xs text-base-content/80">{{ t('edit.blank.introCrs', { crs: crsName }) }}</p>
         <form class="flex flex-col gap-1" @submit.prevent="create">
           <label class="flex flex-col gap-1">{{ t('edit.blank.name') }}
             <input ref="input" v-model="name" maxlength="60" class="rounded border border-base-content/30 bg-base-100 px-2 py-1" data-testid="blank-name" />

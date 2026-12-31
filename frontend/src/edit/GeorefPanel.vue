@@ -11,6 +11,7 @@ import { isComplete, methodName, type AlignMethod, type CheckState } from './geo
 import type { GeorefSession, RunResult } from './georefSession'
 import type { GeorefRecord } from './refImageLoad'
 import { buildExchange, buildVectorExchange, displayTime, exchangeFileName, matchLevel, matchVector, parseExchange, srsName, type MatchLevel, type ParsedExchange } from './georefFile'
+import { parseLocal, sridName } from '@/shared/map/localCoord'
 
 const props = defineProps<{ session: GeorefSession; /** 登入者的帳號（交換檔的建立者） */ user: string }>()
 const emit = defineEmits<{ close: []; saved: [r: GeorefRecord]; executed: [r: RunResult]; /** ［輸出影像…］：照目前控制點表的結果輸出 */ export: [] }>()
@@ -38,7 +39,8 @@ function startEdit(no: number, side: 'src' | 'dst') {
   const p = s.points.value.find((x) => x.no === no)
   const q = s.pending.value
   if (p) editing.value = { no, side, a: side === 'src' ? fs(p.col) : p.x === null ? '' : f3(p.x), b: side === 'src' ? fs(p.row) : p.y === null ? '' : f3(p.y), error: null }
-  else if (q && q.no === no) editing.value = { no, side: 'dst', a: '', b: '', error: null }
+  else if (q && q.no === no) s.pickSrid()   // 還沒有目標點：輸入的坐標照地圖中心的坐標系統
+  if (!p && q && q.no === no) editing.value = { no, side: 'dst', a: '', b: '', error: null }
   void nextTick(() => (document.querySelector('[data-testid="gcp-edit-a"]') as HTMLInputElement | null)?.focus())
 }
 function doneEdit() {
@@ -56,8 +58,9 @@ function doneEdit() {
     }
     s.update(e.no, { col: va, row: vb, srcFrom: 'input' })
   } else {
-    // 臺灣本島與離島的 TWD97 TM2 大約範圍（擋 X、Y 打反或少一位）
-    if (va < 100000 || va > 400000 || vb < 2400000 || vb > 2950000) { e.error = t('edit.georef.twd97Tm2XAbout100'); return }
+    // 這個坐標系統的大約範圍（擋 X、Y 打反、少一位、打成經緯度）
+    const p = parseLocal(e.a, e.b, s.srid.value)
+    if ('error' in p) { e.error = p.error; return }
     if (s.pending.value?.no === e.no) s.addTarget(va, vb, 'input')
     else s.update(e.no, { x: va, y: vb, dstFrom: 'input' })
   }
@@ -85,8 +88,8 @@ async function saveAndClose() {
 
 /** 匯出：下載 .georef.json（控制點表上的內容，含還沒儲存的變更） */
 function exportFile() {
-  const x = s.vector ? buildVectorExchange(s.vector, s.method.value, s.points.value, props.user)
-    : s.image ? buildExchange(s.image, s.method.value, s.points.value, props.user) : null
+  const x = s.vector ? buildVectorExchange(s.vector, s.method.value, s.points.value, s.srid.value, props.user)
+    : s.image ? buildExchange(s.image, s.method.value, s.points.value, s.srid.value, props.user) : null
   if (!x) return
   const name = exchangeFileName(s.title)
   const url = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: 'application/json' }))
@@ -286,7 +289,7 @@ onBeforeUnmount(() => {
             <tr class="sticky top-0 bg-base-200 text-base-content/80">
               <th class="w-10 px-0.5 py-1 font-normal">{{ t('edit.georef.use') }}</th>
               <th class="px-1 py-1 text-left font-normal">{{ isVec ? t('edit.georef.sourcePoint') : t('edit.georef.sourcePointPx') }}</th>
-              <th class="px-1 py-1 text-left font-normal">{{ t('edit.georef.targetPointM') }}</th>
+              <th class="px-1 py-1 text-left font-normal">{{ t('edit.georef.targetPointM') }}<span class="block text-[11px] text-base-content/70" data-testid="georef-crs">{{ sridName(s.srid.value) }}</span></th>
               <th class="px-1 py-1 text-right font-normal">{{ t('edit.georef.residual') }}</th>
               <th class="px-1 py-1 text-right font-normal" :title="t('edit.georef.howManyMetersDeviatesOverall')">{{ t('edit.georef.deviation') }}</th>
               <th class="w-8 px-0.5 py-1 font-normal"><span class="sr-only">{{ t('admin.lang.deleteOk') }}</span></th>
@@ -343,8 +346,8 @@ onBeforeUnmount(() => {
                 <template v-if="editing?.no === s.pending.value.no">
                   <span class="flex items-end gap-1">
                     <span class="flex flex-col gap-0.5">
-                      <input v-model="editing.a" class="w-24 rounded border border-primary bg-white px-1" :aria-label="t('edit.georef.targetXTwd97')" :placeholder="t('edit.xEast')" data-testid="gcp-edit-a" @keydown.enter="doneEdit" />
-                      <input v-model="editing.b" class="w-24 rounded border border-primary bg-white px-1" :aria-label="t('edit.georef.targetYTwd97')" :placeholder="t('edit.yNorth')" data-testid="gcp-edit-b" @keydown.enter="doneEdit" />
+                      <input v-model="editing.a" class="w-24 rounded border border-primary bg-white px-1" :aria-label="t('edit.georef.targetXCrs', { crs: sridName(s.srid.value) })" :placeholder="t('edit.xEast')" data-testid="gcp-edit-a" @keydown.enter="doneEdit" />
+                      <input v-model="editing.b" class="w-24 rounded border border-primary bg-white px-1" :aria-label="t('edit.georef.targetYCrs', { crs: sridName(s.srid.value) })" :placeholder="t('edit.yNorth')" data-testid="gcp-edit-b" @keydown.enter="doneEdit" />
                     </span>
                     <button type="button" class="ib ib-sm ib-solid" :title="t('edit.georef.done')" :aria-label="t('edit.georef.done')" data-testid="gcp-edit-done" @click="doneEdit">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
@@ -352,7 +355,7 @@ onBeforeUnmount(() => {
                   </span>
                 </template>
                 <span v-else class="flex items-center gap-1.5">{{ t('edit.georef.clickMainMap') }}
-                  <button type="button" class="ib ib-sm border-[#c2410c]! bg-white! text-[#9a3412]!" :title="t('edit.georef.enterTargetPointCoordinatesManually')" :aria-label="t('edit.enterCoordinates')" data-testid="gcp-pending-input" @click="startEdit(s.pending.value.no, 'dst')">
+                  <button type="button" class="ib ib-sm border-[#c2410c]! bg-white! text-[#9a3412]!" :title="t('edit.georef.enterTargetCrs', { crs: sridName(s.srid.value) })" :aria-label="t('edit.enterCoordinates')" data-testid="gcp-pending-input" @click="startEdit(s.pending.value.no, 'dst')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3z" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></svg>
                   </button>
                 </span>

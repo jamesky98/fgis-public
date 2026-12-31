@@ -4,7 +4,8 @@
 // 真正的權限在 nginx（auth_request）與後端擋，這裡只決定畫面上顯示什麼——前端藏起來不算數（CLAUDE.md 第四節）。
 // session 放在 HttpOnly cookie：前端讀不到也不存權杖，請求同源會自動帶上。
 import { englishNames, locale, serverText, t } from '@/shared/i18n'
-import { readonly, ref } from 'vue'
+import { readonly, ref, watch } from 'vue'
+import { localPref } from './localPref'
 
 /** 可以授權給群組的權限（後台群組頁的清單與順序；0122 一般編輯拆成四種，edit 不在這裡） */
 export const PERMISSIONS = [
@@ -20,6 +21,8 @@ export type User = {
   permissions: readonly string[]
   groups: readonly GroupRef[]
   mustChangePassword: boolean
+  /** 操作用的當地坐標系統（0130；null＝自動）；舊後端沒有這一欄 */
+  localSrid?: number | null
   /** 確認過的 email、待確認的（0125；決策紀錄第 46 條）；舊後端沒有這幾欄 */
   email?: string | null
   emailPending?: string | null
@@ -65,6 +68,8 @@ type Fetch = typeof fetch
 
 const user = ref<User | null>(null)
 const ready = ref(false)
+// 登入、登出、改設定都經過 user：當地坐標系統跟著它（沒登入＝自動）
+watch(user, (u) => { localPref.value = u?.localSrid ?? null }, { flush: 'sync' })
 
 async function readMessage(res: Response): Promise<string> {
   try {
@@ -100,6 +105,12 @@ export function createAuthApi(f: Fetch = (...a) => fetch(...a)) {
     },
     async logout(): Promise<void> {
       await post('/api/auth/logout')
+    },
+    async setLocalSrid(srid: number | null): Promise<void> {
+      const res = await f('/api/auth/local-crs', {
+        method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ srid }),
+      })
+      if (!res.ok) throw new Error(await readMessage(res))
     },
     async changePassword(current: string, next: string): Promise<void> {
       const res = await post('/api/auth/password', { current, next })
@@ -159,6 +170,46 @@ export function createAuthApi(f: Fetch = (...a) => fetch(...a)) {
       if (!res.ok) throw new Error(await readMessage(res))
       return (await res.json()) as { username: string; expiresAt: string }
     },
+    /** Google 登入（0141；決策紀錄第 50 條）：Client ID 與這個瀏覽器的 nonce；沒啟用回 null。問不到時丟錯 */
+    async googleConfig(): Promise<{ clientId: string; nonce: string } | null> {
+      const res = await f('/api/auth/google', { credentials: 'same-origin', cache: 'no-store' })
+      if (res.status === 404) return null // 舊後端
+      if (!res.ok) throw new Error(await readMessage(res))
+      const j = (await res.json()) as { enabled?: boolean; clientId?: string; nonce?: string }
+      return j.enabled && j.clientId && j.nonce ? { clientId: j.clientId, nonce: j.nonce } : null
+    },
+    async googleLogin(credential: string): Promise<User> {
+      const res = await post('/api/auth/google/login', { credential })
+      if (!res.ok) {
+        // 沒有帳號、但可以用 Google 建立（0142）：後端帶預填的內容，登入對話窗換成建立帳號的表單
+        const { signup } = (await res.clone().json().catch(() => ({}))) as { signup?: GoogleSignup }
+        const message = await readMessage(res)
+        throw signup ? new GoogleSignupNeeded(message, signup) : new Error(message)
+      }
+      return ((await res.json()) as { user: User }).user
+    },
+    /** 用 Google 建立檢視者帳號（0142），建好就登入 */
+    async googleSignup(credential: string, a: { username: string; displayName: string }): Promise<User | null> {
+      const res = await post('/api/auth/google/signup', { credential, ...a, locale: locale() })
+      if (!res.ok) throw new Error(await readMessage(res))
+      return ((await res.json()) as { user: User | null }).user
+    },
+    /** 自己綁定的外部登入 */
+    async identities(): Promise<{ identities: Identity[]; hasPassword?: boolean }> {
+      const res = await f('/api/auth/identities', { credentials: 'same-origin', cache: 'no-store' })
+      if (!res.ok) throw new Error(await readMessage(res))
+      return (await res.json()) as { identities: Identity[]; hasPassword?: boolean }
+    },
+    async linkGoogle(credential: string, password: string): Promise<Identity[]> {
+      const res = await post('/api/auth/google/link', { credential, password })
+      if (!res.ok) throw new Error(await readMessage(res))
+      return ((await res.json()) as { identities: Identity[] }).identities
+    },
+    async unlinkGoogle(): Promise<Identity[]> {
+      const res = await f('/api/auth/google/link', { method: 'DELETE', credentials: 'same-origin' })
+      if (!res.ok) throw new Error(await readMessage(res))
+      return ((await res.json()) as { identities: Identity[] }).identities
+    },
     async resetConfirm(token: string, password: string): Promise<void> {
       const res = await post('/api/auth/password-reset/confirm', { token, password })
       if (!res.ok) throw new Error(await readMessage(res))
@@ -166,6 +217,15 @@ export function createAuthApi(f: Fetch = (...a) => fetch(...a)) {
   }
 }
 
+/** 綁定的外部登入（0141）；email 是對方帳號的，只供辨認 */
+export type Identity = { provider: string; email: string | null; linkedAt: string }
+/** 用 Google 建立帳號時預填的內容（0142） */
+export type GoogleSignup = { username: string; displayName: string; email: string | null }
+export class GoogleSignupNeeded extends Error {
+  constructor(message: string, readonly signup: GoogleSignup) {
+    super(message)
+  }
+}
 export type SignupInput = { username: string; displayName: string; password: string; email: string }
 export type InviteInfo = { expiresAt: string; groups: GroupRef[] }
 
@@ -206,9 +266,23 @@ export function useAuth() {
       user.value = await api.login(username, password)
       return user.value
     },
+    async googleLogin(credential: string) {
+      user.value = await api.googleLogin(credential)
+      return user.value
+    },
+    async googleSignup(credential: string, a: { username: string; displayName: string }) {
+      const u = await api.googleSignup(credential, a)
+      if (u) user.value = u
+      return u
+    },
     async logout() {
       await api.logout()
       user.value = null
+    },
+    /** 當地坐標系統：存到帳號，這一頁立刻生效 */
+    async setLocalSrid(srid: number | null) {
+      await api.setLocalSrid(srid)
+      if (user.value) user.value = { ...user.value, localSrid: srid }
     },
     async changePassword(current: string, next: string) {
       await api.changePassword(current, next)

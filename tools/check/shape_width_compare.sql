@@ -6,11 +6,11 @@
 --     sh -c 'psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ../tools/check/shape_width_compare.sql
 \pset footer off
 WITH s AS (
-  SELECT fg.feature_id, sum(ST_Area(g.geom)) AS area, sum(ST_Perimeter(g.geom)) AS perim, sum(ST_NumGeometries(g.geom)) AS parts
+  SELECT fg.feature_id, sum(core.area_m(g.geom)) AS area, sum(core.perim_m(g.geom)) AS perim, sum(ST_NumGeometries(g.geom)) AS parts
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
   WHERE fg.role = 'surface' GROUP BY fg.feature_id
 ), c AS (
-  SELECT fg.feature_id, sum(ST_Length(g.geom)) AS len
+  SELECT fg.feature_id, sum(core.len_m(g.geom)) AS len
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
   WHERE fg.role = 'centerline' AND NOT fg.as_shape GROUP BY fg.feature_id
 ), x AS (
@@ -30,11 +30,11 @@ FROM x GROUP BY code, name_zh ORDER BY code;
 
 -- 河川逐筆（有面、也有面裡的中心線的）
 WITH s AS (
-  SELECT fg.feature_id, sum(ST_Area(g.geom)) AS area, sum(ST_Perimeter(g.geom)) AS perim, sum(ST_NumGeometries(g.geom)) AS parts
+  SELECT fg.feature_id, sum(core.area_m(g.geom)) AS area, sum(core.perim_m(g.geom)) AS perim, sum(ST_NumGeometries(g.geom)) AS parts
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
   WHERE fg.role = 'surface' GROUP BY fg.feature_id
 ), c AS (
-  SELECT fg.feature_id, sum(ST_Length(g.geom)) AS len
+  SELECT fg.feature_id, sum(core.len_m(g.geom)) AS len
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
   WHERE fg.role = 'centerline' AND NOT fg.as_shape GROUP BY fg.feature_id
 )

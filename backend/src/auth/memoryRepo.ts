@@ -53,6 +53,10 @@ export class MemoryAuthRepo implements AuthRepo {
     u.lockedUntil = null
   }
 
+  async recordExternalLogin() {
+    // 記憶體版沒有最後登入時間；失敗次數與鎖定不動
+  }
+
   async createSession(s: { userId: number; tokenHash: Buffer; expiresAt: Date; ip?: string }) {
     this.sessions.push({ tokenHash: s.tokenHash, userId: s.userId, expiresAt: s.expiresAt, ip: s.ip })
   }
@@ -63,7 +67,7 @@ export class MemoryAuthRepo implements AuthRepo {
     const u = full(this.users.find((x) => x.id === s.userId)!)
     return {
       id: u.id, username: u.username, displayName: u.displayName, permissions: u.permissions, groups: u.groups, status: u.status,
-      mustChangePassword: u.mustChangePassword, locale: u.locale ?? null,
+      mustChangePassword: u.mustChangePassword, locale: u.locale ?? null, localSrid: u.localSrid ?? null,
       email: u.email ?? null, emailPending: u.emailPending ?? null, mustSetEmail: u.mustSetEmail === true,
     }
   }
@@ -74,6 +78,10 @@ export class MemoryAuthRepo implements AuthRepo {
 
   async deleteUserSessions(userId: number, keep?: Buffer) {
     this.sessions = this.sessions.filter((x) => x.userId !== userId || (keep !== undefined && x.tokenHash.equals(keep)))
+  }
+
+  async setLocalSrid(username: string, srid: number | null) {
+    this.users.find((x) => x.username === username)!.localSrid = srid
   }
 
   async setPassword(userId: number, passwordHash: string, actor: string, keep?: Buffer) {

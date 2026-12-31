@@ -4,6 +4,8 @@
 
 common.cancel:
   text: "Cancel"
+common.save:
+  text: "Save"
 common.close:
   text: "Close"
 common.noName:
@@ -182,6 +184,8 @@ basemap.choose:
   text: "Choose a basemap"
 basemap.title:
   text: "Basemap"
+basemap.autoOsm:
+  text: "Outside Taiwan: OpenStreetMap is used automatically"
 basemap.noThumb:
   text: "No preview"
 basemap.attr.emapGray:
@@ -781,8 +785,8 @@ edit.afterMergingWouldHaveFewer:
   text: "After merging, {broken} would have fewer than three corners; nothing was merged"
 edit.onlyPointWithinThereNothing:
   text: "Only this point is within {mergeRadiusText}; there is nothing to merge"
-edit.mergedXYBuildingMoved:
-  text: "Merged to X {tw}, Y {tw2}: this building moved {moved} points and dropped {removed} duplicate points"
+edit.mergedAt:
+  text: "Merged to {crs} X {tw}, Y {tw2}: this building moved {moved} points and dropped {removed} duplicate points"
 edit.neighboringFeaturesChangedToo:
   text: "; {n} neighboring features changed too ({linkedNames})"
 edit.pressSaveWhenDone:
@@ -793,24 +797,24 @@ edit.clickTwiceDrawHelperLine:
   text: "Click twice to draw a helper line (start and end)"
 edit.clickEdgeBuildingHelperLine:
   text: "Click an edge of a building or helper line: a helper line along it, extended 100 m at both ends, is drawn"
-edit.clickTwoPointsMeasureDistance:
-  text: "Click two points to measure the distance (measured in TWD97, meters)"
+edit.measureHint:
+  text: "Click two points to measure the distance (metres on the ellipsoid)"
 edit.finishCancelLandmarkBuildingYou:
   text: "Finish or cancel the landmark or building you are adding before using the helper tools"
 edit.escCancel:
   text: "{tool} (Esc to cancel)"
-edit.helperPointXYTwd97:
-  text: "Helper point: X {tw}, Y {tw2} (TWD97)"
-edit.distanceMTwd97:
-  text: "Distance {d} m (TWD97)"
+edit.helperPointAt:
+  text: "Helper point: {latLon}; {crs} X {x}, Y {y}"
+edit.distanceM:
+  text: "Distance {d} m"
 edit.helperLineDrawnWhenEditing:
   text: "Helper line drawn; when editing shapes, vertices can snap to the line or to where it crosses building edges"
 edit.thereNoEdgeBuildingBlock:
   text: "There is no edge of a building or block or helper line there: click on an edge"
 edit.extensionLineDrawnCrossingPoint:
   text: "Extension line drawn; the crossing point of two extension lines can be snapped to (e.g. to find a hidden wall corner)"
-edit.placedHelperPointXY:
-  text: "Placed a helper point at X {xy}, Y {xy2} (the map moved there)"
+edit.helperPlaced:
+  text: "Placed a helper point at {where} (the map moved there)"
 edit.allHelperPointsHelperLines:
   text: "All helper points, helper lines and measurements cleared"
 edit.redrawPartEdge:
@@ -1093,12 +1097,16 @@ edit.edit:
   text: "« Edit"
 edit.zoomLevelMoreEditNow:
   text: "Zoom in to level {EDIT_MIN_ZOOM} or more to edit (now {zoom})"
+edit.tooManyShapes:
+  text: "Too many features here, so only those near the center are shown: {layers}. Zoom in to see them all."
+edit.tooManyLayer:
+  text: "{layer} ({total})"
 edit.enterCoordinates:
   text: "Enter coordinates"
-edit.enterTwd97CoordinatesPlaceHelper:
-  text: "Enter TWD97 coordinates to place a helper point"
-edit.twd97Tm2Epsg3826Coordinates:
-  text: "TWD97 TM2 (EPSG:3826) coordinates in meters, e.g. survey results. The map moves there once the point is placed."
+edit.coordTitle:
+  text: "Enter coordinates to place a helper point"
+edit.coordHintLocal:
+  text: "{crs} coordinates in metres, e.g. survey results. The map moves there once the point is placed. To use another system, see [Local coordinate system] in the account menu."
 edit.xEast:
   text: "X (east)"
 edit.yNorth:
@@ -1387,8 +1395,8 @@ edit.georefExport.image:
   text: "Image: {title} ({width}×{height})"
 edit.georefExport.position:
   text: "Position: {sourceLabel}"
-edit.georefExport.outputTwd97Tm2Epsg3826:
-  text: "Output: TWD97 TM2 (EPSG:3826), north up"
+edit.georefExport.outputCrs:
+  text: "Output: {crs}, north up"
 edit.georefExport.format:
   text: "Format"
 edit.georefExport.quality:
@@ -1521,8 +1529,8 @@ edit.georef.sourceCoordinatesMustWithinData:
   text: "The source coordinates must be within the data extent (x {f} to {f2}, y {f3} to {f4}; the data's bounding box plus 10%)"
 edit.georef.pixelsMustWithin00:
   text: "Pixels must be within 0 to {width} and 0 to {height}"
-edit.georef.twd97Tm2XAbout100:
-  text: "In TWD97 TM2, X is about 100,000 to 400,000 and Y about 2,400,000 to 2,950,000 (are X and Y swapped?)"
+edit.georef.targetTooFar:
+  text: "This location is too far from the other control points for {crs}"
 edit.georef.exportedPoints:
   text: "Exported {name} ({n} points{dirty})"
 edit.georef.georeferenceFileCannotUsed:
@@ -1633,14 +1641,14 @@ edit.georef.done:
   text: "Done"
 edit.georef.deleteControlPoint:
   text: "Delete control point {no}"
-edit.georef.targetXTwd97:
-  text: "Target X (TWD97)"
-edit.georef.targetYTwd97:
-  text: "Target Y (TWD97)"
+edit.georef.targetXCrs:
+  text: "Target X ({crs})"
+edit.georef.targetYCrs:
+  text: "Target Y ({crs})"
 edit.georef.clickMainMap:
   text: "Click on the main map"
-edit.georef.enterTargetPointCoordinatesManually:
-  text: "Enter the target point coordinates manually (TWD97)"
+edit.georef.enterTargetCrs:
+  text: "Enter the target point coordinates manually ({crs})"
 edit.georef.cancelControlPoint:
   text: "Cancel control point {no}"
 edit.georef.noControlPointsYet:
@@ -1829,8 +1837,8 @@ edit.georef.vectorFileInformationMustObject:
   text: "The vector file information must be an object"
 edit.georef.vectorFileInformationHasUnknown:
   text: "The vector file information has unknown fields"
-edit.georef.coordinateSystemReadMustOne:
-  text: "The coordinate system read with must be one of 3826, 4326, 3828, local (text)"
+edit.georef.readSrsInvalid:
+  text: "The coordinate system read with must be one of 3826, 4326, 3828, UTM (326xx, 327xx), local (text)"
 edit.georef.textEncodingReadMustOne:
   text: "The text encoding read with must be one of auto, big5, utf8"
 edit.georef.thereMust120Layers:
@@ -1853,8 +1861,8 @@ edit.georef.pixelConventionMust:
   text: "The pixel convention must be {PIXEL_CONVENTION}"
 edit.georef.sourcePointConventionMust:
   text: "The source point convention must be {PLANE_CONVENTION}"
-edit.georef.targetCoordinatesMustEpsg3826:
-  text: "The target coordinates must be EPSG:3826 (TWD97 TM2)"
+edit.georef.targetCrsInvalid:
+  text: "The target coordinate system must be EPSG:3826, UTM (EPSG:326xx, 327xx) or EPSG:3857"
 edit.georef.fileInformationGeoreferenceFileName:
   text: "The file information in the georeference file (name, size, SHA-256) is incomplete"
 edit.georef.fileInformationGeoreferenceFileName2:
@@ -1881,8 +1889,8 @@ edit.georef.methodControlPointsStoredSystem:
   text: "The method and control points are stored in the system (your own copy)"
 edit.georef.computeTransformation:
   text: "Compute the transformation"
-edit.georef.forwardPixelsTwd97Inverse:
-  text: "Forward (pixels → TWD97) and inverse"
+edit.georef.forwardPixelsMapInverse:
+  text: "Forward (pixels → map plane coordinates) and inverse"
 edit.georef.checkFolding:
   text: "Check for folding"
 edit.georef.imageCheckedCellCell96:
@@ -2131,8 +2139,8 @@ edit.blank.title:
   text: "New empty layer"
 edit.blank.toolTip:
   text: "New empty layer: build a vector file from scratch (draw points, lines and areas, add fields in the attribute table, then export)"
-edit.blank.intro:
-  text: "Creates a temporary layer with no features and no fields (TWD97 TM2). Use [Edit] on the layer toolbar to draw points, lines and areas, add fields with [Fields] in the attribute table, then export as Shapefile, GeoJSON or GeoPackage. The content is saved automatically in this browser only; the system does not keep it."
+edit.blank.introCrs:
+  text: "Creates a temporary layer with no features and no fields ({crs}). Use [Edit] on the layer toolbar to draw points, lines and areas, add fields with [Fields] in the attribute table, then export as Shapefile, GeoJSON or GeoPackage. The content is saved automatically in this browser only; the system does not keep it."
 edit.blank.name:
   text: "Layer name (also the export file name)"
 edit.blank.create:
@@ -2157,8 +2165,8 @@ edit.blank.discard:
   text: "Discard"
 edit.blank.confirmDiscard:
   text: "Confirm discard (cannot be undone)"
-edit.blank.srsNote:
-  text: "Coordinate system: TWD97 TM2 (built from scratch)"
+edit.blank.srsNoteCrs:
+  text: "Coordinate system: {crs} (built from scratch)"
 edit.blank.source:
   text: "Source"
 edit.blank.sourceBlank:
@@ -2235,8 +2243,8 @@ edit.layers.notGeoreferenced2:
   text: "⚠ Not georeferenced"
 edit.layers.size:
   text: "Size"
-edit.layers.resampleNorthUpTwd97Tm2:
-  text: "Resample to a north-up TWD97 TM2 image with a world file"
+edit.layers.resampleNorthUp:
+  text: "Resample to a north-up image with a world file"
 edit.layers.exportImage:
   text: "Export image…"
 edit.layers.about:
@@ -2365,8 +2373,6 @@ edit.refImage.loadImages:
   text: "Load {n} images"
 edit.refImage.ok:
   text: "OK"
-edit.refImage.wgs84LongitudeLatitudeEpsg4326:
-  text: "WGS84 longitude/latitude (EPSG:4326)"
 edit.refImage.onlyTiffTifTiffJpg:
   text: "Only TIFF (.tif, .tiff), JPG and PNG can be read"
 edit.refImage.fileEmpty:
@@ -2783,6 +2789,8 @@ edit.vector.coordinateSystem:
   text: "Coordinate system: {chosen}"
 edit.vector.readLayersFeatures:
   text: "Read “{fileName}”: {n} layers, {US} features"
+edit.vector.farFromView:
+  text: "It is about {km} km from where the map was: if the data does not belong there, the coordinate system is probably wrong. Remove it, choose another coordinate system and read the file again"
 edit.vector.featuresWereNotLoadedUnsupported:
   text: "{lost} features were not loaded (unsupported objects, or coordinate conversion failed)"
 edit.vector.withoutCoordinatesNotGeoreferencedNot:
@@ -2817,14 +2825,56 @@ attrs.mustYesNo:
   text: "“{d}” must be yes or no"
 
 # twd97 (L2 editing page)
-twd97.enterNumbersTwd97CoordinatesMeters:
-  text: "Enter numbers (TWD97 coordinates in meters, e.g. X 217900.12, Y 2670750.34)"
-twd97.xYSeemSwappedX:
-  text: "X and Y seem to be swapped: X (east) is about 200,000-something and Y (north) about 2,600,000-something"
-twd97.looksLikeLongitudeLatitudeEnter:
-  text: "This looks like longitude/latitude; enter TWD97 coordinates in meters"
-twd97.coordinatesOutsideTaiwanSTwd97:
-  text: "The coordinates are outside Taiwan's TWD97 extent (X 0 to 500,000, Y 2,300,000 to 2,950,000)"
+localCrs.enterNumbers:
+  text: "Enter numbers ({crs} coordinates in metres)"
+localCrs.swapped:
+  text: "X and Y seem to be swapped: X is east and Y is north"
+localCrs.looksLikeLonLat:
+  text: "This looks like longitude/latitude; enter {crs} coordinates in metres, or switch to latitude, longitude"
+localCrs.outsideTaiwan:
+  text: "The coordinates are outside Taiwan's {crs} extent (X 0 to 500,000, Y 2,300,000 to 2,950,000)"
+localCrs.outsideUtm:
+  text: "The coordinates are outside the {crs} extent (X 100,000 to 900,000, Y 0 to 10,000,000)"
+localCrs.enterLatLon:
+  text: "Enter numbers (latitude and longitude in degrees)"
+localCrs.latLonRange:
+  text: "Latitude must be within ±85 and longitude within ±180 degrees (are they swapped?)"
+localCrs.lat:
+  text: "Latitude"
+localCrs.lon:
+  text: "Longitude"
+localCrs.title:
+  text: "Local coordinate system"
+localCrs.intro:
+  text: "The plane coordinates used while working on the map: the right-click menu, typed coordinates, move offsets, and the default for reading and exporting temporary layers. Map data itself is always longitude/latitude; changing this never alters data."
+localCrs.auto:
+  text: "Automatic"
+localCrs.autoNote:
+  text: "TWD97 TM2 in Taiwan, the local UTM zone elsewhere"
+localCrs.taiwanOnly:
+  text: "Used in Taiwan only; elsewhere UTM is used automatically"
+localCrs.twd67Note:
+  text: "For old maps. Converted from TWD97 by a shift, accurate to a few metres; used in Taiwan only"
+localCrs.utm:
+  text: "UTM (WGS84)"
+localCrs.zone:
+  text: "UTM zone"
+localCrs.zoneOption:
+  text: "Zone {z} (central meridian {meridian})"
+localCrs.hemisphere:
+  text: "Hemisphere"
+localCrs.north:
+  text: "Northern"
+localCrs.south:
+  text: "Southern"
+localCrs.here:
+  text: "At the current map location: {crs}"
+localCrs.notHere:
+  text: "{crs} does not suit this location; it is used where it does"
+edit.coordHintLonLat:
+  text: "WGS84 decimal degrees; 8 decimals is about 1 mm. The map moves there once the point is placed."
+srv.auth.localCrs:
+  text: "The local coordinate system can only be automatic, TWD97 TM2, TWD67 TM2 or UTM"
 
 # edit (L2 editing page)
 edit.closed:
@@ -4125,6 +4175,20 @@ admin.lang.countsNone:
   text: "no terms changed"
 
 # Server message templates (L4; the frontend matches the Chinese template in serverText and shows the current language)
+srv.db.geometryHasNoSrid:
+  text: "The geometry has no coordinate system (SRID)"
+srv.db.shapesCouldNotBeMerged:
+  text: "The shapes could not be merged"
+srv.vector.srcCrsInvalid:
+  text: "The submitted coordinates must be TWD97 TM2 or longitude/latitude"
+srv.vector.srcLonLatUtm:
+  text: "Longitude/latitude coordinates can only be exported as longitude/latitude or UTM"
+srv.vector.layerSrid:
+  text: "The layer coordinate system must be TWD97 TM2, UTM or 3857"
+srv.vector.twd67From97:
+  text: "TWD67 TM2 can only be exported from TWD97 TM2"
+srv.georef.targetSrid:
+  text: "The target coordinate system must be one of 3826, UTM (326xx, 327xx), 3857"
 srv.admin.username332CharactersLowercase:
   text: "Username: 3–32 characters, lowercase letters, digits and . _ -, starting with a letter or digit"
 srv.admin.enterDisplayNameUp50:
@@ -4173,8 +4237,8 @@ srv.admin.extentFormatBboxWestSouth:
   text: "Extent format: bbox=west,south,east,north"
 srv.admin.westLessThanEastSouth:
   text: "West must be less than east and south less than north"
-srv.admin.extentOutsideServiceArea:
-  text: "The extent is outside the service area"
+srv.admin.extentNotValidLonLat:
+  text: "The extent is not a valid longitude/latitude range"
 srv.admin.extentTooLargeZoomTry:
   text: "The extent is too large: zoom in and try again"
 srv.admin.enterNameUp50Characters:
@@ -4309,8 +4373,8 @@ srv.missingTrueAddFalseRemove:
   text: "on is missing (true to add, false to remove)"
 srv.chooseFeatureKeepNotOne:
   text: "Please choose the feature to keep (not this one)"
-srv.coordinateSystemOnlyTwd97Tm2:
-  text: "Coordinate system can only be TWD97 TM2, TWD97 longitude/latitude, TWD67 TM2 or no coordinates (local)"
+srv.vector.importSrs:
+  text: "The coordinate system can only be TWD97 TM2, TWD97 longitude/latitude, TWD67 TM2, UTM or no coordinates (local)"
 srv.textEncodingOnlyAutoBig5:
   text: "Text encoding can only be auto, Big5 or UTF-8"
 srv.sendFileContentApplicationOctet:
@@ -4473,6 +4537,22 @@ srv.auth.passwordCannotOneCharacterRepeated:
   text: "The password cannot be one character repeated"
 srv.auth.currentPasswordWrong:
   text: "The current password is wrong"
+srv.auth.currentPasswordWrongLock:
+  text: "The current password is wrong; after several failed attempts, wait 15 minutes before trying again"
+srv.auth.noPasswordYet:
+  text: "This account has no password yet: sign out and set one with “Forgot password?” in the sign-in dialog"
+srv.auth.googleNoAccount:
+  text: "There is no account for this Google account yet"
+srv.auth.googleEmailTaken:
+  text: "The email of this Google account is already used by an account: sign in to that account first, then link Google under “Sign-in methods” in the account menu"
+srv.auth.googleOff:
+  text: "Google sign-in is not enabled on this site"
+srv.auth.googleUnavailable:
+  text: "Google cannot be reached right now. Try again later, or sign in with your username and password"
+srv.auth.googleInvalid:
+  text: "Google sign-in could not be verified or has expired. Reload the page and try again"
+srv.auth.googleNotLinked:
+  text: "This Google account cannot sign in: first sign in with your username and password, then link it under “Sign-in methods” in the account menu"
 srv.auth.newPasswordCannotSameCurrent:
   text: "The new password cannot be the same as the current one"
 srv.edit.invalidTextField:
@@ -4507,10 +4587,10 @@ srv.edit.shapePointLineArea:
   text: "The shape must be a point, line or area"
 srv.edit.shape:
   text: "The shape must be {dim}"
-srv.edit.pointOutsideServiceAreaLongitude:
-  text: "The point is outside the service area (longitude 118–124, latitude 21–27)"
-srv.edit.coordinatesInvalidOutsideServiceArea:
-  text: "The coordinates of {got} are invalid or outside the service area{line}"
+srv.edit.pointOutsideMap:
+  text: "The point is outside the map (longitude ±180, latitude ±85)"
+srv.edit.coordinatesInvalidOutsideMap:
+  text: "The coordinates of {got} are invalid or outside the map{line}"
 srv.edit.leastTwoPointsPerSegment:
   text: " (at least two points per segment)"
 srv.edit.shapeHasTooManyVertices:
@@ -4571,8 +4651,8 @@ srv.edit.shapeNotFoundMayHave:
   text: "Shape not found (it may have been removed, or its feature merged)"
 srv.edit.couldNotReadJunctionAfter:
   text: "Could not read the junction after cutting it out (please report it)"
-srv.edit.clickRoadIntersectionMapCoordinates:
-  text: "Click a road intersection on the map (the coordinates are outside the service area)"
+srv.edit.clickRoadIntersectionBadCoordinates:
+  text: "Click a road intersection on the map (the coordinates are invalid)"
 srv.edit.previewResultMissingPreviewFirst:
   text: "The preview result is missing: preview first, then confirm"
 srv.edit.invalidListRoadsPreviewPreview:
@@ -4729,8 +4809,8 @@ srv.vector.coordinateSystemRecordedFileMay:
   text: "the coordinate system recorded in the file may be wrong"
 srv.vector.coordinateSystemMayHaveBeen:
   text: "the coordinate system may have been chosen wrongly"
-srv.vector.layerOutsideTaiwanWasNot:
-  text: "Layer “{name}” is outside Taiwan and was not loaded: {hasCrs}"
+srv.vector.layerNotValidLonLat:
+  text: "Layer “{name}” does not have valid longitude/latitude coordinates and was not loaded: {hasCrs}"
 srv.vector.layerCouldNotConverted:
   text: "Layer “{name}” could not be converted: {message}"
 srv.vector.unknownReason:
@@ -5343,8 +5423,8 @@ srv.db.fileInformationVectorFileObject:
   text: "The file information of a vector file must be an object"
 srv.db.fileInformationVectorFileHas:
   text: "The file information of a vector file has unknown fields"
-srv.db.coordinateSystemUsedReadingOne:
-  text: "The coordinate system used for reading must be one of 3826, 4326, 3828, local (text)"
+srv.db.georefReadSrs:
+  text: "The coordinate system used for reading must be one of 3826, 4326, 3828, UTM (326xx, 327xx), local (text)"
 srv.db.textEncodingUsedReadingOne:
   text: "The text encoding used for reading must be one of auto, big5, utf8"
 srv.db.there120Layers:
@@ -5607,12 +5687,10 @@ edit.vexport.unlocatedNote:
   text: "Layers that are not georeferenced are exported with their original coordinates, unconverted and without a coordinate system."
 edit.vexport.srs:
   text: "Coordinate system"
-edit.vexport.srs4326:
-  text: "TWD97 longitude/latitude (EPSG:4326)"
 edit.vexport.geojson4326:
   text: "Longitude/latitude (standard; web tools read it correctly)"
-edit.vexport.geojson3826:
-  text: "TWD97 TM2 with a CRS note (QGIS understands it; web tools will misplace it)"
+edit.vexport.geojsonPlane:
+  text: "{crs} with a CRS note (QGIS understands it; web tools will misplace it)"
 edit.vexport.encoding:
   text: "Attribute text encoding (Shapefile)"
 edit.vexport.utf8:
@@ -5701,10 +5779,10 @@ edit.work.restarted:
   text: "Started over from the original; earlier edits deleted"
 srv.vector.exportFormat:
   text: "The format must be Shapefile, GeoJSON or GeoPackage"
-srv.vector.exportSrs:
-  text: "The coordinate system must be TWD97 TM2, TWD97 longitude/latitude or TWD67 TM2"
-srv.vector.exportGeojsonSrs:
-  text: "GeoJSON can only be exported as longitude/latitude or TWD97 TM2"
+srv.vector.fileSrs:
+  text: "The coordinate system must be TWD97 TM2, TWD97 longitude/latitude, TWD67 TM2 or UTM"
+srv.vector.geojsonSrs:
+  text: "GeoJSON can only be exported as longitude/latitude, TWD97 TM2 or UTM"
 srv.vector.exportEncoding:
   text: "The text encoding must be UTF-8 or Big5"
 srv.vector.exportNoName:
@@ -5779,6 +5857,10 @@ edit.temp.notWhileGeoref:
   text: "Geometry cannot be edited while georeferencing; finish georeferencing first"
 edit.temp.notLocated:
   text: "“{title}” has no position yet; georeference it before editing geometry"
+edit.temp.tooFar:
+  text: "This is too far from the data in “{title}” to be stored accurately (it uses {crs}): create another temporary layer"
+edit.vexport.crsMisfit:
+  text: "“{title}” lies outside the area {crs} can be used for: choose longitude/latitude or a local coordinate system"
 edit.temp.begin:
   text: "Editing “{title}”: changes are saved to this browser automatically and can be undone"
 edit.temp.ended:
@@ -6015,10 +6097,10 @@ edit.temp.export:
   text: "Export"
 edit.temp.exportTip:
   text: "Export this layer (Shapefile, GeoJSON, GeoPackage; same as the export button on its row in the layer list)"
-edit.temp.dynHint:
-  text: "While picking the base or destination point you can type numbers into the box beside the cursor: base point x,y (TWD97); destination Δx,Δy (offset), # for absolute coordinates, or one number for a distance toward the cursor; Enter to apply."
-edit.dyn.promptBase:
-  text: "Base point x,y"
+edit.temp.dynHintCrs:
+  text: "While picking the base or destination point you can type numbers into the box beside the cursor: base point x,y ({crs}); destination Δx,Δy (offset), # for absolute coordinates, or one number for a distance toward the cursor; Enter to apply."
+edit.dyn.promptBaseCrs:
+  text: "Base point x,y ({crs})"
 edit.dyn.promptDest:
   text: "Offset Δx,Δy | #x,y | distance"
 edit.dyn.empty:
@@ -6329,6 +6411,10 @@ srv.db.setting.publicAccountApplications:
   text: "Public account applications: 1 = open (the sign-in dialog on the map page shows “Apply for an account”; applicants can sign in after an administrator approves), 0 = closed; invitation links are not affected"
 srv.db.setting.maxPendingApplications:
   text: "Maximum number of applications waiting for approval: new applications are paused when full (against automated mass applications)"
+srv.db.setting.googleSignupOpen:
+  text: "Creating accounts with Google: 1 = open (people without an account can create a viewer account when they sign in with Google, without approval), 0 = closed; linked accounts keep signing in"
+srv.db.setting.googleSignupDailyMax:
+  text: "Maximum number of accounts created with Google within 24 hours: paused when full (against automated mass creation)"
 srv.db.setting.homeLon:
   text: "Longitude of the map's starting position (the center all three pages show when opened without a view in the address; takes effect after reloading)"
 srv.db.setting.homeLat:
@@ -6399,6 +6485,48 @@ mail.resetSubmit:
   text: "Set new password"
 mail.resetDone:
   text: "Your password has been reset. Please sign in with the new password."
+google.title:
+  text: "Sign-in methods"
+google.or:
+  text: "or"
+google.loadFailed:
+  text: "The Google sign-in button could not be loaded. Please try again later; signing in with your username and password still works."
+google.intro:
+  text: "Link a Google account to sign in to this account with it; your username and password keep working. First choose the Google account with the button below."
+google.enterPassword:
+  text: "Google account selected. Enter your current password again to confirm it is you."
+google.repick:
+  text: "Choose another Google account"
+google.link:
+  text: "Link"
+google.linked:
+  text: "Linked. You can sign in with your Google account next time."
+google.bound:
+  text: "A Google account is linked"
+google.boundTo:
+  text: "Linked Google account: {email}"
+google.unlink:
+  text: "Unlink"
+google.unlinkAsk:
+  text: "Unlink it?"
+google.unlinked:
+  text: "Unlinked. Please sign in with your username and password from now on."
+google.off:
+  text: "Google sign-in is not enabled on this site, or cannot be used at this address."
+google.signupTitle:
+  text: "Create an account with Google"
+google.signupIntro:
+  text: "There is no account for {email} yet. You are signed in as soon as it is created, with viewing access only; from then on just sign in with Google, no password needed."
+google.signupIntroNoEmail:
+  text: "There is no account for this Google account yet. You are signed in as soon as it is created, with viewing access only; from then on just sign in with Google, no password needed."
+google.signupPrivacy:
+  text: "The username and display name above, and the identifier and email of your Google account, are stored for signing in and for system notices."
+google.signupAgree:
+  text: "By creating an account, you agree to the terms of service."
+google.signupBack:
+  text: "Back"
+google.noPassword:
+  text: "This account has no password yet, so Google cannot be unlinked. To set one, sign out and use “Forgot password?” in the sign-in dialog."
 signup.emailHelpApply:
   text: "A confirmation message is sent here, and the application is sent only after you open its link; you are also notified of the decision."
 signup.emailHelpInvite:
@@ -6439,6 +6567,10 @@ admin.mail.kindReset:
   text: "Password reset"
 admin.mail.kindTest:
   text: "Test message"
+admin.mail.kindIdentityLinked:
+  text: "Sign-in method linked"
+admin.mail.kindIdentityUnlinked:
+  text: "Sign-in method removed"
 admin.mail.notified:
   text: "the applicant was notified by email"
 admin.mail.notNotified:
@@ -6607,8 +6739,8 @@ about.intro.f4:
   text: "Editing: snapping, shared-vertex linking, merge and split, groups, reference-image georeferencing, temporary layers, vector import and export."
 about.intro.f5:
   text: "Administration: classes and attributes, map styles and icons, layers and drawing order, settings, accounts and permissions, language files."
-about.intro.f6:
-  text: "The interface is in Traditional Chinese and English; data is stored in TWD97 TM2, so areas and distances are in metres."
+about.intro.storage:
+  text: "The interface is in Traditional Chinese and English; data is stored as WGS84 longitude/latitude, areas and distances are in metres, and you can enter and export coordinates in the local system you prefer."
 about.intro.archH:
   text: "Architecture"
 about.intro.arch:
@@ -6722,11 +6854,11 @@ about.privacy.purposeText:
 about.privacy.categories:
   text: "Categories of data"
 about.privacy.categoriesText:
-  text: "Username, display name, email, application reason, interface language, sign-in records and connecting IP addresses, and the sign-in cookie; for editors, also the edit history (who changed what and when)."
+  text: "Username, display name, email, application reason, interface language, sign-in records and connecting IP addresses, and the sign-in cookie; for people who link Google sign-in or create an account with Google, also the identifier and email of the Google account; for editors, also the edit history (who changed what and when)."
 about.privacy.period:
   text: "Retention"
 about.privacy.periodText:
-  text: "For as long as the account exists. Applications whose email is not confirmed are deleted after 24 hours, applications not approved after 30 days, and rejected ones immediately; email logs are deleted after 90 days. The change history of features is not deleted (the system keeps the history of features), so the username in it remains after an account is deactivated."
+  text: "For as long as the account exists; data of a linked Google sign-in is deleted when you unlink it or reset your password (kept when an account created with Google sets its first password). Applications whose email is not confirmed are deleted after 24 hours, applications not approved after 30 days, and rejected ones immediately; email logs are deleted after 90 days. The change history of features is not deleted (the system keeps the history of features), so the username in it remains after an account is deactivated."
 about.privacy.area:
   text: "Location"
 about.privacy.areaText:
@@ -6734,7 +6866,7 @@ about.privacy.areaText:
 about.privacy.recipients:
   text: "Recipients"
 about.privacy.recipientsText:
-  text: "The operator and system administrators of this site. Cloudflare (network transport) and Google (email delivery) handle data only to provide those services; data is not given to anyone else."
+  text: "The operator and system administrators of this site. Cloudflare (network transport) and Google (email delivery, and authentication when you use Google sign-in) handle data only to provide those services; data is not given to anyone else."
 about.privacy.method:
   text: "Means"
 about.privacy.methodText:
@@ -6750,7 +6882,7 @@ about.privacy.ifNotText:
 about.privacy.cookies:
   text: "Cookies"
 about.privacy.cookiesText:
-  text: "This site uses only the cookie needed for signing in; the interface language and map settings are stored in your browser. No tracking or advertising cookies are used. Cloudflare may set its own cookies for security."
+  text: "This site uses only the cookies needed for signing in; the interface language and map settings are stored in your browser. No tracking or advertising cookies are used. Cloudflare may set its own cookies for security. Opening the sign-in or linking window loads the Google sign-in button, and Google may set its own cookies."
 about.privacy.changes:
   text: "Changes"
 about.privacy.changesText:
@@ -6785,3 +6917,559 @@ mapMenu.copied:
   text: "Copied"
 mapMenu.copyFailed:
   text: "Could not copy. Your browser blocked clipboard access."
+edit.tempShape.title:
+  text: "Use the shape selected in a temporary layer"
+edit.tempShape.replace:
+  text: "Replace shape"
+edit.tempShape.reshape:
+  text: "Redraw an edge with the temporary line"
+edit.tempShape.pickOne:
+  text: "Select exactly one shape in a temporary layer first ({n} selected)"
+edit.tempShape.kindMismatch:
+  text: "Shape types differ: an area can only be replaced by an area, a line by a line"
+edit.tempShape.needLine:
+  text: "Redrawing an edge needs a single line"
+edit.tempShape.sysKind:
+  text: "This feature is not an area or a line"
+edit.fimport.title:
+  text: "Import as system features"
+edit.fimport.button:
+  text: "Import {title} as system features"
+edit.fimport.buttonHint:
+  text: "Import the shapes of this temporary layer as system features (check first; a whole batch can be undone)"
+edit.fimport.intro:
+  text: "Each shape becomes one system feature. Classification, allowed shapes and statuses follow the same rules as editing on the map; check first to see what can be imported."
+edit.fimport.layer:
+  text: "Temporary layer"
+edit.fimport.unlocated:
+  text: " (no position yet: georeference first)"
+edit.fimport.scope:
+  text: "Range"
+edit.fimport.count:
+  text: "{n} shapes"
+edit.fimport.tooMany:
+  text: "At most {max} per batch: select part of them"
+edit.fimport.typeTitle:
+  text: "Classification"
+edit.fimport.typeOne:
+  text: "One classification for the whole layer"
+edit.fimport.typeByField:
+  text: "By the values of a field"
+edit.fimport.pickType:
+  text: "Select a classification"
+edit.fimport.pickField:
+  text: "Select a field"
+edit.fimport.skipValue:
+  text: "Do not import"
+edit.fimport.blank:
+  text: "(blank)"
+edit.fimport.fieldsTitle:
+  text: "Fields"
+edit.fimport.fName:
+  text: "Name"
+edit.fimport.fNameEn:
+  text: "English name"
+edit.fimport.fExistFrom:
+  text: "Existing since"
+edit.fimport.fExt:
+  text: "External ID"
+edit.fimport.none:
+  text: "(none)"
+edit.fimport.scheme:
+  text: "Kind of external ID"
+edit.fimport.attrsTitle:
+  text: "Classification attributes"
+edit.fimport.attrsOneOnly:
+  text: "Classification attributes can be mapped only when the whole layer has one classification"
+edit.fimport.checking:
+  text: "Checking"
+edit.fimport.importing:
+  text: "Importing"
+edit.fimport.checkTitle:
+  text: "Check result"
+edit.fimport.okN:
+  text: "Can be imported: {n}"
+edit.fimport.blockedN:
+  text: "Blocked: {n}"
+edit.fimport.dupN:
+  text: "Possible duplicates of existing features: {n}"
+edit.fimport.dupItem:
+  text: "Shape {row} {name}: {with}"
+edit.fimport.skipDups:
+  text: "Skip possible duplicates"
+edit.fimport.checkBtn:
+  text: "Check"
+edit.fimport.go:
+  text: "Import {n}"
+edit.fimport.doneNotice:
+  text: "Imported {n} system features"
+edit.fimport.interrupted:
+  text: "Stopped: batch #{id} already has {n} written (they stay in the batch and can be undone)\n{msg}"
+edit.fimport.history:
+  text: "Import history"
+edit.fimport.noHistory:
+  text: "No imports yet"
+edit.fimport.batchCounts:
+  text: "imported {ok}, failed {failed}, undone {undone}, kept {kept}"
+edit.fimport.problems:
+  text: "Details"
+edit.fimport.undo:
+  text: "Undo"
+edit.fimport.undoSure:
+  text: "Delete {n} for good?"
+edit.fimport.problemsOf:
+  text: "Batch #{id}: not imported or kept"
+edit.fimport.problemItem:
+  text: "Item {row} (feature {id}): {error}"
+edit.fimport.stRunning:
+  text: "Not finished"
+edit.fimport.stDone:
+  text: "Done"
+edit.fimport.stUndone:
+  text: "Undone"
+edit.fimport.stPartly:
+  text: "Partly undone"
+edit.fimport.noGeom:
+  text: "No shape"
+edit.fimport.noType:
+  text: "No classification selected"
+edit.fimport.noTypeFor:
+  text: "No classification for the value {value}"
+edit.fimport.badDate:
+  text: "Cannot read the date {value}"
+edit.fimport.badAttr:
+  text: "{field}: cannot use {value}"
+srv.import.off:
+  text: "Import is not enabled"
+srv.import.badSrid:
+  text: "Coordinate system not supported"
+srv.import.noBatch:
+  text: "No such import batch"
+srv.import.noRows:
+  text: "Nothing to import"
+srv.import.maxRows:
+  text: "At most {n} per request"
+srv.import.badFormat:
+  text: "Wrong data format"
+srv.import.badRow:
+  text: "Wrong item number"
+srv.import.rowNoType:
+  text: "Item {n} has no classification"
+srv.import.rowTextLong:
+  text: "Item {n}: text too long"
+srv.import.rowDate:
+  text: "Item {n}: wrong date format"
+srv.import.rowPrec:
+  text: "Item {n}: wrong date precision"
+srv.import.rowAttrs:
+  text: "Item {n}: wrong attribute format"
+srv.import.rowGeom:
+  text: "Item {n}: wrong shape format"
+srv.import.dupRow:
+  text: "Duplicate item numbers"
+srv.import.schemeLong:
+  text: "The kind of external ID can be at most 60 characters"
+srv.import.layerLong:
+  text: "Layer name too long"
+srv.import.badSha:
+  text: "Wrong SHA-256 format"
+srv.import.badMapping:
+  text: "Wrong mapping format"
+srv.import.maxBatch:
+  text: "At most {n} per batch"
+srv.db.import.noShape:
+  text: "This item has no shape"
+srv.db.import.badSrid:
+  text: "Coordinate system not supported: EPSG:{p1}"
+srv.db.import.badGeom:
+  text: "Cannot import a {p1} (points, lines and areas only; split multipoints into separate items)"
+srv.db.import.needScheme:
+  text: "Specify the kind of external ID"
+srv.db.import.extLong:
+  text: "External ID too long (at most 200 characters)"
+srv.db.import.extDup:
+  text: "External ID {p1} appears more than once in this file"
+srv.db.import.maxCheck:
+  text: "At most 1000 per check"
+srv.db.import.noBatch:
+  text: "No such import batch"
+srv.db.import.closed:
+  text: "This batch is finished and cannot take more items"
+srv.db.import.maxRows:
+  text: "At most 1000 per request"
+srv.db.import.badRow:
+  text: "Wrong item number: {p1}"
+srv.db.import.undoDenied:
+  text: "No such import batch, or only the importer and GIS analysts can undo it"
+srv.db.import.undone:
+  text: "This batch was already undone"
+srv.db.import.whyChanged:
+  text: "Changed after the import"
+srv.db.import.whyShape:
+  text: "Shape changed after the import"
+srv.db.import.whyShared:
+  text: "Shape shared with another feature"
+srv.db.import.whyRelated:
+  text: "Related to other features (located in, Group, etc.)"
+srv.db.import.whyMerged:
+  text: "Merged"
+srv.db.import.whyExt:
+  text: "Has external IDs from another source"
+edit.fimport.extDup:
+  text: "External ID {value} already appears earlier in this file"
+edit.fimport.newN:
+  text: "New: {n}"
+edit.fimport.updateN:
+  text: "Update existing features: {n}"
+edit.fimport.sameN:
+  text: "Same as the existing features: {n}"
+edit.fimport.conflictN:
+  text: "Changed by hand and different in this file: {n} fields in {rows} items (left as is; decide in the import history after importing)"
+edit.fimport.missingN:
+  text: "In the system but no longer in this file: {n} (left as is)"
+edit.fimport.result2:
+  text: "Batch #{id}: new {new}, updated {update}, unchanged {same}, failed {failed}; differences: {conflicts}"
+edit.fimport.batchActions:
+  text: "new {new}, updated {update}, unchanged {same}"
+edit.fimport.undone2:
+  text: "Undone: deleted {n}, restored {restored}"
+edit.fimport.undoneKept2:
+  text: "{kept} were changed after the import and are kept"
+edit.fimport.tookN:
+  text: "Took the new values: {n}"
+edit.fimport.keptN:
+  text: "Kept the current values: {n}"
+edit.fimport.pShape:
+  text: "Shape"
+edit.fimport.pAttr:
+  text: "Attribute {id}"
+edit.fimport.cTook:
+  text: "New value taken"
+edit.fimport.cKept:
+  text: "Current value kept"
+edit.fimport.cObsolete:
+  text: "Nothing to do"
+edit.fimport.conflictsBtn:
+  text: "Differences ({n})"
+edit.fimport.conflictsOf:
+  text: "Batch #{id}: differences"
+edit.fimport.conflictsHint:
+  text: "Fields changed by hand that differ from this file"
+edit.fimport.takeAll:
+  text: "Take all new values"
+edit.fimport.keepAll:
+  text: "Keep all current values"
+edit.fimport.take:
+  text: "Take new"
+edit.fimport.keep:
+  text: "Keep current"
+edit.fimport.geomKind:
+  text: "Different kind of shape (edit it on the map)"
+edit.fimport.geomShared:
+  text: "The shape is shared with other features (edit it on the map)"
+edit.fimport.geomDiff:
+  text: "Different shape"
+edit.fimport.queuedNotice:
+  text: "{n} rows were submitted for review (batch {batch}). They are written after approval."
+edit.fimport.queued:
+  text: "Review is on: this import was submitted for review (batch {batch}). The system features are written after approval."
+edit.fimport.undoQueued:
+  text: "The undo was submitted for review (batch {batch}). It takes effect after approval."
+edit.fimport.resolveQueued:
+  text: "Your choices for the differences were submitted for review (batch {batch}). They take effect after approval."
+edit.fimport.stStaged:
+  text: "Importing (before review)"
+edit.fimport.stPending:
+  text: "Waiting for review"
+edit.fimport.stRejected:
+  text: "Discarded"
+srv.import.noConflicts:
+  text: "No differences to handle"
+srv.import.needScheme:
+  text: "Specify the kind of external ID"
+srv.db.import.noPermFeature:
+  text: "You may not edit feature {p1}, which the external ID points to"
+srv.db.import.badField:
+  text: "Field not supported for import: {p1}"
+srv.db.import.noPermEdit:
+  text: "You may not edit feature {p1}"
+srv.db.import.onMap:
+  text: "The kind of shape differs or the shape is shared with other features: edit it on the map"
+srv.db.import.max2000:
+  text: "At most 2000 at a time"
+srv.db.import.maxBatch:
+  text: "At most {p1} per batch"
+srv.review.onlyReviewer:
+  text: "Only reviewers can see changes awaiting review"
+srv.review.noteFormat:
+  text: "The note is not in a valid format"
+srv.review.noteTooLong:
+  text: "The note is too long (at most {max} characters)"
+srv.review.disabled:
+  text: "Review is not available"
+srv.review.noBatch:
+  text: "No such batch awaiting review"
+srv.review.reasonRequired:
+  text: "Please give a reason for returning it"
+srv.review.alreadySubmitted:
+  text: "This batch has been submitted: withdraw it first to keep editing"
+srv.review.conflictAt:
+  text: "Change {seq} conflicts with the current data: {error}"
+srv.review.conflict:
+  text: "Your changes conflict with the current data: {error}"
+srv.review.closed:
+  text: "This batch has already been approved or discarded"
+srv.review.badSeq:
+  text: "The change number to remove from is not valid"
+srv.db.review.on:
+  text: "Review is on: changes must be submitted and take effect once approved"
+srv.db.review.extraRow:
+  text: "Redoing the changes created an extra new {p1} (the data differs from when they were recorded)"
+srv.db.review.notStarted:
+  text: "Recording was not started (edit.review_begin_op)"
+srv.db.review.noStmts:
+  text: "Nothing to record"
+srv.db.review.maxOps:
+  text: "This batch already has {p1} saves (the limit): please submit it first"
+srv.db.review.missingRow:
+  text: "Redoing save {p1} did not create the expected new data (the data differs from when it was recorded)"
+srv.db.review.badState:
+  text: "This batch cannot be handled this way now (status {p1})"
+srv.db.review.empty:
+  text: "This batch has no changes yet"
+srv.db.review.notQueueable:
+  text: "This operation cannot be submitted for review"
+srv.db.review.importNeedsApproval:
+  text: "Imports have to be approved by a reviewer"
+srv.db.review.submitConflict:
+  text: "Change {p1} conflicts with the current data, so the batch cannot be submitted: {p2}"
+srv.db.review.guard:
+  text: "Draft contents cannot be written directly to the live data (batch {p1})"
+srv.db.review.noActor:
+  text: "No user is set (fgis.user)"
+srv.db.review.unknownTable:
+  text: "The saved draft contains an unknown table"
+srv.db.review.otherTab:
+  text: "Your draft was changed in another tab: reload before saving"
+srv.db.review.noSuchChange:
+  text: "There is no change {p1}"
+srv.db.review.importNotPending:
+  text: "Import batch {p1} is not waiting for review ({p2})"
+srv.db.setting.reviewRequired:
+  text: "Review: 1 = edits must be submitted and take effect once approved; 0 = saves take effect immediately"
+srv.db.setting.reviewMaxOps:
+  text: "Maximum saves in one review batch: every save redoes the whole batch, so submit before exceeding it"
+srv.db.setting.times:
+  text: "times"
+srv.db.identity.alreadyLinked:
+  text: "This sign-in method is already linked: unlink it first to use another account"
+srv.db.identity.usedByOther:
+  text: "This external account is already linked to another user"
+srv.db.identity.notLinked:
+  text: "This sign-in method is not linked"
+srv.db.identity.stalePassword:
+  text: "The password was just changed. Sign in again before linking"
+srv.db.identity.lastMethod:
+  text: "This is the only sign-in method and cannot be removed"
+srv.db.identity.signupClosed:
+  text: "Creating accounts with Google is not open at the moment"
+srv.db.identity.signupFull:
+  text: "The limit of accounts created with Google today has been reached; please try again tomorrow"
+edit.review.tab:
+  text: "Review"
+edit.review.off:
+  text: "Review is off: saves take effect immediately."
+edit.review.mine:
+  text: "My changes"
+edit.review.mineEmpty:
+  text: "No changes waiting to be submitted."
+edit.review.nOps:
+  text: "{n} saves"
+edit.review.summary:
+  text: "{added} added, {modified} changed, {ended} ended"
+edit.review.returnedBy:
+  text: "Returned by {who}:"
+edit.review.showDraft:
+  text: "Show the draft on the map"
+edit.review.note:
+  text: "Note for the reviewer"
+edit.review.notePlaceholder:
+  text: "What does this batch change? (optional)"
+edit.review.submit:
+  text: "Submit for review"
+edit.review.discard:
+  text: "Discard this batch"
+edit.review.confirmDiscard:
+  text: "Discard all {n} saves in this batch? This cannot be undone. Unsaved changes on the map are also canceled."
+edit.review.waiting:
+  text: "Submitted and waiting for approval. Withdraw it to keep editing."
+edit.review.withdraw:
+  text: "Withdraw"
+edit.review.submitted:
+  text: "Submitted for review."
+edit.review.withdrawn:
+  text: "Withdrawn: you can keep editing."
+edit.review.discarded:
+  text: "The batch was discarded."
+edit.review.conflictAt:
+  text: "Change {seq} conflicts with the current data"
+edit.review.conflict:
+  text: "Your changes conflict with the current data"
+edit.review.conflictHint:
+  text: "The map now shows the current data without your changes. You cannot save or submit until you remove the conflicting change and everything after it, or discard the batch."
+edit.review.conflictWithdraw:
+  text: "Withdraw the batch first to remove changes."
+edit.review.conflictMap:
+  text: "Your changes conflict with the current data, so the map shows the current data without them."
+edit.review.conflictOpen:
+  text: "See what to do"
+edit.review.drop:
+  text: "Remove"
+edit.review.dropFrom:
+  text: "Remove change {seq} and everything after it"
+edit.review.confirmDrop:
+  text: "Remove change {seq} and everything after it ({n} in total)? This cannot be undone. Unsaved changes on the map are also canceled."
+edit.review.dropped:
+  text: "Changes removed: {n}."
+edit.review.queue:
+  text: "Awaiting review"
+edit.review.queueEmpty:
+  text: "Nothing is awaiting review."
+edit.review.refresh:
+  text: "Refresh"
+edit.review.batchTitle:
+  text: "Batch {id}: {editor}, {n} saves"
+edit.review.sensitive:
+  text: "(sensitive)"
+edit.review.loading:
+  text: "Loading…"
+edit.review.truncated:
+  text: "Too many features changed: only the first ones are listed."
+edit.review.legend:
+  text: "On the map: green = added, orange = after, grey dashed = before, red dashed = ended. Click a name to go there."
+edit.review.noName:
+  text: "(no name)"
+edit.review.noDiff:
+  text: "Redoing this batch makes no difference to the current data."
+edit.review.shapes:
+  text: "Shapes: {added} added, {changed} changed, {removed} removed"
+edit.review.approve:
+  text: "Approve (apply to the data)"
+edit.review.reason:
+  text: "Reason for returning"
+edit.review.reasonPlaceholder:
+  text: "Give a reason; the editor will see it"
+edit.review.return:
+  text: "Return to the editor"
+edit.review.approved:
+  text: "Batch {id} was approved and applied."
+edit.review.approveFailed:
+  text: "Approval failed and the batch was returned to the editor: {error}"
+edit.review.returnedTo:
+  text: "Returned to {editor}."
+edit.review.myImports:
+  text: "My imports"
+edit.review.batchNo:
+  text: "Batch {id}"
+edit.review.resubmit:
+  text: "Submit again"
+edit.review.confirmDiscardImport:
+  text: "Discard this batch ({file})? The imported data will not be written."
+edit.review.importKind:
+  text: "Import"
+edit.review.st.draft:
+  text: "Draft"
+edit.review.st.submitted:
+  text: "Submitted"
+edit.review.st.returned:
+  text: "Returned"
+edit.review.st.approving:
+  text: "Approving"
+edit.review.st.approved:
+  text: "Approved"
+edit.review.st.discarded:
+  text: "Discarded"
+edit.review.kind.added:
+  text: "Added"
+edit.review.kind.ended:
+  text: "Ended"
+edit.review.kind.merged:
+  text: "Merged"
+edit.review.kind.removed:
+  text: "Not found"
+edit.review.kind.modified:
+  text: "Changed"
+edit.review.kind.same:
+  text: "Unchanged"
+edit.review.mergedInto:
+  text: "Merged into {name}"
+edit.review.f.name:
+  text: "Name"
+edit.review.f.shortName:
+  text: "Short name"
+edit.review.f.nameEn:
+  text: "English name"
+edit.review.f.typeCode:
+  text: "Main category"
+edit.review.f.extraTypes:
+  text: "Other categories"
+edit.review.f.status:
+  text: "Status"
+edit.review.f.existFrom:
+  text: "From"
+edit.review.f.existFromPrec:
+  text: "From (precision)"
+edit.review.f.existTo:
+  text: "To"
+edit.review.f.existToPrec:
+  text: "To (precision)"
+edit.review.f.locatedIn:
+  text: "Located in"
+edit.review.f.shapeZoom:
+  text: "Area from zoom"
+edit.review.op.insertFeature:
+  text: "Add feature"
+edit.review.op.updateFeature:
+  text: "Change feature"
+edit.review.op.deleteFeature:
+  text: "Delete feature"
+edit.review.op.insertShape:
+  text: "Add shape"
+edit.review.op.updateShape:
+  text: "Change shape"
+edit.review.op.deleteShape:
+  text: "Remove shape"
+edit.review.op.setGroup:
+  text: "Add to or remove from a group"
+edit.review.op.markDuplicate:
+  text: "Mark as duplicate"
+edit.review.op.unmarkDuplicate:
+  text: "Undo duplicate"
+edit.review.op.closeWithParts:
+  text: "End together with its parts"
+edit.review.op.cut:
+  text: "Cut"
+edit.review.op.join:
+  text: "Join"
+edit.review.op.mergeArea:
+  text: "Merge faces"
+edit.review.op.collect:
+  text: "Combine into parts"
+edit.review.op.split:
+  text: "Split"
+edit.review.op.cutJunction:
+  text: "Cut a junction"
+edit.review.op.patchAttrs:
+  text: "Change attribute fields"
+edit.review.op.setSensitive:
+  text: "Mark or unmark as sensitive"
+edit.review.op.other:
+  text: "Other operation ({name})"
+edit.review.op.importRun:
+  text: "Import {n} rows"
+edit.review.op.importUndo:
+  text: "Undo the import"
+edit.review.op.importTake:
+  text: "Import differences: use the new values ({n})"
+edit.review.op.importKeep:
+  text: "Import differences: keep the current values ({n})"

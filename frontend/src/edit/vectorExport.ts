@@ -2,6 +2,7 @@
 // 坐標從讀入時的平面坐標（plane）來，對位過的套用對位的轉換（不從地圖的經緯度轉回來，往返掉尾數）。
 // Shapefile 的限制在這裡先處理：欄位名稱最多 10 個位元組（自動截短、不撞名，可在對話窗改）、文字欄寬依內容放大（最多 254）。
 import { t } from '@/shared/i18n'
+import { convertPlane } from '@/shared/map/localCoord'
 import type { Pt } from './georef'
 import { mapGeometry } from './georefVector'
 import { byteLength, MAX_TEXT_WIDTH, type FieldDef, type FieldType, type Value, type Work } from './vectorWork'
@@ -10,7 +11,8 @@ import { byteLength, MAX_TEXT_WIDTH, type FieldDef, type FieldType, type Value, 
 export const byteLengthOf = byteLength
 
 export type ExportFormat = 'shp' | 'geojson' | 'gpkg'
-export type ExportSrs = 3826 | 4326 | 3828
+/** 3826、4326、3828、UTM（326xx、327xx） */
+export type ExportSrs = number
 export type ExportEncoding = 'utf8' | 'big5'
 export type ExportField = { name: string; type: FieldType; width: number; precision: number }
 type Geom = { type: string; coordinates?: unknown; geometries?: Geom[] }
@@ -19,8 +21,10 @@ export type ExportLayer = {
   name: string
   /** 有位置嗎：false 是還沒對位的本地坐標，照原值輸出、不帶坐標系統 */
   located: boolean
+  /** 幾何的坐標系統（located 才有意義；沒帶是 TWD97 TM2） */
+  srid?: number
   fields: ExportField[]
-  /** 每筆：幾何（located 是 TWD97 TM2，否則原值）與值（順序同 fields） */
+  /** 每筆：幾何（located 是 srid 的平面坐標，否則原值）與值（順序同 fields） */
   features: { g: Geom; p: Value[] }[]
 }
 export type ExportRequest = { format: ExportFormat; srs: ExportSrs; encoding: ExportEncoding; name: string; layers: ExportLayer[] }
@@ -111,16 +115,22 @@ export function textWidths(w: Work, rows: number[], format: ExportFormat = 'shp'
  */
 export function exportLayerOf(o: {
   name: string; work: Work; plane: { features: unknown[] }; rows: number[]; located: boolean
-  forward: ((p: Pt) => Pt) | null; names?: Record<string, string>; widths?: Record<string, number>
+  forward: ((p: Pt) => Pt) | null
+  /** 圖層的平面坐標系統（TempLayer.srid）與要輸出的坐標系統 */
+  srid: number; outSrs: number; names?: Record<string, string>; widths?: Record<string, number>
 }): ExportLayer {
   const fields = o.work.fields.map((f) => ({ name: o.names?.[f.key] ?? f.name, type: f.type, width: f.type === 'text' ? o.widths?.[f.key] ?? f.width : f.width, precision: f.precision }))
+  // 輸出 TWD67 要從 TWD97 TM2 轉：後端的 GDAL 由其他坐標系統直接轉，偏約 830 m 不報錯（踩過的坑第三節）
+  const srid = o.outSrs === 3828 ? 3826 : o.srid
+  const move = o.located && (o.forward || srid !== o.srid)
+    ? (p: Pt): Pt => convertPlane(o.forward ? o.forward(p) : p, o.srid, srid) as Pt : null
   const features = o.rows.flatMap((r) => {
     const g = (o.plane.features[r] as { geometry?: Geom | null } | undefined)?.geometry
     if (!g) return []
-    const geom = o.forward ? (mapGeometry(g, o.forward) as Geom) : g
+    const geom = move ? (mapGeometry(g, move) as Geom) : g
     return [{ g: geom, p: o.work.fields.map((f) => o.work.rows[r][f.key] ?? null) }]
   })
-  return { name: o.name, located: o.located, fields, features }
+  return { name: o.name, located: o.located, srid, fields, features }
 }
 
 /** 要輸出的列號：選到的（照列號排）或全部；刪除的（V2，只標記 deleted）不輸出 */

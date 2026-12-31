@@ -5,7 +5,8 @@ import type LineString from 'ol/geom/LineString'
 import { boxOf, mapGeometry, transformedFeatures, vectorMetaOf, vectorSubjectOf } from './georefVector'
 import { tempLayersOf } from './vectorImport'
 import { createGeorefSession } from './georefSession'
-import { from3826 } from './georefLayer'
+import { fromLonLat } from 'ol/proj'
+import { localToMap } from '@/shared/map/localCoord'
 import type { Gcp } from './georefTable'
 import type { Pt } from './georef'
 import type { ImportResult } from '@/shared/edit/api'
@@ -60,32 +61,36 @@ describe('向量檔對位的資料（3c2）', () => {
   it('轉換只動頂點：共用的頂點（建物角與道路的起點都是 (40, 30)）轉完仍在同一個位置，頂點數不變', () => {
     const t = localFile()
     const fwd = ([x, y]: Pt): Pt => [215000 + x * 0.9 + y * 0.1, 2670000 + y]
-    const bld = transformedFeatures(t[0], fwd)[0].getGeometry() as LineString
-    const rd = transformedFeatures(t[1], fwd)[1].getGeometry() as LineString
+    const bld = transformedFeatures(t[0], fwd, 3826)[0].getGeometry() as LineString
+    const rd = transformedFeatures(t[1], fwd, 3826)[1].getGeometry() as LineString
     expect(bld.getCoordinates()).toHaveLength(5)
     expect(rd.getCoordinates()[0][0]).toBeCloseTo(bld.getCoordinates()[2][0], 6)
     expect(rd.getCoordinates()[0][1]).toBeCloseTo(bld.getCoordinates()[2][1], 6)
     // 3826 → 地圖坐標（3857）
-    const e = from3826(fwd([0, 0]))
+    const e = localToMap(fwd([0, 0]), 3826)
     expect(bld.getCoordinates()[0][0]).toBeCloseTo(e[0], 4)
+    // 目標是 UTM（東京）：同一組數字換到那裡
+    const u = transformedFeatures(t[0], ([x, y]) => [388000 + x, 3949000 + y], 32654)[0].getGeometry() as LineString
+    const w = localToMap([388000, 3949000], 32654)
+    expect(Math.hypot(u.getCoordinates()[0][0] - w[0], u.getCoordinates()[0][1] - w[1])).toBeLessThan(1e-6)
   })
 })
 
 describe('對位作業：向量檔（3c2）', () => {
   function fakeMap() {
     const layers: unknown[] = []
-    const map = { addLayer(l: unknown) { layers.push(l) }, removeLayer() {}, getTargetElement: () => null, addInteraction() {}, removeInteraction() {}, on() {}, un() {}, getView: () => ({ animate() {} }) }
+    const map = { addLayer(l: unknown) { layers.push(l) }, removeLayer() {}, getTargetElement: () => null, addInteraction() {}, removeInteraction() {}, on() {}, un() {}, getView: () => ({ getCenter: () => fromLonLat([120.68, 24.14]), animate() {} }) }
     return { map: map as unknown as OlMap, layers }
   }
   const at = ([x, y]: Pt): Pt => [215000 + x, 2670000 + y]
   const g = (no: number, x: number, y: number, d: Pt = [0, 0]): Gcp => { const [X, Y] = at([x, y]); return { no, col: x, row: y, x: X + d[0], y: Y + d[1], enabled: true, srcFrom: 'image', dstFrom: 'map' } }
   const sess = (points: Gcp[] = []) => {
     const t = localFile()
-    const subject = vectorSubjectOf(t, points.length ? { method: 'pwaffine', points, savedAt: 'x' } : null)!
+    const subject = vectorSubjectOf(t, points.length ? { method: 'pwaffine', srid: 3826, points, savedAt: 'x' } : null)!
     const { map, layers } = fakeMap()
     // 3c3 起向量檔也先存定位檔：假的存檔記下送出的內容
     const sent: { method: string; points: Gcp[] }[] = []
-    const store = async (d: { method: string; points: Gcp[] }) => { sent.push(d); return { method: d.method as 'pwaffine', points: d.points, savedAt: '2026/11/22 18:00' } }
+    const store = async (d: { method: string; points: Gcp[]; srid: number }) => { sent.push(d); return { method: d.method as 'pwaffine', srid: d.srid, points: d.points, savedAt: '2026/11/22 18:00' } }
     return { s: createGeorefSession({ vector: subject, map, outlierLimit: 1, zIndex: 0.5, store }), layers, sent }
   }
 

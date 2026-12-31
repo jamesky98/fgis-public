@@ -20,13 +20,14 @@ import GeoTIFFSource from 'ol/source/GeoTIFF'
 import type BaseLayer from 'ol/layer/Base'
 import { fromBlob } from 'geotiff'
 import '@/shared/map/twd97'
+import { ensureUtmProjection } from '@/shared/map/localCoord'
 import { sha256 } from './sha256'
 import {
-  classifyPlain, classifyTiff, compressionName, extentOf, FULL_DECODE_MAX_PX, gdalCommand, isTiffName, jpegDirectOk, jpegInfo, KNOWN_EPSG, parseWorldFile, prjEpsg,
+  classifyPlain, classifyTiff, compressionName, extentOf, FULL_DECODE_MAX_PX, gdalCommand, isTiffName, jpegDirectOk, jpegInfo, knownEpsg, parseWorldFile, prjEpsg,
   QGIS_STEPS, REF_IMAGE_Z, tierLabel, type GeoTransform, type ImageSrs, type LoadStep, type Tier, type TiffInfo,
 } from './refImage'
 import type { AlignMethod, Gcp } from './georefTable'
-import { alignedLayer, alignedNote, checkAlign, fileTransformOf } from './georefApply'
+import { alignedLayer, alignedNote, checkAlign, fileTransformOf, imageSrid } from './georefApply'
 
 // TWD67 TM2（常見的七參數，換到 TWD97 有公尺級誤差，第 35 條）
 proj4.defs('EPSG:3828', '+proj=tmerc +lat_0=0 +lon_0=121 +k=0.9999 +x_0=250000 +y_0=0 +ellps=aust_SA '
@@ -65,7 +66,8 @@ export type RefImage = {
   aligned: boolean
 }
 /** evicted：存檔時超過每人保留的份數、自動刪掉的（0106；只有存檔回來的才有） */
-export type GeorefRecord = { method: AlignMethod; points: Gcp[]; savedAt: string; evicted?: { kind: 'image' | 'vector'; fileName: string }[] }
+/** srid：目標點的平面坐標系統（F2；3826、UTM、3857） */
+export type GeorefRecord = { method: AlignMethod; points: Gcp[]; srid: number; savedAt: string; evicted?: { kind: 'image' | 'vector'; fileName: string }[] }
 export type LoadFailure = { error: string; command?: string; qgis?: string }
 export type LoadInput = {
   image: File; world: File | null; prj: File | null; srs: ImageSrs
@@ -244,6 +246,8 @@ export async function loadRefImage(input: LoadInput, onStep: OnStep): Promise<Re
     georefFrom = 'file'
   }
 
+  if (epsg !== null) ensureUtmProjection(epsg)
+
   // 3. SHA-256
   onStep('hash', 0)
   let hash: string
@@ -280,7 +284,8 @@ export async function loadRefImage(input: LoadInput, onStep: OnStep): Promise<Re
     return { ...base, located: false, note: note + savedNote, layer: null }
   }
   if (saved) {
-    const chk = checkAlign(saved.method, saved.points, fileTransformOf(gt, epsg), width, height)
+    const srid = imageSrid({ geoTransform: gt, epsg, width, height }, saved) ?? saved.srid
+    const chk = checkAlign(saved.method, saved.points, fileTransformOf(gt, epsg, srid), width, height)
     if ('step' in chk) savedNote = t('edit.refImage.savedGeoreferenceFileDoesNot', { title: chk.title })
     else if (width * height > FULL_DECODE_MAX_PX) savedNote = t('edit.refImage.savedGeoreferenceFileLargeTiled')
     else {
@@ -288,7 +293,7 @@ export async function loadRefImage(input: LoadInput, onStep: OnStep): Promise<Re
         const url = directUrl ?? (tiff ? await tiffToUrl(file, width, height) : await canvasUrl(width, height, (ctx) => ctx.drawImage(bitmap!, 0, 0)))
         let made: ReturnType<typeof alignedLayer>
         try {
-          made = alignedLayer(base.id, url, width, height, chk.transform, REF_IMAGE_Z)
+          made = alignedLayer(base.id, url, width, height, chk.transform, REF_IMAGE_Z, srid)
         } catch (e) {
           if (url !== directUrl) URL.revokeObjectURL(url)
           throw e
@@ -305,7 +310,7 @@ export async function loadRefImage(input: LoadInput, onStep: OnStep): Promise<Re
     }
   }
   if (!gt) return unlocated(t('edit.refImage.noCoordinatesPlaceControlPoints', { width, height }))
-  if (epsg === null || !KNOWN_EPSG.has(epsg)) return unlocated(t('edit.refImage.coordinateSystemEpsgNotSupported', { epsg }))
+  if (epsg === null || !knownEpsg(epsg)) return unlocated(t('edit.refImage.coordinateSystemEpsgNotSupported', { epsg }))
   const ext = extentOf(gt, width, height)
   if (!ext) return unlocated(t('edit.refImage.coordinatesWorldFileFileRotated'))
   const proj = `EPSG:${epsg}`

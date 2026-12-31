@@ -19,7 +19,7 @@ import type MapBrowserEvent from 'ol/MapBrowserEvent'
 import { Circle, Fill, RegularShape, Stroke, Style } from 'ol/style'
 import type { FeatureLike } from 'ol/Feature'
 import { t } from '@/shared/i18n'
-import { fromTwd97, toTwd97 } from '@/shared/map/twd97'
+import { activeSridAtMap, convertPlane, localToMap, mapToLocal, planeSridAtMap, sridName } from '@/shared/map/localCoord'
 import type { AttrCtl } from './attrCtl'
 import type { Pt } from './georef'
 import { mapGeometry } from './georefVector'
@@ -27,7 +27,8 @@ import { grabsTarget } from './modifyGuard'
 import { parseDynInput } from './dynInput'
 import { insertOnEdges, newVertices, ON_EDGE_EPS, type Coord } from './topology'
 import {
-  anchorsOf, CAD_LAYER_FIELDS, closeGap, familyOfGeom, isCadFile, lineToPolygon, mapToPlane, mergeGeoms, planeToMap, reverseLine, sizeOf,
+  localAxes,
+  anchorsOf, CAD_LAYER_FIELDS, closeGap, coversGeom, familyOfGeom, isCadFile, lineToPolygon, mapToPlane, mergeGeoms, planeToMap, reverseLine, sizeOf,
   splitGeom, translate, type Anchors, type Family,
 } from './tempGeom'
 import type { TempLayer } from './vectorImport'
@@ -56,7 +57,7 @@ export function syncTempRows(tl: TempLayer, w: Work, rows: number[] | 'all') {
       if (f) src.removeFeature(f)
       continue
     }
-    const og = planeToMap(g, tl.forward)
+    const og = planeToMap(g, tl.forward, tl.srid)
     if (f) f.setGeometry(og)
     else {
       const nf = new OlFeature(og)
@@ -148,7 +149,7 @@ export function createTempEdit(d: TempEditDeps) {
     share: true,
     /** 改形狀中一起動的相鄰圖徵筆數 */
     neighbours: 0,
-    /** 移動、複製：已經點了基準點（TWD97 文字） */
+    /** 移動、複製：已經點了基準點（當地坐標系統的文字） */
     base: null as string | null,
     /** 複製：這次放了幾份 */
     placed: 0,
@@ -190,7 +191,9 @@ export function createTempEdit(d: TempEditDeps) {
     anchorCache = { id: state.target!, version: w.version, a }
     return a
   }
-  const toPlane = (og: OlGeometry) => mapToPlane(og, tl()?.inverse ?? null, anchors())
+  /** 正在編輯的圖層的平面坐標系統（對位過的是對位的目標） */
+  const planeSrid = () => tl()?.srid ?? 3826
+  const toPlane = (og: OlGeometry) => mapToPlane(og, tl()?.inverse ?? null, planeSrid(), anchors())
   const snapPlane = (g: Geom) => {
     const a = anchors()
     return mapGeometry(g, (p) => a.find(p) ?? p) as Geom
@@ -275,8 +278,8 @@ export function createTempEdit(d: TempEditDeps) {
   let originals = new Map<Feature<OlGeometry>, Nested | null>()
   let selKey = ''
   let baseAt: Coord | null = null
-  /** 打字輸入的基準點（TWD97，原值；不從地圖坐標換回來） */
-  let baseTw: Pt | null = null
+  /** 打字輸入的基準點（換成圖層的平面坐標系統；當地坐標系統就是它時是原值；不從地圖坐標換回來） */
+  let baseTyped: Pt | null = null
   /** 游標最後在地圖上的位置（直接距離輸入的方向） */
   let cursorAt: Coord | null = null
   let copies: number[] = []
@@ -294,7 +297,7 @@ export function createTempEdit(d: TempEditDeps) {
     state.base = null
     state.neighbours = 0
     baseAt = null
-    baseTw = null
+    baseTyped = null
     cursorAt = null
     state.dyn = { text: '', error: '', x: 0, y: 0, shown: false }
     movingPreview = []
@@ -429,6 +432,12 @@ export function createTempEdit(d: TempEditDeps) {
       changed.push({ og, orig: originals.get(f) ?? null, skip: f })
     }
     if (!geoms.length) return
+    if (changed.some((x) => !coversGeom(x.og, l.srid))) {
+      syncTempRows(l, w, geoms.map((x) => x.row))
+      d.notice(t('edit.temp.tooFar', { title: l.title, crs: sridName(l.srid) }), true)
+      refresh()
+      return
+    }
     const rows = new Set(geoms.map((x) => x.row))
     const inserts = edgeInserts(changed, rows)
     d.ctl.changeGeom(state.target, { geoms: [...geoms, ...inserts] })
@@ -456,7 +465,18 @@ export function createTempEdit(d: TempEditDeps) {
       d.afterDraw()
       d.setSketch(null)
       const og = e.feature.getGeometry()
-      if (!og || !state.target) return
+      const l = tl()
+      if (!og || !l || !state.target) return
+      if (!coversGeom(og, l.srid)) {
+        // 空圖層還沒有東西：平面坐標系統改成第一筆所在的地方；已經有東西的不能換，請使用者另外建一個
+        const c = og.getExtent()
+        const srid = l.blank && work()?.count === 0 ? planeSridAtMap([(c[0] + c[2]) / 2, (c[1] + c[3]) / 2]) : l.srid
+        if (!coversGeom(og, srid)) {
+          d.notice(t('edit.temp.tooFar', { title: l.title, crs: sridName(l.srid) }), true)
+          return
+        }
+        l.srid = l.planeSrid = srid
+      }
       const geom = toPlane(og)
       const inserts = edgeInserts([{ og, orig: null }], new Set())
       const added = d.ctl.changeGeom(state.target, { add: [{ geom }], geoms: inserts })
@@ -527,11 +547,19 @@ export function createTempEdit(d: TempEditDeps) {
     movingPreview.push(rubber)
     refresh()
   }
+  // 移動、複製用的當地坐標系統：點了基準點就固定（這一次的位移都照它），還沒點時看地圖中心
+  let moveSrid = 3826
+  const srid = () => {
+    if (baseAt && state.base) return moveSrid
+    const c = d.map()?.getView().getCenter()
+    return c ? activeSridAtMap(c) : 3826
+  }
+  const toLocal = (p: Pt): Pt => localAxes(moveSrid, null, null, planeSrid()).forward?.(p) ?? p
   function onPickClick(c: Coord) {
     if (!baseAt) {
       baseAt = [c[0], c[1]]
-      const tw = toTwd97(c)
-      state.base = `${tw[0].toFixed(3)}, ${tw[1].toFixed(3)}`
+      const at = mapToLocal(c, (moveSrid = srid()))
+      state.base = `${at[0].toFixed(3)}, ${at[1].toFixed(3)}`
       refresh()
       d.notice(state.tool === 'copy' ? t('edit.temp.pickDestCopy') : t('edit.temp.pickDest'))
       return
@@ -539,22 +567,24 @@ export function createTempEdit(d: TempEditDeps) {
     // 位移從兩點的平面坐標算：吸到已有的頂點時用它原本的坐標（地圖坐標換算一趟會多出 1e-9 的尾數，
     // 整數的位移就不會剛好是整數；2026-11-24 實測 Δx 算成 -40.0000000005）
     const l = tl()
-    const a = baseTw ? planeFromTw(baseTw) : planePoint(baseAt)
+    const a = baseTyped ? planeFrom(baseTyped) : planePoint(baseAt)
     const b = planePoint(c)
     const fa = l?.forward ? l.forward(a) : a
     const fb = l?.forward ? l.forward(b) : b
-    shift([fb[0] - fa[0], fb[1] - fa[1]])
+    const la = toLocal(fa)
+    const lb = toLocal(fb)
+    shift([lb[0] - la[0], lb[1] - la[1]])
   }
   /** 地圖上一點 → 平面坐標（吸附到已有的頂點） */
   function planePoint(c: Coord): Pt {
-    return planeFromTw(toTwd97(c) as Pt)
+    return planeFrom(mapToLocal(c, planeSrid()) as Pt)
   }
-  /** TWD97 → 平面坐標（吸附到已有的頂點；打字輸入的坐標不經地圖坐標，免得多出尾數） */
-  function planeFromTw(tw: Pt): Pt {
-    const p = tl()?.inverse ? tl()!.inverse!(tw) : tw
+  /** 圖層的 srid → 原檔的平面坐標（吸附到已有的頂點；打字輸入的坐標不經地圖坐標，免得多出尾數） */
+  function planeFrom(q: Pt): Pt {
+    const p = tl()?.inverse ? tl()!.inverse!(q) : q
     return anchors().find(p) ?? p
   }
-  /** 照位移（TWD97 公尺）移動或複製選到的；移動做完就結束，複製可以繼續放 */
+  /** 照位移（當地坐標系統的公尺）移動或複製選到的；移動做完就結束，複製可以繼續放 */
   function shift(delta: Pt): boolean {
     const l = tl()
     const w = work()
@@ -562,8 +592,10 @@ export function createTempEdit(d: TempEditDeps) {
     const rows = liveSelected()
     if (!l || !w || !id || !rows.length) return false
     const copy = state.tool === 'copy'
-    const geoms = rows.map((r) => snapPlane(translate(w.geom(r)!, delta, l.forward, l.inverse)))
-    const inserts = edgeInserts(geoms.map((g) => ({ og: planeToMap(g, l.forward), orig: null })), new Set(copy ? [] : rows))
+    const axes = localAxes(moveSrid, l.forward, l.inverse, l.srid)
+    const geoms = rows.map((r) => snapPlane(translate(w.geom(r)!, delta,
+axes.forward, axes.inverse)))
+    const inserts = edgeInserts(geoms.map((g) => ({ og: planeToMap(g, l.forward, l.srid), orig: null })), new Set(copy ? [] : rows))
     const dText = { dx: delta[0].toFixed(3), dy: delta[1].toFixed(3) }
     if (copy) {
       const added = d.ctl.changeGeom(id, { add: rows.map((r, i) => ({ geom: geoms[i], values: { ...w.rows[r] } as Row })), geoms: inserts })
@@ -580,6 +612,8 @@ export function createTempEdit(d: TempEditDeps) {
     return true
   }
   // ---- 游標旁的輸入框（仿 AutoCAD 動態輸入；使用者 2026-11-24，取代邊欄的位移欄位）：dynInput.ts 解析
+  /** 輸入框說明用的坐標系統名稱 */
+  const crsName = () => sridName(srid())
   const dynActive = () => state.tool === 'move' || state.tool === 'copy'
   /** 輸入框按 Enter：基準點打絕對坐標；目的點打位移（預設）、# 絕對、單一數字沿游標方向的距離。回 true＝做了 */
   function dynEnter(): boolean {
@@ -593,18 +627,23 @@ export function createTempEdit(d: TempEditDeps) {
     state.dyn.text = ''
     if (!baseAt) {
       if (r.kind !== 'abs') return false
-      baseTw = [r.x, r.y]
-      onPickClick(fromTwd97(baseTw) as Coord)
+      const s = srid()
+      baseTyped = convertPlane([r.x, r.y], s, planeSrid()) as Pt
+      onPickClick(localToMap([r.x, r.y], s) as Coord)
       return true
     }
     const l = tl()
-    const a = baseTw ? planeFromTw(baseTw) : planePoint(baseAt)
+    const a = baseTyped ? planeFrom(baseTyped) : planePoint(baseAt)
     const fa = l?.forward ? l.forward(a) : a
     if (r.kind === 'rel') return shift([r.dx, r.dy])
-    if (r.kind === 'abs') return shift([r.x - fa[0], r.y - fa[1]])
+    if (r.kind === 'abs') {
+      const la = toLocal(fa)
+      const q = toLocal(convertPlane([r.x, r.y], moveSrid, planeSrid()) as Pt)
+      return shift([q[0] - la[0], q[1] - la[1]])
+    }
     // 沿基準點到游標的方向（AutoCAD 的直接距離輸入）
-    const b = toTwd97(baseAt)
-    const c = cursorAt ? toTwd97(cursorAt) : null
+    const b = mapToLocal(baseAt, moveSrid)
+    const c = cursorAt ? mapToLocal(cursorAt, moveSrid) : null
     const len = c ? Math.hypot(c[0] - b[0], c[1] - b[1]) : 0
     if (!c || !len) {
       state.dyn.error = t('edit.dyn.noDirection')
@@ -764,7 +803,7 @@ export function createTempEdit(d: TempEditDeps) {
   }
 
   return {
-    state, begin, end, forget, cancel, busy, startReshape, startDraw, undoLastPoint, activeDraw, startShift, dynActive, dynEnter,
+    state, begin, end, forget, cancel, busy, startReshape, startDraw, undoLastPoint, activeDraw, startShift, dynActive, dynEnter, crsName,
     removeSelected, mergeSelected, splitSelected, reverseSelected, closedLines, toPolygons, info, refresh, liveSelected, highlight, closeTolText,
   }
 }

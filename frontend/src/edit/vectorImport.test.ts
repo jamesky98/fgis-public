@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BLANK_ENCODING, blankKeyOf, blankNameProblem, blankResult, cadColorOf, cadLabelAngle, colorOf, COLORS, importSummary, isCrossing, newBlankId, plainText, rowOf, rowsInBox, TEMP_VECTOR_Z, tempLayersOf, visibleColor } from './vectorImport'
+import { fromLonLat } from 'ol/proj'
+import { BLANK_ENCODING, blankKeyOf, blankNameProblem, blankResult, cadColorOf, cadLabelAngle, colorOf, COLORS, farKm, importSummary, isCrossing, newBlankId, plainText, rowOf, rowsInBox, TEMP_VECTOR_Z, tempLayersOf, visibleColor } from './vectorImport'
 import { workKey } from './workStore'
 import type { Style } from 'ol/style'
 import type { FeatureLike } from 'ol/Feature'
@@ -242,7 +243,7 @@ describe('框選（使用者 2026-11-25，照 AutoCAD）', () => {
 describe('空的臨時圖層（使用者 2026-11-25：從零建立向量檔）', () => {
   it('建立：0 筆、0 個欄位、有位置（TM2），標成 blank；不能對位所以清單列也帶 blank', () => {
     const file = { size: 0, sha256: newBlankId(() => 'u1'), encoding: BLANK_ENCODING }
-    const [tl] = tempLayersOf('外業點位', blankResult('外業點位'), 3826, '#c2255c', file, true)
+    const [tl] = tempLayersOf('外業點位', blankResult('外業點位', 32737), 3826, '#c2255c', file, true)
     expect(tl.title).toBe('外業點位')
     expect(tl.count).toBe(0)
     expect(tl.fields).toEqual([])
@@ -250,8 +251,9 @@ describe('空的臨時圖層（使用者 2026-11-25：從零建立向量檔）',
     expect(tl.plane.features).toEqual([])
     expect(tl.blank).toBe(true)
     expect(rowOf(tl).blank).toBe(true)
+    expect([tl.planeSrid, tl.srid]).toEqual([32737, 32737])
     // 讀入的檔照舊不是
-    const [f] = tempLayersOf('a.shp', blankResult('a'), 3826, '#c2255c', { size: 9, sha256: 'ab', encoding: 'utf8' })
+    const [f] = tempLayersOf('a.shp', blankResult('a', 3826), 3826, '#c2255c', { size: 9, sha256: 'ab', encoding: 'utf8' })
     expect(rowOf(f).blank).toBe(false)
   })
   it('工作檔的鍵：空圖層的拆得回代號與名稱；讀入的檔不是；名稱裡的 | 不會拆錯', () => {
@@ -270,5 +272,20 @@ describe('空的臨時圖層（使用者 2026-11-25：從零建立向量檔）',
       expect(blankNameProblem(bad), bad).not.toBeNull()
     }
     expect(blankNameProblem('x'.repeat(60))).toBeNull()
+  })
+})
+
+describe('farKm：讀進來的位置離畫面很遠（0133）', () => {
+  const at = (lon: number, lat: number) => fromLonLat([lon, lat])
+  const box = (w: number, s: number, e: number, n: number) => [...at(w, s), ...at(e, n)]
+  it('超過 500 公里回公里數，近的、畫面在範圍裡的不算；量到最近的一點', () => {
+    const tc = at(120.68, 24.14)
+    expect(farKm(box(139.7, 35.6, 139.8, 35.7), tc)).toBeGreaterThan(2000)
+    expect(farKm(box(139.7, 35.6, 139.8, 35.7), tc)).toBeLessThan(2300)
+    expect(farKm(box(121.5, 25, 121.6, 25.1), tc)).toBeNull()
+    expect(farKm(box(100, 10, 140, 40), tc)).toBeNull()
+    // 範圍的中心很遠、最近的一點很近：不算
+    expect(farKm(box(121, 24, 150, 25), tc)).toBeNull()
+    expect(farKm(box(90, 24, 100, 25), tc)).toBeGreaterThan(2000)
   })
 })

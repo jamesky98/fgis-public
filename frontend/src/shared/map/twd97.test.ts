@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromLonLat, toLonLat } from 'ol/proj'
-import { distanceTwd97, fromTwd97, parseTwd97, toTwd97 } from './twd97'
+import { fromTwd97, toTwd97 } from './twd97'
 
 describe('TWD97 換算', () => {
   it('中央經線 121° 上的點，X 正好是 250,000（假東距）；赤道 Y 是 0', () => {
@@ -36,25 +36,5 @@ describe('TWD97 換算', () => {
     expect(lon).toBeLessThan(120.7)
     expect(lat).toBeGreaterThan(24.1)
     expect(lat).toBeLessThan(24.2)
-  })
-
-  it('距離在 TWD97 上量：相距 100 m 的兩點量出 100 m（3857 直接量會多約 10%）', () => {
-    const a = fromTwd97([217900, 2670700])
-    const b = fromTwd97([217960, 2670780])
-    expect(distanceTwd97(a, b)).toBeCloseTo(100, 4)
-    expect(Math.hypot(a[0] - b[0], a[1] - b[1]) / 100).toBeGreaterThan(1.09)
-  })
-})
-
-describe('parseTwd97（輸入坐標）', () => {
-  it('正常輸入，可帶千分位逗號與空白', () => {
-    expect(parseTwd97('217,900.12', ' 2670750.34 ')).toEqual([217900.12, 2670750.34])
-  })
-
-  it('X、Y 填反、輸入經緯度、範圍外、空白：說明哪裡不對', () => {
-    expect(parseTwd97('2670750', '217900')).toEqual({ error: expect.stringContaining('填反') })
-    expect(parseTwd97('120.68', '24.13')).toEqual({ error: expect.stringContaining('經緯度') })
-    expect(parseTwd97('21790', '267075')).toEqual({ error: expect.stringContaining('範圍') })
-    expect(parseTwd97('', '2670750')).toEqual({ error: expect.stringContaining('數字') })
   })
 })

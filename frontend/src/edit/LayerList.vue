@@ -27,9 +27,9 @@ const showInactive = defineModel<boolean>('showInactive', { required: true })
 // 使用者 2026-11-22：清單選取要所有臨時圖層都適用）。影像、向量檔的編號不會重複（img…、tmp…）
 // labelFields：選到的向量檔可以拿來標註的欄位（屬性表目前的欄位，含新增、改名的）
 /** 0122 一般編輯拆成四種：tempUse＝讀入（temp_edit 或 temp_export）、tempEdit＝新增空圖層、對位、改圖層、tempExport＝輸出、featExport＝匯出系統圖徵 */
-export type LayerPerms = { tempUse: boolean; tempEdit: boolean; tempExport: boolean; featExport: boolean }
-const props = withDefaults(defineProps<{ perms?: LayerPerms; temps?: TempRow[]; extraGroups?: LayerGroup[]; images?: ImageRow[]; selectedTemp?: string | null; tableOpen?: string[]; editingTemp?: string | null; tracing?: boolean; traceTransparency?: number; editOverlay?: boolean; labelFields?: { key: string; name: string }[]; mapMode?: 'pan' | 'select' }>(),
-  { perms: () => ({ tempUse: true, tempEdit: true, tempExport: true, featExport: true }), temps: () => [], extraGroups: () => [], images: () => [], selectedTemp: null, tableOpen: () => [], editingTemp: null, tracing: false, traceTransparency: 80, editOverlay: true, labelFields: () => [], mapMode: 'pan' })
+export type LayerPerms = { tempUse: boolean; tempEdit: boolean; tempExport: boolean; featExport: boolean; featEdit?: boolean }
+const props = withDefaults(defineProps<{ perms?: LayerPerms; temps?: TempRow[]; extraGroups?: LayerGroup[]; images?: ImageRow[]; selectedTemp?: string | null; tableOpen?: string[]; editingTemp?: string | null; tracing?: boolean; traceTransparency?: number; editOverlay?: boolean; basemapAuto?: boolean; labelFields?: { key: string; name: string }[]; mapMode?: 'pan' | 'select' }>(),
+  { perms: () => ({ tempUse: true, tempEdit: true, tempExport: true, featExport: true }), temps: () => [], extraGroups: () => [], images: () => [], selectedTemp: null, tableOpen: () => [], editingTemp: null, tracing: false, traceTransparency: 80, editOverlay: true, basemapAuto: false, labelFields: () => [], mapMode: 'pan' })
 const mainGroups = computed(() => [...MAIN_GROUPS, ...props.extraGroups])
 const emit = defineEmits<{
   close: []
@@ -48,6 +48,7 @@ const emit = defineEmits<{
   /** 屬性表、輸出（向量檔的屬性編輯與輸出，決策紀錄第 43 條） */
   'temp-table': [id: string]
   'temp-export': [id: string]
+  'temp-import': [id: string]
   /** 標註欄位（一般向量檔；null＝不標註） */
   'temp-label': [id: string, field: string | null]
   /** 描圖：主要圖層一鍵透明（2026-11-24） */
@@ -302,6 +303,11 @@ const toggleBlock = (k: BlockKey) => (prefs.value.layerOpen = { ...prefs.value.l
           <button v-if="perms.tempExport" type="button" class="tb" :aria-label="t('edit.layers.exportLayer', { title: selectedVector.title })" :title="t('edit.layers.exportHint')"
                   :data-testid="`temp-export-${selectedVector.id}`" @click="emit('temp-export', selectedVector.id)">
             <svg viewBox="0 0 24 24" class="size-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v3h16v-3" /></svg>
+          </button>
+          <!-- 匯入成系統圖徵（0135；決策紀錄第 48 條）：能編輯系統圖徵、有位置的才能匯入 -->
+          <button v-if="perms.featEdit && selectedVector.located" type="button" class="tb" :aria-label="t('edit.fimport.button', { title: selectedVector.title })"
+                  :title="t('edit.fimport.buttonHint')" :data-testid="`temp-import-${selectedVector.id}`" @click="emit('temp-import', selectedVector.id)">
+            <svg viewBox="0 0 24 24" class="size-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5" /><ellipse cx="12" cy="18" rx="8" ry="3" /></svg>
           </button>
           <button type="button" class="tb" :aria-label="t('edit.layers.remove', { title: selectedVector.title })" :title="t('edit.layers.removeLayerOnlySessionRead')"
                   :data-testid="`temp-remove-${selectedVector.id}`" @click="askRemove('temp', selectedVector.id, selectedVector.title)"><X :size="15" aria-hidden="true" /></button>
@@ -609,6 +615,7 @@ const toggleBlock = (k: BlockKey) => (prefs.value.layerOpen = { ...prefs.value.l
           <input v-model="prefs.basemapKey" type="radio" name="fgis-basemap" class="radio radio-xs" :value="b.key" :data-testid="`basemap-${b.key}`" />{{ b.title }}
         </label>
       </div>
+      <p v-if="basemapAuto && prefs.layerShow.basemap" class="text-xs text-base-content/70" data-testid="basemap-auto">{{ t('basemap.autoOsm') }}</p>
       </div>
     </section>
     </div>
@@ -631,7 +638,7 @@ const toggleBlock = (k: BlockKey) => (prefs.value.layerOpen = { ...prefs.value.l
         </dl>
         <!-- 輸出對位好的影像（決策紀錄第 35 條「輸出對位好的影像」）：放上地圖的影像才能輸出 -->
         <button v-if="infoImage.located && perms.tempExport" type="button" class="mt-1 self-start rounded border border-black/40 bg-white/70 px-2 py-0.5 text-[#3b2f00] hover:bg-white"
-                :title="t('edit.layers.resampleNorthUpTwd97Tm2')" :data-testid="`image-export-${infoImage.id}`" @click="exportImage(infoImage.id)">{{ t('edit.layers.exportImage') }}</button>
+                :title="t('edit.layers.resampleNorthUp')" :data-testid="`image-export-${infoImage.id}`" @click="exportImage(infoImage.id)">{{ t('edit.layers.exportImage') }}</button>
       </div>
       <!-- 區塊說明（原本寫在區塊下方；使用者 2026-11-22 改成按下才顯示） -->
       <div v-else-if="info && helpOpen" data-image-info role="dialog" :aria-label="t('edit.layers.about', { helpOpen: HELP_TITLE[helpOpen] })" data-testid="help-pop"

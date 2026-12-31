@@ -59,14 +59,26 @@ describe('文字欄寬與要送的內容', () => {
       { geometry: { type: 'LineString', coordinates: [[1, 2], [3, 4]] } },
       { geometry: null },
     ] }
-    const l = exportLayerOf({ name: 'x', work: w, plane, rows: [1, 0, 2], located: true, forward: ([x, y]) => [x + 1000, y + 2000], names: { o0: '名稱' }, widths: { o0: 18 } })
+    const l = exportLayerOf({ name: 'x', work: w, plane, rows: [1, 0, 2], located: true, forward: ([x, y]) => [x + 1000, y + 2000], srid: 3826, outSrs: 3826, names: { o0: '名稱' }, widths: { o0: 18 } })
     expect(l.fields).toEqual([{ name: 'N', type: 'int', width: 4, precision: 0 }, { name: '名稱', type: 'text', width: 18, precision: 0 }])
     expect(l.features).toEqual([
       { g: { type: 'LineString', coordinates: [[1001, 2002], [1003, 2004]] }, p: [2, '第三種住宅區'] },
       { g: { type: 'Point', coordinates: [1100, 2200] }, p: [1, 'AB'] },
     ])
     // 沒對位過：原值
-    expect(exportLayerOf({ name: 'x', work: w, plane, rows: [0], located: false, forward: null }).features[0].g).toEqual({ type: 'Point', coordinates: [100, 200] })
+    expect(exportLayerOf({ name: 'x', work: w, plane, rows: [0], located: false, forward: null, srid: 3826, outSrs: 3826 }).features[0].g).toEqual({ type: 'Point', coordinates: [100, 200] })
+  })
+  it('坐標系統（F2）：UTM 圖層照 UTM 送；輸出 TWD67 的先換成 TWD97 TM2（GDAL 直接轉會偏約 830 m）', () => {
+    const w = work()
+    const plane = { features: [{ geometry: { type: 'Point', coordinates: [265781.7, 2669820.9] } }, { geometry: null }, { geometry: null }] }
+    const go = (srid: number, outSrs: number, located = true) => exportLayerOf({ name: 'x', work: w, plane, rows: [0], located, forward: null, srid, outSrs })
+    expect([go(32651, 32651).srid, go(32651, 32651).features[0].g.coordinates]).toEqual([32651, [265781.7, 2669820.9]])
+    expect(go(32651, 4326).srid).toBe(32651)
+    const b = go(32651, 3828)
+    const c = b.features[0].g.coordinates as number[]
+    expect(b.srid).toBe(3826)
+    expect(Math.hypot(c[0] - 219042.31, c[1] - 2668729.34)).toBeLessThan(0.1)
+    expect(go(32651, 3828, false).features[0].g.coordinates).toEqual([265781.7, 2669820.9])   // 沒對位的照原值
   })
   it('檔名：不能用的字換成底線；單一圖層用檔名、多圖層加圖層名', () => {
     expect(safeName('a/b:c*?"<>|d')).toBe('a_b_c______d')

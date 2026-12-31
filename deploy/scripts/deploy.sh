@@ -84,7 +84,7 @@ tile_fp() {
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname IN ('pub', 'tile', 'core') AND p.prokind = 'f'
         AND p.prorettype <> 'trigger'::regtype
-        AND NOT (n.nspname = 'core' AND left(p.proname, 7) = 'georef_')
+        AND NOT (n.nspname = 'core' AND (left(p.proname, 7) IN ('georef_', 'review_') OR left(p.proname, 8) = '_review_'))
       UNION ALL
       SELECT c.oid::regclass::text || ':' || md5(pg_get_viewdef(c.oid))
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -95,6 +95,12 @@ fp_before="$(tile_fp 2>/dev/null || echo none)"
 bash "$DEPLOY_DIR/scripts/migrate.sh" "$ENV_NAME"
 mig_after="$(psql_owner -At -c "SELECT count(*) FROM public.schema_migrations")"
 fp_after="$(tile_fp)"
+
+# 5c. 更新規劃器的統計資料：自動更新看「上次之後改了幾筆」，資料庫異常停止時這個計數會歸零，大量匯入後就可能一直不更新
+#     （2026-12-30 實測：core.feature_geom 記成 13 萬列、實際 33 萬，最後更新是兩個月前；編輯頁讀圖層因此慢 4 倍。踩過的坑第五節）。
+#     只抽樣，不改資料、不擋讀寫；不成功不影響部署
+STEP="更新資料庫統計資料"; log "$STEP"
+psql_owner -q -c "SET statement_timeout = '10min'" -c "ANALYZE" || echo "⚠ 統計資料沒有更新完（不影響部署；查詢可能比較慢）"
 
 # 5b. 預先做好的圖磚（0100；決策紀錄第 39 條）：migration 改了圖磚相關的定義（上面的指紋）才全部重做。
 #     只改搜尋（api）、後台等的 migration 不重做（2026-11-21 使用者：0103 只改搜尋卻讓 NAS 白忙 5 分鐘）；

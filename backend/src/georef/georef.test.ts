@@ -176,13 +176,18 @@ describe('parseGeorefInput', () => {
     expect(parseGeorefInput(SHA, [] as never)).toHaveProperty('error')
     expect(parseGeorefInput(SHA, BODY)).toMatchObject({ sha256: SHA, method: 'tps', width: 800, height: 600 })
   })
+  it('目標坐標系統（0134）：沒帶是 3826；UTM、3857 可以；其他擋下', () => {
+    expect(parseGeorefInput(SHA, BODY)).toHaveProperty('srid', 3826)
+    for (const srid of [3826, 3857, 32654, 32737]) expect(parseGeorefInput(SHA, { ...BODY, srid })).toHaveProperty('srid', srid)
+    for (const srid of [3828, 4326, 32661, null, '3826']) expect(parseGeorefInput(SHA, { ...BODY, srid })).toEqual({ error: '目標坐標系統要是 3826、UTM（326xx、327xx）、3857 其中之一' })
+  })
 })
 
 describe('向量檔的定位檔（0106）', () => {
   const INFO = { srs: 'local', encoding: 'big5', layers: [{ name: 'BLD', count: 12 }] }
   const VEC = { kind: 'vector', fileName: 'plan.dxf', fileSize: 99, method: 'pwaffine', points: [PT], vector: INFO }
   it('分段仿射、帶檔案資訊；沒有像素寬高（帶了也不用）', () => {
-    expect(parseGeorefInput(SHA, VEC)).toEqual({ kind: 'vector', sha256: SHA, fileName: 'plan.dxf', fileSize: 99, width: null, height: null, method: 'pwaffine', points: [PT], vector: INFO })
+    expect(parseGeorefInput(SHA, VEC)).toEqual({ kind: 'vector', sha256: SHA, fileName: 'plan.dxf', fileSize: 99, width: null, height: null, method: 'pwaffine', points: [PT], srid: 3826, vector: INFO })
     expect(parseGeorefInput(SHA, { ...VEC, width: 10, height: 10 })).toMatchObject({ width: null, height: null })
   })
   it('方法分種類：向量檔只能分段仿射、影像不能用分段仿射', () => {

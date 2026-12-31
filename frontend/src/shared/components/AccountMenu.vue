@@ -4,7 +4,7 @@
 // 清單用 Teleport 放到 body、fixed 定位在按鈕下方（同 LanguageMenu）：標題列的 overflow 裁不到。按 Esc、點外面就關。
 // 編輯頁另外帶「我的定位檔」（georefFiles；使用者 2026-11-24 從圖層欄的功能按鈕搬來）。
 import { nextTick, onBeforeUnmount, ref } from 'vue'
-import { CircleUser, FileText, KeyRound, LogIn, LogOut, Mail, Settings } from '@lucide/vue'
+import { CircleUser, FileText, Fingerprint, KeyRound, LogIn, LogOut, Mail, Ruler, Settings } from '@lucide/vue'
 import { t } from '@/shared/i18n'
 
 const props = withDefaults(defineProps<{
@@ -14,8 +14,12 @@ const props = withDefaults(defineProps<{
   georefFiles?: boolean
   /** 選單裡列「email」（0125；頁面要接 email 事件） */
   canEmail?: boolean
-}>(), { georefFiles: false, canEmail: false })
-const emit = defineEmits<{ login: []; change: []; logout: []; 'georef-files': []; email: [] }>()
+  /** 選單裡列「當地坐標系統」（有地圖的頁面；要接 local-crs 事件） */
+  canLocalCrs?: boolean
+  /** 選單裡列「登入方式」（綁定 Google，0141；頁面要接 identity 事件） */
+  canIdentity?: boolean
+}>(), { georefFiles: false, canEmail: false, canLocalCrs: false, canIdentity: false })
+const emit = defineEmits<{ login: []; change: []; logout: []; 'georef-files': []; email: []; 'local-crs': []; identity: [] }>()
 
 const open = ref(false)
 const btn = ref<HTMLButtonElement | null>(null)
@@ -54,11 +58,13 @@ async function toggle() {
 }
 onBeforeUnmount(close)
 
-function pick(what: 'login' | 'change' | 'logout' | 'georef-files' | 'email') {
+function pick(what: 'login' | 'change' | 'logout' | 'georef-files' | 'email' | 'local-crs' | 'identity') {
   close()
   if (what === 'login') emit('login')
   else if (what === 'change') emit('change')
   else if (what === 'email') emit('email')
+  else if (what === 'local-crs') emit('local-crs')
+  else if (what === 'identity') emit('identity')
   else if (what === 'georef-files') emit('georef-files')
   else emit('logout')
 }
@@ -95,8 +101,14 @@ const label = () => (props.user ? t('common.labeled', { label: t('browse.account
           <button v-if="georefFiles" type="button" role="menuitem" class="acc-item" :title="t('edit.layers.myGeoreferenceFilesListDelete')" data-testid="account-georef-files" @click="pick('georef-files')">
             <FileText :size="15" aria-hidden="true" />{{ t('edit.georefFiles.myGeoreferenceFiles') }}
           </button>
+          <button v-if="canLocalCrs" type="button" role="menuitem" class="acc-item" data-testid="account-local-crs" @click="pick('local-crs')">
+            <Ruler :size="15" aria-hidden="true" />{{ t('localCrs.title') }}
+          </button>
           <button v-if="canEmail" type="button" role="menuitem" class="acc-item" data-testid="account-email-item" @click="pick('email')">
             <Mail :size="15" aria-hidden="true" />{{ t('mail.emailTitle') }}
+          </button>
+          <button v-if="canIdentity" type="button" role="menuitem" class="acc-item" data-testid="account-identity" @click="pick('identity')">
+            <Fingerprint :size="15" aria-hidden="true" />{{ t('google.title') }}
           </button>
           <button type="button" role="menuitem" class="acc-item" data-testid="account-change" @click="pick('change')">
             <KeyRound :size="15" aria-hidden="true" />{{ t('login.changeTitle') }}

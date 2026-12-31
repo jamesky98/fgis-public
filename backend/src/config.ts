@@ -1,5 +1,6 @@
 // 設定一律取自環境變數（compose 由 deploy/.env 帶入；密碼不寫進檔案）。
 // 資料庫連線用 node-postgres 標準的 PGHOST、PGPORT、PGDATABASE、PGUSER、PGPASSWORD。
+import { parseGoogleClientId } from '@jamesky98/google-login-server'
 import { parseOriginList } from './origin.js'
 
 export type Config = {
@@ -18,6 +19,8 @@ export type Config = {
   mailLinkOrigin: string
   /** 「關於」頁的營運者、聯絡信箱、原始碼網址（0128；決策紀錄第 47 條） */
   site: SiteInfo
+  /** 用 Google 帳號登入（0141；決策紀錄第 50 條）：Google Cloud 的 OAuth Client ID；null＝沒設定（不提供） */
+  googleClientId: string | null
 }
 
 export type MailConfig = { host: string; port: number; user: string; password: string; from: string }
@@ -36,6 +39,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mail: mailConfig(env),
     mailLinkOrigin: (env.MAIL_LINK_ORIGIN || publicOrigin).replace(/\/+$/, ''),
     site: siteInfoFromEnv(env),
+    googleClientId: googleClientIdFromEnv(env),
+  }
+}
+
+/** GOOGLE_CLIENT_ID：填錯格式直接報錯，不要安靜地變成「沒有 Google 登入」或每個人都登入失敗 */
+export function googleClientIdFromEnv(env: NodeJS.ProcessEnv): string | null {
+  try {
+    return parseGoogleClientId(env.GOOGLE_CLIENT_ID)
+  } catch (e) {
+    throw new Error(`GOOGLE_CLIENT_ID：${(e as Error).message}`)
   }
 }
 

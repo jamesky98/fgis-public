@@ -66,11 +66,14 @@ const SKIP_FILES = new Set(['cli/create-user.ts', 'config.ts', 'index.ts', 'tile
 /** 不翻的字串：異動紀錄的原因（後台：…、編輯：…）、比對資料庫訊息用的片段、資料（語言名稱）、內部錯誤 */
 const NOT_MESSAGES = new Set([
   '已被其他人修改', '繁體中文', '語言檔的初始內容（索引目錄）', '設定介面語言', '平面坐標與經緯度的筆數不同（{}／{}）',
-  "SELECT set_config('fgis.user', $1, true), set_config('fgis.reason', '改密碼', true)", '地標 #', ' 列了兩次',
+  "SELECT set_config('fgis.user', $1, true), set_config('fgis.reason', '改密碼', true)",
+  "SELECT set_config('fgis.user', $1, true), set_config('fgis.reason', '設定當地坐標系統', true)", '地標 #', ' 列了兩次',
   // 0124：比對資料庫訊息用的片段、異動紀錄的原因
   '已有人使用', '申請中', '申請帳號', '用邀請連結建立帳號',
   // 0125：寄信紀錄寫不進資料庫（只進主控台）
   '寄信紀錄寫不進資料庫：{}',
+  // 0137：開發者的錯誤（編輯交易裡的查詢寫法不對），不會回給使用者
+  '審查流程不支援二進位參數', '審查流程：編輯交易裡的查詢要用「文字＋參數陣列」（才能記下來重播）',
 ])
 const CJK = /[一-鿿]/
 
@@ -245,7 +248,7 @@ describe('資料庫訊息的樣板和 migration 一致（L5）', () => {
   const messages: { fn: string; tpl: string }[] = []
   for (const [sig, body] of defs) {
     const fn = sig.slice(0, sig.indexOf('('))
-    if (DB_SKIP_FNS.has(fn)) continue
+    if (DB_SKIP_FNS.has(fn) || fn.startsWith('pg_temp.')) continue   // pg_temp：migration 執行時的輔助函式，使用者看不到
     const b = body.replace(/--[^\n]*/g, '')
     for (const m of b.matchAll(/RAISE\s+EXCEPTION\s+E?'((?:[^']|'')*)'/gi)) if (CJK.test(m[1])) messages.push({ fn, tpl: sqlTpl(m[1], 'raise') })
     for (const m of b.matchAll(/format\(\s*E?'((?:[^']|'')*)'/gi)) if (CJK.test(m[1])) messages.push({ fn, tpl: sqlTpl(m[1], 'format') })

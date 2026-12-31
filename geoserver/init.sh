@@ -85,24 +85,45 @@ esac
 
 # 圖層：pub 的 view（查 → 不存在才建；已存在的不覆寫）
 # - 主鍵靠 pub.gt_pk_metadata（0005），feature id 才固定；新增 view 時兩邊都要補
-# - 範圍用固定的臺灣服務範圍（118～124°E、21～27°N，與 Martin 圖磚函式相同），不讓 GeoServer 掃整個 view 計算
-#   （3826 外框由 pyproj 以邊界每 0.1° 取點換算：-61987, 2322845, 561987, 2990873，取整）
+# - 範圍固定寫全世界（0133；與 Martin 圖磚來源的說明相同），不讓 GeoServer 掃整個 view 計算
+# - 坐標系統是 EPSG:4326（資料庫存經緯度，0131）。已有的圖層是舊的 3826 時改過來（set_layer_srs）：幾何是度、圖層卻宣告 3826，
+#   GeoServer 照 3826 轉出去，查得到但位置全跑到赤道附近，不報錯
+# - numDecimals：GeoServer 預設 8 位小數（經緯度約 1 mm），設 9 位（0.1 mm，與後端相同）
 # - maxFeatures：單次查詢上限，避免一個 GetFeature 把 30 萬棟建物整包吐出來；以 id 或範圍查詢不受影響
 # - 只讀：geoserver_rw 對 pub 只有 SELECT，這些圖層不能經 WFS-T 寫入；編輯走之後的 edit schema（決策第 9 條）
+CRS_PART='"srs": "EPSG:4326", "nativeCRS": "EPSG:4326", "projectionPolicy": "FORCE_DECLARED", "numDecimals": 9,
+  "nativeBoundingBox": {"minx": -180, "maxx": 180, "miny": -90, "maxy": 90, "crs": "EPSG:4326"},
+  "latLonBoundingBox": {"minx": -180, "maxx": 180, "miny": -90, "maxy": 90, "crs": "EPSG:4326"}'
+
+# 已有的圖層：坐標系統不是 4326、或範圍還是舊的臺灣範圍（0133）就只改坐標系統、範圍、小數位數（其他設定保留），再讀回來確認真的改了
+layer_json() { curl_gs "$1" | tr -d '\n '; }
+# 參數＝圖層的 JSON（去掉空白）。坐標系統只看範圍之前的那一段（舊的 3826 圖層 nativeCRS 是整段 WKT），範圍兩個都要是全世界
+layer_ok() {
+  case "${1%%\"nativeBoundingBox\"*}" in *TWD97*|*3826*) return 1 ;; *'"srs":"EPSG:4326"'*) ;; *) return 1 ;; esac
+  case "$1" in *'"nativeBoundingBox":{"minx":-180'*'"latLonBoundingBox":{"minx":-180'*) return 0 ;; *) return 1 ;; esac
+}
+set_layer_srs() {
+  url="$GS/workspaces/$WS/datastores/$STORE/featuretypes/$1.json"
+  if layer_ok "$(layer_json "$url")"; then echo "[保留] 圖層 $WS:$1"; return; fi
+  code=$(printf '{"featureType": {"name": "%s", %s}}' "$1" "$CRS_PART" \
+    | curl_gs -o /tmp/gs_resp -w '%{http_code}' -X PUT -H 'Content-Type: application/json' --data-binary @- "$url")
+  case "$code" in 2??) ;; *) echo "[失敗] PUT 圖層 $1 回應 $code：$(head -c 500 /tmp/gs_resp)" >&2; exit 1 ;; esac
+  layer_ok "$(layer_json "$url")" || { echo "[失敗] 圖層 $1 的坐標系統（EPSG:4326）與範圍（全世界）沒有生效" >&2; exit 1; }
+  echo "[更新] 圖層 $WS:$1 的坐標系統（EPSG:4326）與範圍（全世界）"
+}
+
 add_layer() {
   name="$1"; title="$2"; abstract="$3"
   c=$(status "$GS/workspaces/$WS/datastores/$STORE/featuretypes/$name.json")
   case "$c" in
-    200) echo "[保留] 圖層 $WS:$name" ;;
+    200) set_layer_srs "$name" ;;
     404)
       cat <<JSON | post_json "$GS/workspaces/$WS/datastores/$STORE/featuretypes"
 {"featureType": {
   "name": "$name", "nativeName": "$name",
   "title": "$title", "abstract": "$abstract",
-  "srs": "EPSG:3826", "projectionPolicy": "FORCE_DECLARED", "enabled": true,
-  "maxFeatures": 10000,
-  "nativeBoundingBox": {"minx": -62000, "maxx": 562000, "miny": 2322000, "maxy": 2991000, "crs": "EPSG:3826"},
-  "latLonBoundingBox": {"minx": 118, "maxx": 124, "miny": 21, "maxy": 27, "crs": "EPSG:4326"}
+  "enabled": true, "maxFeatures": 10000,
+  $CRS_PART
 }}
 JSON
       echo "[新增] 圖層 $WS:$name" ;;

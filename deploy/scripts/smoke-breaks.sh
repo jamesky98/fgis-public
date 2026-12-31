@@ -11,6 +11,9 @@
 #       還沒套用的 migration 先試跑：同一個交易裡先執行 --pre 的 SQL 再跑冒煙測試，最後一起 ROLLBACK（不留資料）。
 #       migration 套用後就不能改（比對 sha256），先這樣驗過再提交、部署（2026-10-18；踩過的坑第五節）
 #
+#   sudo bash deploy/scripts/smoke-breaks.sh dev --db <副本> ...   # 在另一個資料庫（正式資料的副本）上跑：可以好幾份同時跑，
+#       也不會鎖到線上的編輯。同時跑時 CREATE ROLE smoke_nobody 會互等（角色是全主機共用的），每份的 --smoke 檔要換掉那個名稱
+#
 # 每個開關的預期（應該變紅的項目）取自 db/tests/core_smoke.sql 檔頭的「→ 第 N 項應 FAIL」，自動對照：
 #   符合          預期的項目都 FAIL（另外連帶 FAIL 的列在後面，供參考）
 #   ⚠ 沒變紅      預期的項目有的沒 FAIL：測試抓不到這個改壞，要查
@@ -26,6 +29,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 SMOKE="$REPO_DIR/db/tests/core_smoke.sql"
 PRE=""
+DB=""
 LOG="${LOG:-/tmp/smoke-breaks-$(date +%Y%m%d-%H%M).log}"
 : > "$LOG" || fail "寫不了紀錄檔 $LOG"
 
@@ -37,6 +41,7 @@ while [ $# -gt 0 ]; do
     --from) from="${2:-}"; shift ;;
     --pre) PRE="${2:-}"; shift ;;
     --smoke) SMOKE="${2:-}"; shift ;;
+    --db) DB="${2:-}"; shift ;;
     *) names+=("$1") ;;
   esac
   shift
@@ -76,7 +81,7 @@ run_smoke() { # $1 開關（空＝基準） $2 1＝略過第 75 項
   [ -n "$1" ] && args+=(-v "break=$1")
   [ "$2" = 1 ] && args+=(-v skip_slow=1)
   # 單一指令上限 15 分鐘：改壞後若有無限遞迴，報錯而不是卡住（審查 2026-10-17）
-  dc exec -T -e PGOPTIONS='-c statement_timeout=900s' postgis sh -c 'exec psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' psql "${args[@]}" < <(smoke_input) 2>&1
+  dc exec -T -e PGOPTIONS='-c statement_timeout=900s' ${DB:+-e POSTGRES_DB="$DB"} postgis sh -c 'exec psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' psql "${args[@]}" < <(smoke_input) 2>&1
 }
 
 # 送進 psql 的內容：有 --pre 時先開交易、執行它，冒煙測試自己的 BEGIN 只會警告，最後的 ROLLBACK 連 --pre 一起退回

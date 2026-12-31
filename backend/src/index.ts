@@ -3,6 +3,8 @@ import pg from 'pg'
 import { buildApp } from './app.js'
 import { AuthService } from './auth/service.js'
 import { PgAuthRepo } from './auth/pgRepo.js'
+import { GoogleIdTokenVerifier } from '@jamesky98/google-login-server'
+import { PgIdentityRepo } from './auth/identity.js'
 import { loadConfig } from './config.js'
 import { PgSearchRepo } from './search/search.js'
 import { PgFilterRepo } from './filter/filter.js'
@@ -13,6 +15,8 @@ import { PgAdminRepo } from './admin/admin.js'
 import { PgAttrRepo } from './attrs/attrs.js'
 import { PgStyleRepo } from './style/style.js'
 import { PgGeorefRepo } from './georef/georef.js'
+import { PgImportRepo } from './import/featureImport.js'
+import { PgReviewRepo } from './review/review.js'
 import { PgSignupRepo } from './signup/signup.js'
 import { startDensityTicker } from './density/tick.js'
 import { TileBuilder } from './tiles/build.js'
@@ -53,7 +57,7 @@ const mailer = new Mailer(config.mail ? new SmtpTransport(config.mail) : null, n
 // 地圖上的資料來源標示（0128）：一次要掃全部可見圖徵（2026-11-30 NAS 8 區 7.5 s），啟動時先算、30 分鐘重算一次（背景，請求不等）
 const attribution = new CachedAttribution(new PgAttributionRepo(pool), 30 * 60 * 1000)
 void attribution.get().catch(() => undefined)
-const app = buildApp({ i18n, i18nCatalog, auth, search: new PgSearchRepo(searchPool), edit: new PgEditRepo(pool), generic: new PgGenericRepo(pool), admin: new PgAdminRepo(pool), sensitive: new PgSensitiveRepo(pool), attrs: new PgAttrRepo(pool), filter: new PgFilterRepo(searchPool), style: new PgStyleRepo(searchPool), attribution, site: config.site, georef: new PgGeorefRepo(pool), signup: new PgSignupRepo(pool), mailer, accountMail: new PgAccountMailRepo(pool), featureExport: new PgFeatureExportRepo(pool), tilePurge: purger && (() => purger.status), tileBuild: () => tileBuilder.status, cookieSecure: 'auto', allowedOrigins: [config.publicOrigin, ...config.extraAllowedOrigins], logger: true })
+const app = buildApp({ i18n, i18nCatalog, auth, search: new PgSearchRepo(searchPool), edit: new PgEditRepo(pool), generic: new PgGenericRepo(pool), admin: new PgAdminRepo(pool), sensitive: new PgSensitiveRepo(pool), attrs: new PgAttrRepo(pool), filter: new PgFilterRepo(searchPool), style: new PgStyleRepo(searchPool), attribution, site: config.site, georef: new PgGeorefRepo(pool), featureImport: new PgImportRepo(pool), review: new PgReviewRepo(pool), signup: new PgSignupRepo(pool), google: config.googleClientId ? new GoogleIdTokenVerifier(config.googleClientId) : undefined, identities: new PgIdentityRepo(pool), mailer, accountMail: new PgAccountMailRepo(pool), featureExport: new PgFeatureExportRepo(pool), tilePurge: purger && (() => purger.status), tileBuild: () => tileBuilder.status, cookieSecure: 'auto', allowedOrigins: [config.publicOrigin, ...config.extraAllowedOrigins], logger: true })
 
 // 過期的 session 每小時清一次；同時清 30 天沒處理的帳號申請、用過／作廢／過期滿 30 天的邀請（0124；決策紀錄第 45 條）、
 // email 沒確認的申請（24 小時）、用過或過期的確認連結（30 天）、寄信紀錄（90 天；0125）

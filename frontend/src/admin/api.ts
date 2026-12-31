@@ -39,6 +39,7 @@ export type InviteRow = {
 }
 /** 系統寄信的狀態與最近的紀錄（0125）：紀錄不含收件地址 */
 export type MailKind = 'email_verify' | 'application_verify' | 'application_new' | 'application_approved' | 'application_rejected' | 'invite' | 'password_reset' | 'test'
+  | 'identity_linked' | 'identity_unlinked'
 export type MailLogRow = { id: number; kind: MailKind; refId: number | null; ok: boolean; error: string | null; sentAt: string }
 export type MailStatus = {
   enabled: boolean; from: string | null; linkOrigin: string

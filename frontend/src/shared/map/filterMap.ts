@@ -90,9 +90,9 @@ export function decodePoints(flat: number[] | null): MapMatch['points'] {
   return out
 }
 
-/** 臺灣附近（後端只收這個範圍：經度 118～124、緯度 21～27） */
-const LIMIT: Bbox = [118, 21, 124, 27]
-/** 畫面範圍向四周各多取半個畫面（小幅移動、放大不用再問），夾在臺灣附近 */
+/** 合理的經緯度（後端只收這個範圍；0133 起全世界都可以） */
+const LIMIT: Bbox = [-180, -90, 180, 90]
+/** 畫面範圍向四周各多取半個畫面（小幅移動、放大不用再問），夾在合理的經緯度 */
 export function fetchExtent(v: Bbox, pad = 0.5): Bbox {
   const dx = (v[2] - v[0]) * pad
   const dy = (v[3] - v[1]) * pad

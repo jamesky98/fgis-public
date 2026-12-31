@@ -43,6 +43,18 @@ export const BASEMAPS: BasemapDef[] = [
 export const basemapDef = (key: BasemapKey | undefined): BasemapDef => BASEMAPS.find((b) => b.key === key) ?? BASEMAPS[0]
 
 /**
+ * 實際要用的底圖（0133；服務範圍開放到全世界）：國土測繪中心的底圖只有臺灣，畫面中心在臺灣以外、或縮到看全世界時
+ * 自動換成 OpenStreetMap，移回來再換回使用者選的。只影響畫面，不改使用者的選擇。
+ * 範圍是臺灣附近（含金門、馬祖、澎湖、釣魚臺）；z6 以下臺灣只占畫面一小塊，其他地方全是空白
+ */
+export function effectiveBasemap(key: BasemapKey | undefined, center: readonly number[] | undefined, zoom: number): BasemapKey {
+  const k = key ?? 'emap_gray'
+  if (k === 'osm' || !center) return k
+  const inTaiwan = center[0] >= 118 && center[0] <= 124 && center[1] >= 21 && center[1] <= 27
+  return inTaiwan && zoom >= 6 ? k : 'osm'
+}
+
+/**
  * 經緯度所在的圖磚（Web Mercator 格網：XYZ 與 WMTS 的 GoogleMapsCompatible 是同一套，只是網址裡 x、y 的順序不同）。
  * 超出範圍的夾在最邊上那一張
  */

@@ -2,17 +2,20 @@
 // 用 GDAL（ogrinfo、ogr2ogr；後端容器 apk add gdal-tools）轉成經緯度的 GeoJSON 回給編輯頁，只在這次編輯使用：
 // 檔案寫在暫存資料夾、轉完就刪，不進資料庫、不留存。
 // 坐標系統：檔案自己有記錄的（KML、GeoJSON、有 .prj 的 Shapefile）照檔案；沒有的（DXF、DGN、沒有 .prj 的 Shapefile）照讀入時選的。
-// 一律先轉 TWD97 TM2（EPSG:3826）再轉經緯度：TWD67 直接轉經緯度是不做基準轉換的「大約」轉換，偏約 830 m 不報錯
+// 先轉平面坐標再轉經緯度。平面坐標照資料的位置選（crs.ts 的 planeSridFor；決策紀錄第 1 條 F2）：臺灣是 TWD97 TM2（EPSG:3826）、其他地方是 UTM。
+// TWD97、TWD67 的檔一律用 3826，不看位置：TWD67 直接轉經緯度是不做基準轉換的「大約」轉換，偏約 830 m 不報錯
 // （2026-10-25 探測；踩過的坑第三節）。
 // 本地坐標（3c1，決策紀錄第 35 條「向量檔對位的流程與介面」）：選「沒有坐標」時，檔案沒記錄坐標系統的圖層照原值輸出，
-// 不轉換、不檢查臺灣範圍，等對位放上地圖。對位要用平面坐標：每個圖層另回 plane（有坐標的是 3826，本地坐標的是原值），
+// 不轉換、不檢查經緯度，等對位放上地圖。對位要用平面坐標：每個圖層另回 plane（有坐標的是 planeSrid，本地坐標的是原值），
 // 不讓前端從經緯度轉回來（往返掉尾數，下次讀入的來源坐標就對不上）。
 import { execFile } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { okLat, okLon, planeSridFor } from '../crs.js'
 
-export type ImportSrs = 3826 | 4326 | 3828 | 'local'
+/** 3826、4326、3828、UTM（326xx、327xx；crs.ts）或沒有坐標 */
+export type ImportSrs = number | 'local'
 type FC = { type: 'FeatureCollection'; features: unknown[] }
 export type ImportEncoding = 'auto' | 'big5' | 'utf8'
 /** 原檔的欄位定義（ogrinfo -json 的 fields；向量檔的屬性編輯與輸出照它，決策紀錄第 43 條）：型別、寬度、小數位 */
@@ -29,8 +32,10 @@ export type ImportLayer = {
   srsFrom: 'file' | 'chosen' | 'local'
   /** 經緯度（EPSG:4326，給地圖）；本地坐標的是 null（還沒有位置） */
   geojson: FC | null
-  /** 平面坐標（對位的來源點）：有坐標的是 TWD97 TM2（3826），本地坐標的是檔案的原值；和 geojson 的圖徵一筆對一筆 */
+  /** 平面坐標（對位的來源點）：有坐標的是 planeSrid，本地坐標的是檔案的原值；和 geojson 的圖徵一筆對一筆 */
   plane: FC
+  /** plane 的坐標系統：3826、UTM、3857；本地坐標是 null */
+  planeSrid: number | null
 }
 export type ImportResult = { layers: ImportLayer[]; warnings: string[] }
 export type Runner = (cmd: string, args: string[]) => Promise<{ stdout: string; stderr: string }>
@@ -38,9 +43,6 @@ export type Runner = (cmd: string, args: string[]) => Promise<{ stdout: string; 
 export const MAX_IMPORT_BYTES = 30 * 1024 * 1024
 export const MAX_LAYERS = 20
 export const MAX_FEATURES = 50_000
-/** 服務範圍（同編輯 API、圖磚）：轉出來的坐標不在這裡，多半是坐標系統選錯 */
-const LON = [118, 124] as const
-const LAT = [21, 27] as const
 
 type FileKind = 'cad' | 'geojson' | 'kml' | 'kmz' | 'zip'
 const EXT: Record<string, FileKind> = { dgn: 'cad', dxf: 'cad', geojson: 'geojson', json: 'geojson', kml: 'kml', kmz: 'kmz', zip: 'zip' }
@@ -137,11 +139,11 @@ function configArgs(encoding: ImportEncoding, utf8Dxf = false): string[] {
 
 const firstLine = (s: string) => s.split('\n').map((x) => x.trim()).find((x) => x && !x.startsWith('Warning')) ?? ''
 
-/** 坐標都在服務範圍內嗎（逐點看，遇到範圍外就停） */
-export function inServiceArea(features: unknown[]): boolean {
+/** 坐標都是合理的經緯度嗎（逐點看，遇到不合理的就停；不合理多半是坐標系統選錯）。合理但位置離畫面很遠的，由編輯頁提醒（0133） */
+export function isLonLat(features: unknown[]): boolean {
   const ok = (c: unknown): boolean => {
     if (!Array.isArray(c)) return true
-    if (typeof c[0] === 'number') return c[0] >= LON[0] && c[0] <= LON[1] && c[1] >= LAT[0] && c[1] <= LAT[1]
+    if (typeof c[0] === 'number') return okLon(c[0]) && okLat(c[1])
     return c.every(ok)
   }
   return features.every((f) => {
@@ -149,6 +151,23 @@ export function inServiceArea(features: unknown[]): boolean {
     if (!g) return true
     return g.geometries ? g.geometries.every((x) => ok(x.coordinates)) : ok(g.coordinates)
   })
+}
+
+/** 全部坐標的範圍（西、南、東、北）；不是合理經緯度的不算，一個都沒有回 null */
+export function lonLatBox(features: unknown[]): [number, number, number, number] | null {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity
+  const walk = (c: unknown): void => {
+    if (!Array.isArray(c)) return
+    if (typeof c[0] !== 'number') return c.forEach(walk)
+    if (!okLon(c[0]) || !okLat(c[1])) return
+    w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1])
+  }
+  for (const f of features) {
+    const g = (f as { geometry?: { coordinates?: unknown; geometries?: { coordinates?: unknown }[] } | null }).geometry
+    if (g?.geometries) g.geometries.forEach((x) => walk(x.coordinates))
+    else walk(g?.coordinates)
+  }
+  return w <= e ? [w, s, e, n] : null
 }
 
 const defaultRunner: Runner = (cmd, args) =>
@@ -221,15 +240,29 @@ export async function importVector(data: Buffer, fileName: string, srs: ImportSr
           if (!features.length) continue
           total += features.length
           if (total > MAX_FEATURES) throw new ImportError(`圖徵太多（超過 ${MAX_FEATURES.toLocaleString('en-US')} 筆）：請先在 CAD／GIS 軟體裡裁成小範圍再讀`, 422)
-          layers.push({ name: l.name, fields, count: features.length, sourceCount, srsFrom: 'local', geojson: null, plane: { type: 'FeatureCollection', features } })
+          layers.push({ name: l.name, fields, count: features.length, sourceCount, srsFrom: 'local', geojson: null, plane: { type: 'FeatureCollection', features }, planeSrid: null })
           continue
         }
+        // 資料在哪裡：先轉成經緯度看範圍（只拿來選平面坐標系統，差幾百公尺沒關係，TWD67 的「大約」轉換也夠）。
+        // 選的就是 TWD97、TWD67 時不用看，也不多跑一次；看不出來（轉不出來、不是合理的經緯度）照 3826，錯誤由後面說
+        let planeSrid = 3826
+        if (hasCrs || (srs !== 3826 && srs !== 3828)) {
+          const file = l.geometryFields?.map((g) => JSON.stringify(g.coordinateSystem ?? '')).join('') ?? ''
+          if (!hasCrs || !/TWD[_ ]?(97|67|1997|1967)/i.test(file)) {
+            try {
+              const r = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', src, l.name, '-t_srs', 'EPSG:4326', ...(hasCrs ? [] : ['-s_srs', `EPSG:${srs}`]),
+                '-dim', 'XY', '-skipfailures', '-select', '', '-lco', 'COORDINATE_PRECISION=5', ...cfg])
+              const box = lonLatBox((JSON.parse(r.stdout) as { features?: unknown[] }).features ?? [])
+              if (box) planeSrid = planeSridFor(box)
+            } catch { /* 照 3826 */ }
+          }
+        }
         const tm2 = join(dir, `layer${i}.geojson`)
-        await withStyle((p) => ['-f', 'GeoJSON', tm2, src, ...p, '-t_srs', 'EPSG:3826', ...(hasCrs ? [] : ['-s_srs', `EPSG:${srs}`]),
+        await withStyle((p) => ['-f', 'GeoJSON', tm2, src, ...p, '-t_srs', `EPSG:${planeSrid}`, ...(hasCrs ? [] : ['-s_srs', `EPSG:${srs}`]),
           '-dim', 'XY', '-skipfailures', ...cfg], tm2)
-        // 平面坐標（3826，對位的來源點）與經緯度（地圖）都從同一個 3826 檔讀出，圖徵的順序相同
+        // 平面坐標（對位的來源點）與經緯度（地圖）都從同一個檔讀出，圖徵的順序相同
         const p = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, ...cfg])
-        const r = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, '-s_srs', 'EPSG:3826', '-t_srs', 'EPSG:4326', '-lco', 'COORDINATE_PRECISION=9', ...cfg])
+        const r = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, '-s_srs', `EPSG:${planeSrid}`, '-t_srs', 'EPSG:4326', '-lco', 'COORDINATE_PRECISION=9', ...cfg])
         const planeRaw = (JSON.parse(p.stdout) as { features?: { geometry?: unknown }[] }).features ?? []
         // 坐標轉換失敗的，GDAL 留下幾何是 null 的圖徵（不是丟掉）：不載入、說明（2026-10-25 NAS 實測：TM2 的數字選成經緯度）
         const raw = (JSON.parse(r.stdout) as { features?: { geometry?: unknown }[] }).features ?? []
@@ -244,13 +277,13 @@ export async function importVector(data: Buffer, fileName: string, srs: ImportSr
         if (!features.length) continue
         total += features.length
         if (total > MAX_FEATURES) throw new ImportError(`圖徵太多（超過 ${MAX_FEATURES.toLocaleString('en-US')} 筆）：請先在 CAD／GIS 軟體裡裁成小範圍再讀`, 422)
-        if (!inServiceArea(features)) {
-          warnings.push(`圖層「${l.name}」的坐標不在臺灣範圍，沒有載入：${hasCrs ? '檔案記錄的坐標系統可能不對' : '可能坐標系統選錯了'}`)
+        if (!isLonLat(features)) {
+          warnings.push(`圖層「${l.name}」的坐標不是合理的經緯度，沒有載入：${hasCrs ? '檔案記錄的坐標系統可能不對' : '可能坐標系統選錯了'}`)
           continue
         }
         layers.push({
           name: l.name, fields, count: features.length, sourceCount,
-          srsFrom: hasCrs ? 'file' : 'chosen', geojson: { type: 'FeatureCollection', features }, plane: { type: 'FeatureCollection', features: plane },
+          srsFrom: hasCrs ? 'file' : 'chosen', geojson: { type: 'FeatureCollection', features }, plane: { type: 'FeatureCollection', features: plane }, planeSrid,
         })
       } catch (e) {
         if (e instanceof ImportError) throw e

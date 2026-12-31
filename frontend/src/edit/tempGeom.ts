@@ -4,17 +4,38 @@
 // 這裡都是純函式（拆開、合併、反轉、線轉面、平移），地圖與畫面在 tempEdit.ts。
 import GeoJSON from 'ol/format/GeoJSON'
 import type { Geometry as OlGeometry } from 'ol/geom'
-import '@/shared/map/twd97'
+import { convertPlane, localToMap, mapToLocal, planeCoversMap, planeSridOf } from '@/shared/map/localCoord'
 import type { Pt } from './georef'
 import { mapGeometry } from './georefVector'
-import type { Geom } from './vectorWork'
+import type { Geom, WorkDiff } from './vectorWork'
 
 type Fn = ((p: Pt) => Pt) | null
-const fmt = new GeoJSON({ dataProjection: 'EPSG:3826', featureProjection: 'EPSG:3857' })
+const fmt = new GeoJSON()
 
-/** 平面坐標 → 地圖的幾何（3857）：對位過的先套 forward（平面 → 3826） */
-export function planeToMap(g: Geom, forward: Fn): OlGeometry {
-  return fmt.readGeometry(forward ? mapGeometry(g, forward) : g) as OlGeometry
+/** 平面坐標 → 地圖的幾何（3857）：對位過的先套 forward（平面 → srid）。srid 是圖層的平面坐標系統（TempLayer.srid） */
+export function planeToMap(g: Geom, forward: Fn, srid: number): OlGeometry {
+  return fmt.readGeometry(mapGeometry(g, (p) => localToMap(forward ? forward(p) : p, srid) as Pt)) as OlGeometry
+}
+
+/** 整個形狀都在這個平面坐標系統能用的範圍嗎（太遠的算不回來，存了會錯；3857 哪裡都可以） */
+export function coversGeom(og: OlGeometry, srid: number): boolean {
+  let ok = true
+  mapGeometry(fmt.writeGeometryObject(og as never) as unknown as Geom, (m) => {
+    ok &&= planeCoversMap(srid, m)
+    return m
+  })
+  return ok
+}
+
+/**
+ * 存在瀏覽器的工作檔換到圖層現在的平面坐標系統（F2）：平常相同，原樣傳回。F2 之前存的沒有記錄，都是 TWD97 TM2；
+ * 本地坐標（null）是檔案的原值，不換
+ */
+export function diffToPlane(d: WorkDiff, srid: number | null): WorkDiff {
+  if (d.srid === null || srid === null) return d
+  const from = planeSridOf(d.srid)
+  if (from === srid || !d.geoms) return d
+  return { ...d, srid, geoms: d.geoms.map(([r, g]) => [r, mapGeometry(g, (p) => convertPlane(p, from, srid) as Pt) as Geom | null]) }
 }
 
 /** 換回平面坐標後落在已有頂點多近以內就用它（平面坐標的單位；往返的誤差約 1e-9） */
@@ -61,10 +82,11 @@ export function anchorsOf(geoms: Iterable<Geom | null>, eps = ANCHOR_EPS): Ancho
   return a
 }
 
-/** 地圖的幾何 → 平面坐標：3857 → 3826 → （對位過的）inverse → 吸附到已有的頂點 */
-export function mapToPlane(og: OlGeometry, inverse: Fn, anchors?: Anchors): Geom {
+/** 地圖的幾何 → 平面坐標：3857 → srid → （對位過的）inverse → 吸附到已有的頂點 */
+export function mapToPlane(og: OlGeometry, inverse: Fn, srid: number, anchors?: Anchors): Geom {
   const g = fmt.writeGeometryObject(og as never) as unknown as Geom
-  return mapGeometry(g, (p) => {
+  return mapGeometry(g, (m) => {
+    const p = mapToLocal(m, srid) as Pt
     const q = inverse ? inverse(p) : p
     return anchors?.find(q) ?? q
   }) as Geom
@@ -102,7 +124,7 @@ function pathLength(c: Pt[]): number {
   for (let i = 1; i < c.length; i++) s += Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1])
   return s
 }
-/** 面積（面：外環減洞）或長度（線）；點是 0。forward 給了就先換成 3826（公尺） */
+/** 面積（面：外環減洞）或長度（線）；點是 0。forward 給了就先換成對位後的平面坐標（公尺） */
 export function sizeOf(g: Geom | null, forward: Fn = null): number {
   if (!g) return 0
   const h = forward ? (mapGeometry(g, forward) as Geom) : g
@@ -146,7 +168,22 @@ export function reverseLine(g: Geom | null): Geom | null {
   return null
 }
 
-/** 平移 d（TWD97 公尺）：對位過的先換到 3826 再移、再換回平面坐標（分段仿射不是平移） */
+/**
+ * 位移的坐標軸：照操作用的當地坐標系統（srid）；plane 是圖層的平面坐標系統。TWD67 TM2 和 TWD97 TM2 只差平移，位移相同，照 TM2 算（不多出尾數）；
+ * UTM 的軸和 TM2 差零點幾到一兩度，同樣的 Δx、Δy 走到的地方不同，要換過去再移
+ */
+export function localAxes(srid: number, forward: Fn, inverse: Fn, plane: number): { forward: Fn; inverse: Fn } {
+  if (srid === plane || (srid === 3828 && plane === 3826)) return { forward, inverse }
+  return {
+    forward: (p) => convertPlane(forward ? forward(p) : p, plane, srid) as Pt,
+    inverse: (p) => {
+      const q = convertPlane(p, srid, plane) as Pt
+      return inverse ? inverse(q) : q
+    },
+  }
+}
+
+/** 平移 d（公尺；軸是 forward 換到的坐標系統，當地坐標系統是 UTM 時由 localAxes 接上）：對位過的先換過去再移、再換回平面坐標（分段仿射不是平移） */
 export function translate(g: Geom, d: Pt, forward: Fn, inverse: Fn): Geom {
   return mapGeometry(g, (p) => {
     const q = forward ? forward(p) : p

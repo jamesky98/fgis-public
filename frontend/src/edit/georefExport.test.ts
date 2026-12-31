@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  auxXmlText, defaultBaseName, gridProblem, meanPixelSize, niceRes, outputGrid, outputNames, PRJ_TWD97_TM2, resampleRows, sourceCoords, warpedBounds, worldFileText, type OutGrid,
+  auxXmlText, defaultBaseName, gridProblem, meanPixelSize, niceRes, outputGrid, outputNames, prjText, resampleRows, sourceCoords, warpedBounds, worldFileText, type OutGrid,
 } from './georefExport'
 import { fitTransform, toPlane, type Pt } from './georef'
 import { prjEpsg } from './refImage'
@@ -53,8 +53,10 @@ describe('世界檔、prj、檔名', () => {
     // 2670687.6 − 0.7 不留浮點尾巴（實測輸出過 2670686.8999999999）
     expect(worldFileText({ minX: 217687.4, maxY: 2670687.6, res: 1.4, width: 1, height: 1 }).split('\r\n').slice(4, 6)).toEqual(['217688.1', '2670686.9'])
   })
-  it('prj 讀回來是 EPSG:3826', () => {
-    expect(prjEpsg(PRJ_TWD97_TM2)).toBe(3826)
+  it('prj 讀回來是同一個 EPSG；UTM 的南半球、中央經線', () => {
+    for (const n of [3826, 32654, 32737, 3857]) expect(prjEpsg(prjText(n))).toBe(n)
+    expect(prjText(32737)).toContain('"False_Northing",10000000.0],PARAMETER["Central_Meridian",39.0]')
+    expect(prjText(32654)).toContain('"False_Northing",0.0],PARAMETER["Central_Meridian",141.0]')
   })
   it('檔名：GeoTIFF 只有一個檔，其他附世界檔與 prj；檔名不合法的字換掉', () => {
     expect(outputNames('a_TWD97', 'png')).toEqual(['a_TWD97.png', 'a_TWD97.pgw', 'a_TWD97.prj'])
@@ -65,7 +67,8 @@ describe('世界檔、prj、檔名', () => {
     expect(outputNames('a', 'geotiff', true)).toEqual(['a.tif'])
     expect(auxXmlText(3826)).toContain('<SRS dataAxisToSRSAxisMapping="1,2">EPSG:3826</SRS>')
     expect(outputNames('a/b:c', 'png')[0]).toBe('a_b_c.png')
-    expect(defaultBaseName('scan.2013.jpg')).toBe('scan.2013_TWD97')
+    expect(defaultBaseName('scan.2013.jpg', 3826)).toBe('scan.2013_TWD97')
+    expect([defaultBaseName('a.jpg', 32737), defaultBaseName('a.jpg', 3857)]).toEqual(['a_UTM37S', 'a_3857'])
   })
 })
 

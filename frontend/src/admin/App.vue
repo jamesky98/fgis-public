@@ -9,6 +9,7 @@ import SiteLinks from '@/shared/components/SiteLinks.vue'
 import AccountMenu from '@/shared/components/AccountMenu.vue'
 import LoginDialog from '@/shared/components/LoginDialog.vue'
 import AccountMailDialog from '@/shared/components/AccountMailDialog.vue'
+import IdentityDialog from '@/shared/components/IdentityDialog.vue'
 import { Map as MapIcon, SquarePen } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { accountLabel, can, useAuth } from '@/shared/auth'
@@ -64,6 +65,7 @@ const isAdmin = computed(() => can(user.value, 'admin') && !user.value!.mustChan
 // 帳號選單（同瀏覽頁、編輯頁）：變更密碼、email、登出
 const pwDialog = ref(false)
 const mailOpen = ref(false)
+const identityOpen = ref(false)
 async function logout() {
   await auth.logout()
   window.location.assign('/')
@@ -91,12 +93,13 @@ onMounted(async () => {
         <a href="/" class="inline-flex size-8 items-center justify-center rounded border border-base-content/30 bg-base-100 text-base-content hover:bg-base-content/10"
            :title="t('edit.backMap')" :aria-label="t('edit.backMap')" data-testid="to-browse"><MapIcon :size="17" aria-hidden="true" /></a>
         <AccountMenu v-if="user" :user="{ displayName: user.displayName, roleName: accountLabel(user), isAdmin: can(user, 'admin'), email: user.email, emailPending: user.emailPending }"
-                     can-email @email="mailOpen = true" @change="pwDialog = true" @logout="logout" />
+                     can-email can-identity @identity="identityOpen = true" @email="mailOpen = true" @change="pwDialog = true" @logout="logout" />
         <SiteLinks />
       </div>
     </header>
 
     <LoginDialog v-if="pwDialog" mode="change" @close="pwDialog = false" @done="pwDialog = false" />
+    <IdentityDialog v-if="identityOpen" @close="identityOpen = false" />
     <AccountMailDialog v-if="mailOpen" mode="email" @close="mailOpen = false" @done="mailOpen = false" @login="mailOpen = false" />
 
     <nav class="flex flex-wrap gap-1 border-b border-base-content/15 px-4 pt-2" role="tablist">

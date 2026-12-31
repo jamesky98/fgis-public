@@ -1,11 +1,12 @@
 // 把放上地圖的影像重新取樣輸出成檔案（開發期程第 4 項 3b；決策紀錄第 35 條「輸出對位好的影像」，使用者 2026-11-19）。
 // 不碰瀏覽器（畫布、下載在 georefExportRun.ts），這裡是規則：
-// - 輸出一律 TWD97 TM2（EPSG:3826）、正北朝上、正方形像素；範圍是影像四邊轉換後的外框，對齊到像素大小的整數倍（世界檔的數字乾淨）。
+// - 輸出是對位用的平面坐標系統（臺灣 TWD97 TM2，其他地方 UTM，跨太寬的 3857）、正北朝上、正方形像素；範圍是影像四邊轉換後的外框，對齊到像素大小的整數倍（世界檔的數字乾淨）。
 // - 解析度預設＝對位後平均每像素幾公尺（轉換後的面積 ÷ 原圖像素數，開根號），取兩位有效數字；可以改。
 // - 重新取樣：雙線性。每個輸出像素中心用反方向轉換找回原圖的位置；反方向（尤其 TPS）一點一點算太慢，
 //   先在每 GRID_STEP 個像素的粗格網上算，格網中間雙線性內插（同 GDAL 的近似轉換，誤差在 0.125 像素以內，見單元測試）。
 // - 像素坐標照 GDAL：原圖左上角像素的左上角為 (0, 0)、像素中心在 +0.5；像素平面是 (欄, −列)（georef.ts 的 toPlane）。
 import { t } from '@/shared/i18n'
+import { isUtm, sridName, utmCentral } from '@/shared/map/localCoord'
 import type { Pt } from './georef'
 
 export type ExportFormat = 'png' | 'jpg' | 'geotiff' | 'tiff'
@@ -17,7 +18,7 @@ export const EXPORT_FORMATS: { value: ExportFormat; label: string; ext: string; 
 ]
 export const formatInfo = (f: ExportFormat) => EXPORT_FORMATS.find((x) => x.value === f)!
 
-/** 輸出的格網：左上角（minX, maxY）、像素大小、寬高（EPSG:3826） */
+/** 輸出的格網：左上角（minX, maxY）、像素大小、寬高（平面坐標） */
 export type OutGrid = { minX: number; maxY: number; res: number; width: number; height: number }
 /** 輸出像素上限：同整張解碼的上限（refImage.ts 的 FULL_DECODE_MAX_PX；瀏覽器畫布 2.68 億像素以內） */
 export const MAX_OUT_PX = 150_000_000
@@ -27,7 +28,7 @@ export const GRID_STEP = 16
 
 type Fn = (p: Pt) => Pt
 
-/** 影像四邊（每邊取 n 點）轉換後的外框 [minX, minY, maxX, maxY]（EPSG:3826） */
+/** 影像四邊（每邊取 n 點）轉換後的外框 [minX, minY, maxX, maxY]（平面坐標） */
 export function warpedBounds(forward: Fn, width: number, height: number, n = 32): [number, number, number, number] {
   let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity
   for (let i = 0; i <= n; i++) {
@@ -103,11 +104,25 @@ export const PRJ_TWD97_TM2 = 'PROJCS["TWD97_TM2",GEOGCS["GCS_TWD_1997",DATUM["D_
   + 'UNIT["Degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",250000.0],PARAMETER["False_Northing",0.0],'
   + 'PARAMETER["Central_Meridian",121.0],PARAMETER["Scale_Factor",0.9999],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0],AUTHORITY["EPSG",3826]]'
 
+const GCS_WGS84 = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]'
+/** .prj：對位用的平面坐標系統（TWD97 TM2、UTM、3857），寫法同上 */
+export function prjText(srid: number): string {
+  if (srid === 3826) return PRJ_TWD97_TM2
+  if (!isUtm(srid)) {
+    return `PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere",${GCS_WGS84},PROJECTION["Mercator_Auxiliary_Sphere"],PARAMETER["False_Easting",0.0],PARAMETER["False_Northing",0.0],`
+      + 'PARAMETER["Central_Meridian",0.0],PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],UNIT["Meter",1.0],AUTHORITY["EPSG",3857]]'
+  }
+  const south = srid >= 32700
+  return `PROJCS["WGS_1984_UTM_Zone_${srid % 100}${south ? 'S' : 'N'}",${GCS_WGS84},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],`
+    + `PARAMETER["False_Northing",${south ? '10000000.0' : '0.0'}],PARAMETER["Central_Meridian",${utmCentral(srid)}.0],PARAMETER["Scale_Factor",0.9996],`
+    + `PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0],AUTHORITY["EPSG",${srid}]]`
+}
+
 /**
  * .aux.xml（GDAL 的輔助檔）：GDAL 與 QGIS 不讀影像旁邊的 .prj，坐標系統要寫在這裡才會自動認得
  * （2026-11-19 用 QGIS 3.40 的 gdalinfo 實測：只有 .pgw＋.prj 時沒有坐標系統，加上它就是 EPSG:3826）
  */
-export const auxXmlText = (epsg = 3826) => `<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">EPSG:${epsg}</SRS>\n</PAMDataset>\n`
+export const auxXmlText = (epsg: number) => `<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">EPSG:${epsg}</SRS>\n</PAMDataset>\n`
 
 /** 輸出的檔名：影像、世界檔、prj，要的話再加 .aux.xml（GeoTIFF 只有影像，坐標系統寫在檔案裡） */
 export function outputNames(base: string, f: ExportFormat, aux = false): string[] {
@@ -115,8 +130,9 @@ export function outputNames(base: string, f: ExportFormat, aux = false): string[
   const b = base.replace(/[\\/:*?"<>|]/g, '_').trim() || 'image'
   return [b + info.ext, ...(info.world ? [b + info.world, b + '.prj', ...(aux ? [b + info.ext + '.aux.xml'] : [])] : [])]
 }
-/** 預設的主檔名：原圖主檔名＋_TWD97 */
-export const defaultBaseName = (title: string) => `${title.replace(/\.[^.\\/]+$/, '') || 'image'}_TWD97`
+/** 預設的主檔名：原圖主檔名＋坐標系統（_TWD97、_UTM51N、_3857） */
+export const defaultBaseName = (title: string, srid: number) =>
+  `${title.replace(/\.[^.\\/]+$/, '') || 'image'}_${srid === 3826 ? 'TWD97' : isUtm(srid) ? sridName(srid).replace(' ', '') : srid}`
 
 export type SourceImage = { data: Uint8ClampedArray | Uint8Array; width: number; height: number }
 
@@ -177,7 +193,7 @@ export const RESAMPLE_METHODS: { value: ResampleMethod; label: string; note: str
 
 /**
  * 重新取樣一段輸出列（y0 起 rows 列）：回傳 RGBA。原圖外的像素填 background。
- * inverse：EPSG:3826 → 原圖的像素平面 (欄, −列)
+ * inverse：平面坐標 → 原圖的像素平面 (欄, −列)
  */
 export function resampleRows(src: SourceImage, inverse: Fn, g: OutGrid, y0: number, rows: number,
   background: [number, number, number, number] = [0, 0, 0, 0], method: ResampleMethod = 'bilinear', step = GRID_STEP): Uint8ClampedArray<ArrayBuffer> {

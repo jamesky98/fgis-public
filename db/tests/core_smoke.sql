@@ -227,6 +227,8 @@
 --   georef_delete_any_owner     刪除定位檔不看擁有者（0105）           → 第 273 項應 FAIL
 --   georef_vector_range         向量檔的來源點也檢查範圍（負的被擋，0106） → 第 274 項應 FAIL
 --   georef_vector_info_unchecked 向量檔的檔案資訊不檢查（0106）         → 第 274 項應 FAIL
+--   georef_vector_no_utm        讀入坐標系統不收 UTM（0132）            → 第 274 項應 FAIL
+--   georef_vector_any_srs       讀入坐標系統什麼代碼都收（0132）        → 第 274 項應 FAIL
 --   georef_list_no_vector       清單沒有向量檔的檔案資訊（0106）       → 第 274 項應 FAIL
 --   georef_keep_off             存檔後不刪超過份數的（0106）           → 第 275 項應 FAIL
 --   georef_keep_by_created      依建立時間刪（再存一次的舊份被擠掉，0106） → 第 275 項應 FAIL
@@ -316,6 +318,68 @@
 --   local_srid_no_taiwan        當地投影不認臺灣、一律用 UTM（0130）              → 第 335 項應 FAIL
 --   area_planar                 面積改成直接在輸入的坐標上算（4326 時單位變成平方度；0130） → 第 336 項應 FAIL
 --   local_crs_any               帳號的當地坐標系統不檢查（0130）                  → 第 337 項應 FAIL
+--   store_no_srid_ok            沒有坐標系統的幾何也收（0131）                    → 第 338 項應 FAIL
+--   union_no_grid               融合失敗時不修正、不改用格子重算（0131）          → 第 341 項應 FAIL
+--   dwithin_degrees             容許距離直接在經緯度上比（0131）                  → 第 339 項應 FAIL
+--   near_key_degrees            依遠近排序不管緯度（0131）                        → 第 339 項應 FAIL
+--   query_box_no_buffer         圖磚的查詢範圍北邊沒有緩衝（0131）                → 第 340 項應 FAIL
+--   enqueue_extent              全部重做排整個外框的格（0133；0131 的做法）       → 第 266、342 項應 FAIL
+--   enqueue_skips_cells         全部重做漏掉一部分有資料的格（0133）              → 第 266、342 項應 FAIL
+--   enqueue_huge                特大的形狀也排格（0133）                          → 第 343 項應 FAIL
+--   mark_huge                   存檔時展開特大形狀蓋到的格（0133）                → 第 343 項應 FAIL
+--   search_near_taiwan          搜尋只在臺灣依遠近排（0133）                      → 第 344 項應 FAIL
+--   tile_bounds_taiwan          圖磚來源的說明只有臺灣（0133）                    → 第 345 項應 FAIL
+--   georef_srid_unchecked       不認得的目標坐標系統不擋（0134）                  → 第 346 項應 FAIL
+--   georef_srid_update_lost     再存一次沒換目標坐標系統（0134）                  → 第 346 項應 FAIL
+--   georef_srid_default_utm     沒帶目標坐標系統時不是 3826（0134）               → 第 346 項應 FAIL
+--   georef_json_no_srid         讀定位檔沒帶目標坐標系統（0134）                  → 第 346 項應 FAIL
+--   georef_list_no_srid         定位檔清單沒帶目標坐標系統（0134）                → 第 346 項應 FAIL
+--   plane_crs_any               平面坐標系統收 TWD67、經緯度（0134）              → 第 346 項應 FAIL
+--   import_check_writes         試算真的寫進去（0135）                            → 第 347 項應 FAIL
+--   import_dup_off              試算不找疑似重複（0135）                          → 第 347 項應 FAIL
+--   import_role_any             面一律當範圍（建物面），不看分類允許的形狀（0135） → 第 347 項應 FAIL
+--   import_srid_any             不認得的坐標系統也收（0135）                      → 第 347 項應 FAIL
+--   import_src_manual           匯入的來源記成 manual（0135）                     → 第 348 項應 FAIL
+--   review_direct_write         審查流程打開時照樣可以直接寫入（0137）            → 第 354 項應 FAIL
+--   review_replay_new_id        重做時新圖徵用新編號（0137）                      → 第 354 項應 FAIL
+--   review_edit_submitted       送審後還能再加修改（0137）                        → 第 355 項應 FAIL
+--   review_approve_noop         核可時沒有重做（0137）                            → 第 355 項應 FAIL
+--   review_inline_rescan        參數值裡的 $n 被再換一次（0137）                  → 第 357 項應 FAIL
+--   review_no_edit_page         只有審查權限進不了編輯頁（0138）                  → 第 358 項應 FAIL
+--   review_import_writes        開關打開時匯入的列真的寫進去（0139）              → 第 359 項應 FAIL
+--   review_import_noop          核可匯入時沒寫入暫存的列（0139）                  → 第 359 項應 FAIL
+--   review_mail_self            送審的通知也寄給編輯者自己（0139）                → 第 360 項應 FAIL
+--   review_mail_sens            機敏的批次也寄給沒有 review_r 的審查者（0139）    → 第 360 項應 FAIL
+--   review_diff_as_caller       前後對照以審查者身分重做（0139）                  → 第 361 項應 FAIL
+--   review_import_read          匯入批次清單改回 require_actor（0140）           → 第 362 項應 FAIL
+--   import_info_anyone          撤銷回傳的批次資訊誰都看得到（0140）             → 第 363 項應 FAIL
+--   identity_disabled_ok        停用的帳號照樣能用 Google 登入（0141）            → 第 364 項應 FAIL
+--   identity_other_user         綁定清單列出別人的（0141）                        → 第 364 項應 FAIL
+--   identity_last_ok            唯一的登入方式也能解除（0141）                    → 第 365 項應 FAIL
+--   identity_table_readable     後端能直接讀外部帳號表（0141）                    → 第 366 項應 FAIL
+--   identity_log_full           異動紀錄記整列（含識別碼與 email；0141）          → 第 366 項應 FAIL
+--   identity_reset_keeps        忘記密碼重設後外部登入還在（0141）                → 第 367 項應 FAIL
+--   gsignup_closed_open         沒開放時也能用 Google 建立帳號（0142）            → 第 368 項應 FAIL
+--   gsignup_no_cap              用 Google 建立帳號沒有上限（0142）                → 第 368 項應 FAIL
+--   gsignup_editor              用 Google 建立的進編輯者群組（0142）              → 第 368 項應 FAIL
+--   gsignup_email_merge         email 和現有帳號相同也照建（0142）                → 第 369 項應 FAIL
+--   gsignup_email_trusted       不能擔保的 email 直接算確認過（0142）             → 第 369 項應 FAIL
+--   gsignup_disabled_again      停用的人用同一個 Google 再建一個（0142）          → 第 369 項應 FAIL
+--   gsignup_reset_unlinks       第一次設密碼時解除 Google 綁定（0142）            → 第 370 項應 FAIL
+--   view_shapes_by_id           超過上限時照編號留、不是靠近中心的（0143）      → 第 371 項應 FAIL
+--   view_shapes_total_cut       總數只算留下來的（0143）                        → 第 371 項應 FAIL
+--   view_shapes_inactive        沒勾也列出歇業、已消失的（0143）                → 第 371 項應 FAIL
+--   view_shapes_merged          列出已合併的（0143）                            → 第 371 項應 FAIL
+--   view_shapes_sens_open       總數把看不到的機敏圖徵也算進去（0143）          → 第 372 項應 FAIL
+--   identity_stale_password     驗過密碼後密碼被換掉，照樣能綁（0141）          → 第 364 項應 FAIL
+--   identity_clear_anyone       沒有權限的人也能清掉別人的外部登入（0141）        → 第 367 項應 FAIL
+--   reimport_overwrite_manual   重新匯入蓋掉人工改過的欄位（0136）                → 第 351 項應 FAIL
+--   reimport_attr_overwrite     重新匯入蓋掉人工改過的分類屬性（0136）            → 第 351 項應 FAIL
+--   reimport_no_restore         撤銷時不還原更新前的值（0136）                    → 第 353 項應 FAIL
+--   reimport_resolve_noop       採用新值只改狀態、沒寫進去（0136）                → 第 352 項應 FAIL
+--   import_row_no_savepoint     一列錯整段退回（0135）                            → 第 348 項應 FAIL
+--   import_undo_anyone          別人的批次也能撤銷（0135）                        → 第 349 項應 FAIL
+--   import_undo_changed_ok      匯入後改過的也刪（0135）                          → 第 350 項應 FAIL
 --   （0085 拿掉的開關：route_frozen_off、search_member_hidden 改的路線成員表不在了；generic_gate_open、options_water_lmk
 --     0085 起內建圖層全部打開，沒有「還沒改走通用編輯」的對象）
 --   located_in_ignored          修改時不寫坐落於（0082）               → 第 239 項應 FAIL
@@ -497,6 +561,35 @@
 --   m4_role_none       呼叫者不排除 role＝none（正式環境會記成 none） → 第 126 項應 FAIL
 --   m4_invoker         異動紀錄的觸發器改回查詢者身分（fgis_app 寫不進） → 第 82 項應 FAIL
 --   m4_pw_invoker      改密碼紀錄的觸發器改回查詢者身分           → 第 83 項應 FAIL
+--   rcache_epoch_off            設定改了快取照用（0144） → 第 375 項應 FAIL
+--   rcache_unsaved_silent       寫到沒登記的表不吭聲（0144） → 第 376 項應 FAIL
+--   rcache_no_guard             整批重做過的交易可以提交（0144） → 第 374 項應 FAIL
+--   rcache_apply_no_guard       套上快取的交易可以提交（0144） → 第 374 項應 FAIL
+--   rcache_ignore_change        正式資料改過仍用舊快取（0144） → 第 375 項應 FAIL
+--   rcache_stamp_ignored        不看設定的版本（0144） → 第 375 項應 FAIL
+--   rcache_rebase               同一列再改時換掉正式資料的樣子（0144） → 第 376 項應 FAIL
+--   rcache_two_tabs             兩個分頁同時存都收（0144） → 第 376 項應 FAIL
+--   rcache_submit_conflict      有衝突照樣送審（0144） → 第 375 項應 FAIL
+--   rcache_skip_geom            套快取時漏掉幾何（0144） → 第 373 項應 FAIL
+--   rcache_fires_triggers       套快取時觸發器照跑（0144） → 第 373 項應 FAIL
+--   rcache_no_verify            送審時不比對快取（0144） → 第 377 項應 FAIL
+--   rcache_keep_rows            核可後快取留著（0144） → 第 377 項應 FAIL
+--   rcache_anyone_loads         別的編輯者也讀得到（0144） → 第 378 項應 FAIL
+--   rcache_approve_no_lock      核可時不拿草稿的鎖（0144） → 第 379 項應 FAIL
+--   rcache_closed_load          已核可的批次還去讀快取（0144） → 第 379 項應 FAIL
+--   rcache_lock_import          匯入的批次也佔編輯者的鎖（0144） → 第 379 項應 FAIL
+--   rcache_verify_time          比對時把修改時間也算不同（0144） → 第 377 項應 FAIL
+--   trigger_when_geom           觸發器的 WHEN 直接比幾何（0145 之前的寫法） → 第 380 項應 FAIL
+--   view_geom_distinct          view 裡直接比幾何（同類問題） → 第 380 項應 FAIL
+--   check_geom_distinct         CHECK 裡直接比幾何（同類問題） → 第 380 項應 FAIL
+--   index_geom_distinct         索引的條件直接比幾何（同類問題） → 第 380 項應 FAIL
+--   restore_trigger_missing     t76_shape_width 不見了（還原漏掉的樣子） → 第 193、380 項應 FAIL
+--   shape_width_always          形狀沒變也重算寬度（0145） → 第 381 項應 FAIL
+--   tile_draft_record_marks     記操作時照樣標記圖磚（0146） → 第 382 項應 FAIL
+--   tile_draft_guard_marks      套上、重做草稿時照樣標記圖磚（0146） → 第 382 項應 FAIL
+--   tile_never_marks            正式的修改也不標記圖磚（0146） → 第 265、382 項應 FAIL
+--   tile_build_locks_row        補做時一直鎖著佇列那一列（0146 之前） → 第 383 項應 FAIL
+--   tile_build_ignores_change   做到一半又被改，照樣存舊的（0146） → 第 383 項應 FAIL
 -- 0007 之前的 rep_point_invoker（代表點函式改回查詢者身分 → 第 12 項）已移除：
 -- pub.landmark_point 改讀存下的 rep_point，不再呼叫函式，那個改壞方式測不到任何東西。
 --
@@ -651,7 +744,7 @@ BEGIN
     WHEN 'export_layer_filter_off' THEN PERFORM pg_temp.break_func('api.export_geoms_sql(jsonb, text)', $b$IF jsonb_typeof(p -> 'layers') = 'array' THEN$b$, 'IF false THEN');
     WHEN 'export_code_label_off' THEN PERFORM pg_temp.break_func('api.export_features(jsonb, text)',
       'THEN COALESCE(to_jsonb(i.name_zh), kv.value) ELSE kv.value END', 'THEN kv.value ELSE kv.value END');
-    WHEN 'export_geojson_crs' THEN PERFORM pg_temp.break_func('api.export_features(jsonb, text)', 'ST_AsGeoJSON(s.geom, 4, 0)', 'ST_AsGeoJSON(s.geom, 4)');
+    WHEN 'export_geojson_crs' THEN PERFORM pg_temp.break_func('api.export_features(jsonb, text)', 'ST_AsGeoJSON(s.geom, 9, 0)', 'ST_AsGeoJSON(s.geom, 9, 2)');
     WHEN 'place_names_no_village' THEN PERFORM pg_temp.break_func('api.place_names()', 'FROM v WHERE v.village_name IS NOT NULL', 'FROM v WHERE false');
     -- 0115 權限與群組
     WHEN 'perm_no_expand' THEN PERFORM pg_temp.break_func('auth.expand_permissions(text[])', $b$UNION SELECT left(x, length(x) - 2) FROM s WHERE x LIKE '%\_r'$b$, 'UNION SELECT x FROM s WHERE false');
@@ -718,6 +811,97 @@ BEGIN
       'WHEN p_lon BETWEEN 118.0', 'WHEN false AND p_lon BETWEEN 118.0');
     WHEN 'area_planar' THEN PERFORM pg_temp.break_func('core.area_m(geometry)',
       'ST_Area(ST_Transform(p_geom, 4326)::geography)', 'ST_Area(ST_Transform(p_geom, 4326))');
+    WHEN 'store_no_srid_ok' THEN PERFORM pg_temp.break_func('edit.to_store(geometry)', 'IF ST_SRID(g) = 0 THEN', 'IF false THEN');
+    WHEN 'union_no_grid' THEN PERFORM pg_temp.break_func('core.union_safe(geometry)', 'FOR k IN 0 .. 4 LOOP', 'FOR k IN 0 .. 0 LOOP');
+    WHEN 'dwithin_degrees' THEN PERFORM pg_temp.break_func('core.dwithin_m(geometry, geometry, double precision)',
+      'ST_DWithin(ST_Transform(a, s), ST_Transform(b, s), tol)', 'ST_DWithin(a, b, tol)');
+    WHEN 'near_key_degrees' THEN PERFORM pg_temp.break_func('core.near_key(geometry, geometry)', ' * cos(radians(public.ST_Y(c)))', '');
+    WHEN 'query_box_no_buffer' THEN PERFORM pg_temp.break_func('pub.tile_query_box(integer, integer, integer)',
+      'GREATEST(0, (y - 64.0 / 4096)::float8', 'GREATEST(0, y::float8');
+    -- 外框太大時（第 342 項加了國外的點）照舊的做法會排幾千萬格：只排到 z12 就看得出來
+    WHEN 'enqueue_extent' THEN EXECUTE $b$CREATE OR REPLACE FUNCTION tile.enqueue_all() RETURNS integer LANGUAGE plpgsql SET jit = off AS $x$
+      DECLARE n integer; e geometry; BEGIN
+        SELECT ST_SetSRID(ST_Extent(geom)::geometry, 4326) INTO e FROM core.geom;
+        INSERT INTO tile.queue (z, x, y)
+        SELECT z, x, y FROM generate_series(11, CASE WHEN ST_XMax(e) > 130 THEN 12 ELSE 17 END) z,
+          generate_series(floor((ST_XMin(e) + 180) / 360 * 2 ^ z)::int, floor((ST_XMax(e) + 180) / 360 * 2 ^ z)::int) x,
+          generate_series((0.35 * 2 ^ z)::int, (0.45 * 2 ^ z)::int) y
+        WHERE pub.tile_query_box(z, x, y) && e;
+        GET DIAGNOSTICS n = ROW_COUNT; RETURN n; END $x$ $b$;
+    WHEN 'enqueue_skips_cells' THEN PERFORM pg_temp.break_func('tile.enqueue_all()', 'generate_series(0, 1) dy', 'generate_series(0, CASE WHEN t.z = 16 THEN 0 ELSE 1 END) dy');
+    WHEN 'georef_srid_unchecked' THEN PERFORM pg_temp.break_func('edit.georef_put(text, jsonb)', 'IF NOT core.plane_crs_ok(v_srid) THEN', 'IF false THEN');
+    WHEN 'georef_srid_update_lost' THEN PERFORM pg_temp.break_func('edit.georef_put(text, jsonb)', 'srid = EXCLUDED.srid,', '');
+    WHEN 'georef_srid_default_utm' THEN PERFORM pg_temp.break_func('edit.georef_put(text, jsonb)', 'v_srid integer := 3826;', 'v_srid integer := 32651;');
+    WHEN 'georef_json_no_srid' THEN PERFORM pg_temp.break_func('core.georef_json(core.georef_record)', '''srid'', r.srid,', '');
+    WHEN 'georef_list_no_srid' THEN PERFORM pg_temp.break_func('edit.georef_list(text, text)', '''srid'', r.srid,', '');
+    WHEN 'import_check_writes' THEN PERFORM pg_temp.break_func('edit.import_check(integer, text, jsonb)',
+      $b$RAISE EXCEPTION USING ERRCODE = 'P0135', MESSAGE = 'ok';$b$, 'NULL;');
+    WHEN 'import_dup_off' THEN PERFORM pg_temp.break_func('edit.import_dups(text, geometry, text, text)', ') d', ') d WHERE false');
+    WHEN 'import_role_any' THEN PERFORM pg_temp.break_func('edit.import_role(text, geometry)', 'IF r = ANY (ok) THEN', 'IF true THEN');
+    WHEN 'import_srid_any' THEN PERFORM pg_temp.break_func('edit.import_geom(jsonb, integer)', 'IF NOT (p_srid = 4326 OR core.plane_crs_ok(p_srid)) THEN', 'IF false THEN');
+    WHEN 'rcache_epoch_off' THEN PERFORM pg_temp.break_func('core.trg_review_epoch()', 'UPDATE core.review_epoch SET n = n + 1;', 'NULL;');
+    WHEN 'rcache_unsaved_silent' THEN PERFORM pg_temp.break_func('core.review_track_off()', 'WHERE w.value::bigint > COALESCE', 'WHERE false AND w.value::bigint > COALESCE');
+    WHEN 'rcache_no_guard' THEN PERFORM pg_temp.break_func('edit._review_guard(bigint)', 'INSERT INTO core.review_guard (batch_id) VALUES (p_batch);', 'NULL;');
+    WHEN 'rcache_apply_no_guard' THEN PERFORM pg_temp.break_func('core.review_apply(bigint)', 'INSERT INTO core.review_guard (batch_id) VALUES (p_batch);', 'NULL;');
+    WHEN 'rcache_ignore_change' THEN PERFORM pg_temp.break_func('core._review_changed(bigint)', 'RETURN bad;', 'RETURN 0;');
+    WHEN 'rcache_stamp_ignored' THEN PERFORM pg_temp.break_func('edit.review_load(bigint)', 'OR b.cache_stamp IS DISTINCT FROM st', '');
+    WHEN 'rcache_rebase' THEN PERFORM pg_temp.break_func('core._review_rows_put(bigint, jsonb)', 'DO UPDATE SET val = EXCLUDED.val;', 'DO UPDATE SET val = EXCLUDED.val, base = EXCLUDED.base;');
+    WHEN 'rcache_two_tabs' THEN PERFORM pg_temp.break_func('edit.review_save_op(text, jsonb, jsonb)', 'IF base_n IS DISTINCT FROM n THEN', 'IF false THEN');
+    WHEN 'rcache_submit_conflict' THEN PERFORM pg_temp.break_func('edit.review_submit(bigint, text)', 'IF r ->> ''how'' = ''conflict'' THEN', 'IF false THEN');
+    WHEN 'rcache_skip_geom' THEN PERFORM pg_temp.break_func('core._review_swap(bigint)', 'c.tbl = x.tbl) ORDER BY', 'c.tbl = x.tbl) AND x.tbl <> ''geom'' ORDER BY');
+    WHEN 'rcache_fires_triggers' THEN PERFORM pg_temp.break_func('core._review_swap(bigint)', 'SET session_replication_role TO ''replica''', 'SET session_replication_role TO ''origin''');
+    WHEN 'rcache_no_verify' THEN PERFORM pg_temp.break_func('edit._review_cache_put(bigint, jsonb, jsonb, text, integer)', 'd := d + m;', 'NULL;');
+    WHEN 'rcache_keep_rows' THEN PERFORM pg_temp.break_func('core.trg_review_cache_drop()', 'DELETE FROM core.review_row WHERE batch_id = NEW.id;', 'NULL;');
+    WHEN 'rcache_anyone_loads' THEN PERFORM pg_temp.break_func('edit.review_editor(bigint)', 'AND NOT edit.review_can_review(p_batch)', 'AND false');
+    WHEN 'rcache_approve_no_lock' THEN PERFORM pg_temp.break_func('edit.review_approve(bigint)', 'PERFORM edit._review_lock_batch(p_batch);', 'NULL;');
+    WHEN 'rcache_closed_load' THEN PERFORM pg_temp.break_func('edit.review_load(bigint)', 'IF b.status IN (''approved'', ''discarded'') THEN', 'IF false THEN');
+    WHEN 'rcache_lock_import' THEN PERFORM pg_temp.break_func('edit.review_load(bigint)', 'IF b.kind = ''edit'' THEN', 'IF true THEN');
+    WHEN 'tile_draft_record_marks' THEN PERFORM pg_temp.break_func('tile.trg_dirty()', 'current_setting(''fgis.replay_mode'', true) = ''record'' OR ', '');
+    WHEN 'tile_draft_guard_marks' THEN PERFORM pg_temp.break_func('tile.trg_dirty()', ' OR EXISTS (SELECT 1 FROM core.review_guard) THEN', ' THEN');
+    WHEN 'tile_never_marks' THEN PERFORM pg_temp.break_func('tile.trg_dirty()', ' OR EXISTS (SELECT 1 FROM core.review_guard) THEN', ' OR true THEN');
+    WHEN 'tile_build_locks_row' THEN PERFORM pg_temp.break_func('tile.build_next()', 't.x = c.x AND t.y = c.y;
+    EXIT WHEN', 't.x = c.x AND t.y = c.y FOR UPDATE;
+    EXIT WHEN');
+    WHEN 'tile_build_ignores_change' THEN PERFORM pg_temp.break_func('tile.build_next()', ' AND t.queued_at = seen;', ';');
+    WHEN 'rcache_verify_time' THEN PERFORM pg_temp.break_func('edit._review_cache_put(bigint, jsonb, jsonb, text, integer)', 'at_re text := ''', 'at_re text := ''不會有');
+    WHEN 'review_direct_write' THEN PERFORM pg_temp.break_func('edit.require_actor()', 'AND COALESCE(current_setting(''fgis.replay_mode'', true), '''') NOT IN (''record'', ''replay'', ''import'') THEN', 'AND false THEN');
+    WHEN 'review_replay_new_id' THEN PERFORM pg_temp.break_func('core.trg_replay_id()', 'NEW.id := (q -> i ->> 1)::bigint;', 'NULL;');
+    WHEN 'review_edit_submitted' THEN PERFORM pg_temp.break_func('edit.review_add_op(text, jsonb, jsonb, bigint[], boolean)', 'IF b.status = ''submitted'' THEN', 'IF false THEN');
+    WHEN 'review_approve_noop' THEN PERFORM pg_temp.break_func('edit.review_approve(bigint)', 'PERFORM edit.review_replay(p_batch);', 'NULL;');
+    WHEN 'review_no_edit_page' THEN PERFORM pg_temp.break_func('auth.expand_permissions(text[])',
+      $b$UNION SELECT 'edit' FROM s WHERE x IN ('review', 'review_r')$b$, $b$UNION SELECT 'edit' FROM s WHERE false$b$);
+    WHEN 'review_inline_rescan' THEN PERFORM pg_temp.break_func('core.review_inline(text, jsonb)',
+      'out := out || m[1] || quote_nullable(p_params ->> (m[2]::integer - 1));
+    rest := m[3];', 'out := out || m[1];
+    rest := quote_nullable(p_params ->> (m[2]::integer - 1)) || m[3];');
+    WHEN 'reimport_overwrite_manual' THEN PERFORM pg_temp.break_func('edit.import_field(bigint, text[], jsonb)', 'IF csrc IS NULL OR', 'IF true OR csrc IS NULL OR');
+    WHEN 'reimport_attr_overwrite' THEN PERFORM pg_temp.break_func('edit.import_attr(bigint, text, text, jsonb, jsonb)', 'IF cur = ''null'' OR', 'IF true OR cur = ''null'' OR');
+    WHEN 'reimport_no_restore' THEN PERFORM pg_temp.break_func('edit.import_undo(bigint)', 'IF it.before ? ''fields'' THEN', 'IF false THEN');
+    WHEN 'reimport_resolve_noop' THEN PERFORM pg_temp.break_func('edit.import_resolve(bigint, bigint[], boolean)',
+      'PERFORM edit.import_set_fields(fid, c.incoming_value);', 'NULL;');
+    WHEN 'import_src_manual' THEN PERFORM pg_temp.break_func('core.current_src()', 'WHERE xid = pg_current_xact_id()', 'WHERE false');
+    WHEN 'import_row_no_savepoint' THEN PERFORM pg_temp.break_func(
+      CASE WHEN to_regprocedure('edit._import_row(core.import_batch, jsonb)') IS NULL THEN 'edit.import_rows(bigint, jsonb)' ELSE 'edit._import_row(core.import_batch, jsonb)' END,
+      CASE WHEN to_regprocedure('edit._import_row(core.import_batch, jsonb)') IS NULL THEN 'EXCEPTION WHEN OTHERS THEN
+      msg := edit.import_err(SQLERRM);' ELSE 'EXCEPTION WHEN OTHERS THEN
+    msg := edit.import_err(SQLERRM);' END, '');
+    WHEN 'review_import_writes' THEN PERFORM pg_temp.break_func('edit.import_rows(bigint, jsonb)',
+      'RAISE EXCEPTION USING ERRCODE = ''P0139'', MESSAGE = ''staged'';', 'NULL;');
+    WHEN 'review_import_noop' THEN PERFORM pg_temp.break_func('edit.import_run(bigint)', 'PERFORM edit._import_row(b, s.r);', 'NULL;');
+    WHEN 'review_mail_self' THEN PERFORM pg_temp.break_func('edit.review_mail_to(bigint, text)', 'u.username <> b.editor', 'true');
+    WHEN 'review_mail_sens' THEN PERFORM pg_temp.break_func('edit.review_mail_to(bigint, text)', 'AND (NOT b.sens OR ''review_r'' = ANY (auth.user_permissions(u.id)))', '');
+    WHEN 'import_info_anyone' THEN PERFORM pg_temp.break_func('edit.import_batch_info(bigint)', 'IF NOT edit.import_can_manage(p_batch) THEN', 'IF false THEN');
+    WHEN 'review_import_read' THEN PERFORM pg_temp.break_func('edit.import_batches(integer)', 'PERFORM edit.require_reader();', 'PERFORM edit.require_actor();');
+    WHEN 'review_diff_as_caller' THEN PERFORM pg_temp.break_func('edit.review_replay_as_editor(bigint)', 'PERFORM core.set_actor(edit.review_editor(p_batch));', 'NULL;');
+    WHEN 'import_undo_anyone' THEN PERFORM pg_temp.break_func('edit.import_can_manage(bigint)', 'OR ''gis'' = ANY', 'OR true OR ''gis'' = ANY');
+    WHEN 'import_undo_changed_ok' THEN PERFORM pg_temp.break_func('edit.import_undo(bigint)',
+      'AND (f.version <> it.f_version OR f.updated_at IS DISTINCT FROM it.f_updated)', 'AND false');
+    WHEN 'plane_crs_any' THEN PERFORM pg_temp.break_func('core.plane_crs_ok(integer)', 'p IN (3826, 3857)', 'p IN (3826, 3857, 3828, 4326)');
+    WHEN 'enqueue_huge' THEN PERFORM pg_temp.break_func('tile.enqueue_all()', 'AND NOT tile.huge(g.geom)', '');
+    WHEN 'mark_huge' THEN PERFORM pg_temp.break_func('tile.mark(bigint[], geometry[])', 'IF big THEN', 'IF false THEN');
+    WHEN 'search_near_taiwan' THEN PERFORM pg_temp.break_func('api.search_features(text, double precision, double precision, integer)',
+      'near_lon BETWEEN -180 AND 180 AND near_lat BETWEEN -90 AND 90', 'near_lon BETWEEN 118 AND 124 AND near_lat BETWEEN 21 AND 27');
+    WHEN 'tile_bounds_taiwan' THEN EXECUTE $b$COMMENT ON FUNCTION pub.tile_building(integer, integer, integer) IS '{"bounds":[118,21,124,27]}'$b$;
     WHEN 'local_crs_any' THEN PERFORM pg_temp.break_func('core.local_crs_ok(integer)',
       'SELECT p IN (3826, 3828)', 'SELECT true OR p IN (3826, 3828)');
     WHEN 'signup_tables_readable' THEN EXECUTE 'GRANT SELECT ON auth.signup_application, auth.signup_invite TO fgis_app';
@@ -734,6 +918,37 @@ BEGIN
       'DELETE FROM auth.session s WHERE s.user_id = t.user_id;', 'NULL;');
     WHEN 'notify_all_users' THEN PERFORM pg_temp.break_func('auth.notify_recipients()', $b$AND 'admin_r' = ANY (auth.user_permissions(u.id))$b$, '');
     WHEN 'mail_tables_readable' THEN EXECUTE 'GRANT SELECT ON auth.email_token, auth.mail_log TO fgis_app';
+    WHEN 'identity_disabled_ok' THEN PERFORM pg_temp.break_func('auth.identity_user(text, text)', 'AND u.status = ''active''', '');
+    WHEN 'identity_other_user' THEN PERFORM pg_temp.break_func('auth.identity_list(bigint)', 'WHERE i.user_id = p_user_id', '');
+    WHEN 'identity_last_ok' THEN PERFORM pg_temp.break_func('auth.identity_unlink(bigint, text)',
+      $b$RAISE EXCEPTION '這是唯一的登入方式，不能解除' USING ERRCODE = 'check_violation';$b$, 'NULL;');
+    WHEN 'gsignup_closed_open' THEN PERFORM pg_temp.break_func('auth.identity_signup(text, text, text, boolean, text, text, text, bytea)',
+      $b$RAISE EXCEPTION '目前沒有開放用 Google 建立帳號' USING ERRCODE = 'check_violation';$b$, 'NULL;');
+    WHEN 'gsignup_no_cap' THEN PERFORM pg_temp.break_func('auth.identity_signup(text, text, text, boolean, text, text, text, bytea)', '>= COALESCE(cap, 50)', '>= 1000000');
+    WHEN 'gsignup_editor' THEN PERFORM pg_temp.break_func('auth.identity_signup(text, text, text, boolean, text, text, text, bytea)', $b$g.code = 'viewer'$b$, $b$g.code = 'editor'$b$);
+    WHEN 'gsignup_email_merge' THEN PERFORM pg_temp.break_func('auth.identity_signup_state(text, text, text)', $b$THEN 'email_taken'$b$, $b$THEN 'ok'$b$);
+    WHEN 'gsignup_email_trusted' THEN PERFORM pg_temp.break_func('auth.identity_signup(text, text, text, boolean, text, text, text, bytea)', 'CASE WHEN p_email_trusted THEN e END', 'e');
+    WHEN 'gsignup_disabled_again' THEN PERFORM pg_temp.break_func('auth.identity_signup_state(text, text, text)', $b$THEN 'bound'$b$, $b$THEN 'ok'$b$);
+    WHEN 'gsignup_reset_unlinks' THEN PERFORM pg_temp.break_func('auth.reset_confirm(bytea, text)', 'IF had_pw THEN', 'IF true THEN');
+    WHEN 'view_shapes_by_id' THEN PERFORM pg_temp.break_func('edit.shapes_in_view(text[], double precision, double precision, double precision, double precision, boolean, integer)',
+      $b$ORDER BY c.d, c.gid$b$, $b$ORDER BY c.gid$b$);
+    WHEN 'view_shapes_total_cut' THEN PERFORM pg_temp.break_func('edit.shapes_in_view(text[], double precision, double precision, double precision, double precision, boolean, integer)',
+      $b$count(*) OVER (PARTITION BY m.lay)::integer AS total$b$, $b$LEAST(count(*) OVER (PARTITION BY m.lay), p_limit)::integer AS total$b$);
+    WHEN 'view_shapes_inactive' THEN PERFORM pg_temp.break_func('edit.shapes_in_view(text[], double precision, double precision, double precision, double precision, boolean, integer)',
+      $b$(p_inactive OR f.status = 'active')$b$, $b$true$b$);
+    WHEN 'view_shapes_merged' THEN PERFORM pg_temp.break_func('edit.shapes_in_view(text[], double precision, double precision, double precision, double precision, boolean, integer)',
+      $b$f.status <> 'merged'$b$, $b$true$b$);
+    WHEN 'view_shapes_sens_open' THEN PERFORM pg_temp.break_func('edit.shapes_in_view(text[], double precision, double precision, double precision, double precision, boolean, integer)',
+      $b$core.sens_scope() <> 'all')$b$, $b$false)$b$);
+    WHEN 'identity_stale_password' THEN PERFORM pg_temp.break_func('auth.identity_link(bigint, text, text, text, text)',
+      $b$RAISE EXCEPTION '密碼剛剛換過，請重新登入再綁定' USING ERRCODE = 'insufficient_privilege';$b$, 'NULL;');
+    WHEN 'identity_table_readable' THEN EXECUTE 'GRANT SELECT ON auth.external_identity TO fgis_app';
+    WHEN 'identity_log_full' THEN EXECUTE $b$DROP TRIGGER t90_identity_log ON auth.external_identity;
+      CREATE TRIGGER t90_identity_log AFTER INSERT OR UPDATE OR DELETE ON auth.external_identity FOR EACH ROW EXECUTE FUNCTION core.trg_change_log('user_id', 'provider')$b$;
+    WHEN 'identity_reset_keeps' THEN PERFORM pg_temp.break_func('auth.reset_confirm(bytea, text)',
+      'DELETE FROM auth.external_identity i WHERE i.user_id = t.user_id;', 'NULL;');
+    WHEN 'identity_clear_anyone' THEN PERFORM pg_temp.break_func('admin.identity_clear(text, bigint)',
+      'PERFORM admin.check_manage_user(p_actor, p_user_id);', 'NULL;');
     WHEN 'account_locale_dropped' THEN PERFORM pg_temp.break_func('auth.signup_create_user(text, text, text, bigint[], text)',
       'CASE WHEN core.ui_locale_ok(p_locale) THEN p_locale END', 'NULL');
     WHEN 'attribution_no_geom' THEN PERFORM pg_temp.break_func('api.map_attribution()',
@@ -870,7 +1085,7 @@ BEGIN
     WHEN 'style_type_kind_off' THEN PERFORM pg_temp.break_func('admin.set_type_style(text, text, text)',
       $b$IF (p_role = 'anchor') <> (k = 'symbol') THEN$b$, 'IF false THEN');
     WHEN 'search_no_near' THEN PERFORM pg_temp.break_func('api.search_features(text, double precision, double precision, integer)',
-      'THEN ST_Transform(ST_SetSRID(ST_MakePoint(near_lon, near_lat), 4326), 3826) END AS near', 'THEN NULL::geometry END AS near');
+      'THEN ST_SetSRID(ST_MakePoint(near_lon, near_lat), 4326) END AS near', 'THEN NULL::geometry END AS near');
     WHEN 'search_public' THEN EXECUTE 'GRANT USAGE ON SCHEMA api TO PUBLIC;
       GRANT EXECUTE ON FUNCTION api.search_features(text, double precision, double precision, integer) TO PUBLIC';
     WHEN 'search_no_escape' THEN PERFORM pg_temp.break_func('api.search_features(text, double precision, double precision, integer)',
@@ -1022,7 +1237,7 @@ BEGIN
     WHEN 'cut_no_orient' THEN PERFORM pg_temp.break_func('core.orient_like(geometry, geometry)',
       'THEN ST_Reverse(p.geom) ELSE p.geom END', 'THEN p.geom ELSE p.geom END');
     WHEN 'cut_min_ignored' THEN PERFORM pg_temp.break_func('core.split_centerline_by_surface(bigint, numeric)',
-      'OR ST_Length(outs) < p_min_m THEN', 'THEN');
+      'OR core.len_m(outs) < p_min_m THEN', 'THEN');
     WHEN 'shape_width_stale' THEN PERFORM pg_temp.break_func('core.trg_shape_width_geom()',
       'PERFORM core.refresh_shape_width(f);', 'NULL;');
     WHEN 'shape_zoom_ignores_setting' THEN PERFORM pg_temp.break_view('core.v_shape_zoom', 'SELECT app_setting.value', 'SELECT 4::numeric AS value');
@@ -1042,7 +1257,7 @@ BEGIN
     WHEN 'manual_not_saved' THEN PERFORM pg_temp.break_func('edit.trg_feature()',
       'UPDATE core.feature SET shape_zoom = NEW.shape_zoom WHERE id = fid;', 'NULL;');
     WHEN 'cut_no_length_check' THEN PERFORM pg_temp.break_func('edit.shape_cut(bigint,bigint,integer,geometry,geometry)',
-      'OR abs(ST_Length(kg) + ST_Length(tg) - ST_Length(og)) > tol THEN', 'THEN');
+      'OR abs(core.len_m(kg) + core.len_m(tg) - core.len_m(og)) > tol THEN', 'THEN');
     WHEN 'cut_drops_single' THEN PERFORM pg_temp.break_func('edit.shape_cut(bigint,bigint,integer,geometry,geometry)',
       'l.src, l.as_shape, l.type_code);', 'l.src, false, l.type_code);');
     WHEN 'cut_same_feature' THEN PERFORM pg_temp.break_func('edit.shape_cut(bigint,bigint,integer,geometry,geometry)',
@@ -1063,10 +1278,10 @@ BEGIN
       $b$AND NOT (vf.primary_type = 'STR.BLD' OR vf.primary_type LIKE 'STR.BLD.%');$b$, ';');
     WHEN 'parts_list_buildings' THEN PERFORM pg_temp.break_func('edit.active_parts_of(bigint)',
       $b$AND NOT (vf.primary_type = 'STR.BLD' OR vf.primary_type LIKE 'STR.BLD.%')$b$, '');
-    WHEN 'shapes_no_effective_type' THEN PERFORM pg_temp.break_func('edit.feature_shapes(bigint)',
+    WHEN 'shapes_no_effective_type' THEN PERFORM pg_temp.break_func('edit.feature_shapes_all(bigint)',
       $b$'typeCode', COALESCE(fg.type_code, pc.type_code)$b$, $b$'typeCode', fg.type_code$b$);
-    WHEN 'shapes_area_from_3857' THEN PERFORM pg_temp.break_func('edit.feature_shapes(bigint)',
-      'round(ST_Area(g.geom)::numeric)', 'round(ST_Area(ST_Transform(g.geom, 3857))::numeric)');
+    WHEN 'shapes_area_from_3857' THEN PERFORM pg_temp.break_func('edit.feature_shapes_all(bigint)',
+      'round(core.area_m(g.geom)::numeric)', 'round(ST_Area(ST_Transform(g.geom, 3857))::numeric)');
     WHEN 'options_no_roles' THEN PERFORM pg_temp.break_func('edit.options()',
       $b$'roles', to_jsonb(COALESCE(core.type_allowed_roles(t.code), '{}')),                 -- 0063：允許的形狀角色（第 2 區的樹）$b$,
       $b$'roles', '[]'::jsonb,$b$);
@@ -1088,7 +1303,7 @@ BEGIN
       'JOIN core.v_visible_feature vf ON vf.id = r.from_feature AND NOT pub.type_hidden(vf.primary_type)', 'JOIN core.feature vf ON vf.id = r.from_feature');
     WHEN 'outline_no_children' THEN PERFORM pg_temp.break_func('api.feature_outline(bigint)',
       'r.rel_type = ''grouped_in'' AND', 'r.rel_type = ''x_none'' AND');
-    WHEN 'merge_area_no_snap' THEN PERFORM pg_temp.break_func('edit.shape_merge_area(bigint,bigint,integer,bigint,bigint,integer)', 'ST_Snap(da, ka, tol)', 'da');
+    WHEN 'merge_area_no_snap' THEN PERFORM pg_temp.break_func('edit.shape_merge_area(bigint,bigint,integer,bigint,bigint,integer)', 'ST_Snap(l.da, l.ka, tol)', 'l.da');
     WHEN 'merge_area_point_touch_ok' THEN PERFORM pg_temp.break_func('edit.shape_merge_area(bigint,bigint,integer,bigint,bigint,integer)',
       'IF ST_NumGeometries(g) >= ST_NumGeometries(ka) + ST_NumGeometries(da) THEN', 'IF false THEN');
     WHEN 'merge_area_no_move_located' THEN PERFORM pg_temp.break_func('edit.redirect_incoming(bigint,bigint)',
@@ -1143,9 +1358,9 @@ BEGIN
       $b$ST_Relate(vt.geom, d.geom, 'T********')$b$, 'ST_Intersects(vt.geom, d.geom)');   -- 0085 起逐塊判斷
     WHEN 'members_towns_touch' THEN PERFORM pg_temp.break_func('api.feature_members(bigint)',
       $b$ST_Relate(vt.geom, shp.g, 'T********')$b$, 'ST_Intersects(vt.geom, shp.g)');
-    WHEN 'shape_at_line_bbox' THEN PERFORM pg_temp.break_func('edit.feature_shapes(bigint)',
+    WHEN 'shape_at_line_bbox' THEN PERFORM pg_temp.break_func('edit.feature_shapes_all(bigint)',
       'ST_LineInterpolatePoint(d.geom, 0.5)', 'ST_Centroid(ST_Envelope(g.geom))');
-    WHEN 'shape_at_area_bbox' THEN PERFORM pg_temp.break_func('edit.feature_shapes(bigint)',
+    WHEN 'shape_at_area_bbox' THEN PERFORM pg_temp.break_func('edit.feature_shapes_all(bigint)',
       'ELSE ST_PointOnSurface(g.geom) END', 'ELSE ST_Centroid(ST_Envelope(g.geom)) END');
     WHEN 'shared_face_twice' THEN PERFORM pg_temp.break_view('core.v_line_area', 'AND fg.drawn', 'AND true');
     WHEN 'junction_zoom_own' THEN PERFORM pg_temp.break_view('core.v_line_area', 'NOT o.drawn', 'false');
@@ -1153,7 +1368,7 @@ BEGIN
       'SELECT 2 * ST_Area(u.g) / NULLIF(ST_Perimeter(u.g), 0) INTO w',
       'SELECT 2 * (SELECT sum(ST_Area(d.geom)) FROM ST_Dump(u.raw) d) / NULLIF((SELECT sum(ST_Perimeter(d.geom)) FROM ST_Dump(u.raw) d), 0) INTO w');
     WHEN 'width_keeps_cracks' THEN PERFORM pg_temp.break_func('core.refresh_shape_width(bigint)',
-      $b$ST_Buffer(ST_Buffer(ST_UnaryUnion(c.raw), 0.01, 'join=mitre'), -0.01, 'join=mitre') AS g$b$, 'ST_UnaryUnion(c.raw) AS g');
+      $b$ST_Buffer(ST_Buffer(core.union_safe(c.raw), 0.01, 'join=mitre'), -0.01, 'join=mitre') AS g$b$, 'core.union_safe(c.raw) AS g');
     WHEN 'junction_blocks_road' THEN PERFORM pg_temp.break_func('edit.check_no_active_parts(bigint)',
       'AND NOT core.is_junction_of(vf.id, p_id)', 'AND true');
     WHEN 'junction_end_keeps_face' THEN PERFORM pg_temp.break_func('core.trg_junction_end()',
@@ -1161,8 +1376,8 @@ BEGIN
     WHEN 'junction_cut_elevated' THEN PERFORM pg_temp.break_func('core.junction_road(bigint)',
       $b$COALESCE(NULLIF(vf.attrs ->> 'level', ''), 'ground') = 'ground'$b$, 'true');
     WHEN 'junction_cut_no_lv4' THEN PERFORM pg_temp.break_func('core.cut_junction(geometry,double precision)',
-      'AND ST_Area(ST_Intersection(g.geom, j)) >= 0.5',
-      $b$AND ST_Area(ST_Intersection(g.geom, j)) >= 0.5 AND (SELECT c.type_code FROM core.feature_class c WHERE c.feature_id = fg.feature_id AND c.is_primary) <> 'TRN.9420600.LV4'$b$);
+      'AND core.area_m(ST_Intersection(g.geom, j)) >= 0.5',
+      $b$AND core.area_m(ST_Intersection(g.geom, j)) >= 0.5 AND (SELECT c.type_code FROM core.feature_class c WHERE c.feature_id = fg.feature_id AND c.is_primary) <> 'TRN.9420600.LV4'$b$);
     WHEN 'junction_joint_ok' THEN PERFORM pg_temp.break_func('core.cut_junction(geometry,double precision)',
       'IF COALESCE(arms, 0) < 3 THEN', 'IF false THEN');
     WHEN 'junction_no_clip' THEN PERFORM pg_temp.break_func('core.cut_junction(geometry,double precision)',
@@ -1232,7 +1447,7 @@ BEGIN
     WHEN 'shape_join_gap_ignored' THEN PERFORM pg_temp.break_func('edit.shape_join(bigint,bigint,integer,bigint,bigint,integer,geometry,integer,integer)',
       'IF gap IS NULL OR gap > sv THEN', 'IF false THEN');
     WHEN 'shape_collect_touch_ok' THEN PERFORM pg_temp.break_func('edit.shape_collect(bigint,bigint,integer,bigint,bigint,integer)',
-      'ELSIF ST_DWithin(ka, da, sv) THEN', 'ELSIF false THEN');
+      'ELSIF core.dwithin_m(ka, da, sv) THEN', 'ELSIF false THEN');
     WHEN 'collect_line_touching_ok' THEN PERFORM pg_temp.break_func('edit.shape_collect(bigint,bigint,integer,bigint,bigint,integer)',
       'IF gap <= sv THEN', 'IF false THEN');
     WHEN 'occupants_unchecked' THEN PERFORM pg_temp.break_func('edit.check_no_occupants(bigint)', 'IF names IS NOT NULL THEN', 'IF false THEN');
@@ -1365,6 +1580,10 @@ BEGIN
       'IF p_width IS NOT NULL OR p_height IS NOT NULL THEN', 'IF true THEN');
     WHEN 'georef_vector_info_unchecked' THEN PERFORM pg_temp.break_func('core.georef_vector_problem(jsonb)',
       $b$IF jsonb_typeof(p) IS DISTINCT FROM 'object' THEN RETURN '向量檔的檔案資訊要是物件'; END IF;$b$, 'RETURN NULL;');
+    WHEN 'georef_vector_no_utm' THEN PERFORM pg_temp.break_func('core.georef_vector_problem(jsonb)',
+      'THEN core.local_crs_ok((p ->> ''srs'')::integer)', 'THEN (p ->> ''srs'') IN (''3826'', ''3828'')');
+    WHEN 'georef_vector_any_srs' THEN PERFORM pg_temp.break_func('core.georef_vector_problem(jsonb)',
+      'THEN core.local_crs_ok((p ->> ''srs'')::integer)', 'THEN true');
     WHEN 'georef_list_no_vector' THEN PERFORM pg_temp.break_func('edit.georef_list(text, text)', $b$'vector', r.vector, $b$, '');
     WHEN 'georef_keep_off' THEN PERFORM pg_temp.break_func('core.georef_trim(text)', 'OFFSET v_keep', 'OFFSET 100000');
     WHEN 'georef_keep_by_created' THEN PERFORM pg_temp.break_func('core.georef_trim(text)', 'ORDER BY r.updated_at DESC, r.id DESC', 'ORDER BY r.created_at DESC, r.id DESC');
@@ -1412,6 +1631,16 @@ BEGIN
       'IF col < 0 OR rw < 0 OR', 'IF false AND');
     WHEN 'georef_app_reads_table' THEN EXECUTE 'GRANT SELECT ON core.georef_record TO fgis_app';
     WHEN 'georef_put_public' THEN EXECUTE 'GRANT EXECUTE ON FUNCTION edit.georef_put(text, jsonb) TO PUBLIC';
+    WHEN 'trigger_when_geom' THEN
+      EXECUTE 'DROP TRIGGER t76_shape_width ON core.geom';
+      EXECUTE 'CREATE TRIGGER t76_shape_width AFTER UPDATE OF geom ON core.geom FOR EACH ROW WHEN (OLD.geom IS DISTINCT FROM NEW.geom) EXECUTE FUNCTION core.trg_shape_width_geom()';
+    WHEN 'view_geom_distinct' THEN EXECUTE 'CREATE VIEW core.v_smoke_rp AS SELECT a.id FROM core.geom a JOIN core.geom b ON b.id = a.id AND a.geom IS DISTINCT FROM b.geom';
+    WHEN 'check_geom_distinct' THEN EXECUTE 'ALTER TABLE core.geom ADD CONSTRAINT smoke_rp CHECK (NULLIF(geom, geom) IS NULL) NOT VALID';
+    WHEN 'index_geom_distinct' THEN EXECUTE 'CREATE INDEX smoke_rp ON core.feature (id) WHERE rep_point IS DISTINCT FROM rep_point';
+    WHEN 'restore_trigger_missing' THEN EXECUTE 'DROP TRIGGER t76_shape_width ON core.geom';
+    WHEN 'shape_width_always' THEN
+      EXECUTE 'DROP TRIGGER t76_shape_width ON core.geom';
+      EXECUTE 'CREATE TRIGGER t76_shape_width AFTER UPDATE OF geom ON core.geom FOR EACH ROW EXECUTE FUNCTION core.trg_shape_width_geom()';
     ELSE RAISE EXCEPTION '不認得的 break：%', current_setting('t.break');
   END CASE;
 END $$;
@@ -1421,6 +1650,16 @@ CREATE TEMP TABLE t_result (no int, item text, ok boolean, detail text) ON COMMI
 -- 依密度決定出現級（0093）：舊項目照分類規則寫，整個交易先關閉（打開時的情況在第 251、256 項；2026-11-18 起 NAS 是打開的）
 UPDATE core.app_setting SET value = 0 WHERE key = 'map.density_algo';
 
+-- 測試資料用 3826 的公尺寫（好讀、好算），存進資料庫前用 pg_temp.w 換成 4326（0131），讀出來量測用 pg_temp.m 換回 3826。
+CREATE FUNCTION pg_temp.w(g geometry) RETURNS geometry LANGUAGE sql IMMUTABLE AS 'SELECT public.ST_Transform($1, 4326)';
+CREATE FUNCTION pg_temp.m(g geometry) RETURNS geometry LANGUAGE sql IMMUTABLE AS 'SELECT public.ST_Transform($1, 3826)';
+CREATE FUNCTION pg_temp.buf(g geometry, r float8, opt text DEFAULT 'quad_segs=8') RETURNS geometry LANGUAGE sql IMMUTABLE AS
+  'SELECT pg_temp.w(public.ST_Buffer(pg_temp.m($1), $2, $3))';
+CREATE FUNCTION pg_temp.buf(g geometry, r float8, q int) RETURNS geometry LANGUAGE sql IMMUTABLE AS
+  'SELECT pg_temp.w(public.ST_Buffer(pg_temp.m($1), $2, $3))';
+CREATE FUNCTION pg_temp.tr(g geometry, dx float8, dy float8) RETURNS geometry LANGUAGE sql IMMUTABLE AS
+  'SELECT pg_temp.w(public.ST_Translate(pg_temp.m($1), $2, $3))';
+
 -- 測試資料：臺中車站附近（3826）。建物一棟、坐落於它的地標兩個（便利商店、量販店；0055 起地標不再共用建物面，決策紀錄第 27 條）
 SET LOCAL fgis.source = 'test:smoke';
 DO $$
@@ -1428,20 +1667,20 @@ DECLARE
   b bigint; l bigint; d bigint; gb bigint; gl bigint; gd bigint;
 BEGIN
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_GeomFromText('POLYGON((217300 2669500,217340 2669500,217340 2669540,217300 2669540,217300 2669500))', 3826), 'tc_bld')
+  VALUES (pg_temp.w(ST_GeomFromText('POLYGON((217300 2669500,217340 2669500,217340 2669540,217300 2669540,217300 2669500))', 3826)), 'tc_bld')
   RETURNING id INTO gb;
   -- 0044 起樓層是「房屋」的分類屬性，不放 feature.attrs（第 167 項檢查建物沒有舊鍵）
   INSERT INTO core.feature (name) VALUES ('測試建物') RETURNING id INTO b;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (b, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (b, gb, 'footprint');
 
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(217310 2669510)', 3826), 'osm') RETURNING id INTO gl;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(217310 2669510)', 3826)), 'osm') RETURNING id INTO gl;
   INSERT INTO core.feature (name) VALUES ('測試便利商店') RETURNING id INTO l;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (l, 'LMK.LIFE.CONV', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (l, gl, 'anchor');
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type) VALUES (l, b, 'located_in');
 
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(217320 2669520)', 3826), 'osm') RETURNING id INTO gd;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(217320 2669520)', 3826)), 'osm') RETURNING id INTO gd;
   INSERT INTO core.feature (name) VALUES ('測試量販店') RETURNING id INTO d;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (d, 'LMK.LIFE.HYPER', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (d, gd, 'anchor');
@@ -1614,13 +1853,13 @@ DECLARE before geometry; after geometry; v0 int; v1 int; c0 bigint; c1 bigint;
 BEGIN
   SELECT rep_point, version INTO before, v0 FROM core.feature WHERE id = current_setting('t.b')::bigint;
   SELECT count(*) INTO c0 FROM core.change_log WHERE table_name = 'core.feature' AND row_key ->> 'id' = current_setting('t.b');
-  UPDATE core.geom SET geom = ST_Translate(geom, 100, 0) WHERE id = current_setting('t.gb')::bigint;
+  UPDATE core.geom SET geom = pg_temp.tr(geom, 100, 0) WHERE id = current_setting('t.gb')::bigint;
   SELECT rep_point, version INTO after, v1 FROM core.feature WHERE id = current_setting('t.b')::bigint;
   SELECT count(*) INTO c1 FROM core.change_log WHERE table_name = 'core.feature' AND row_key ->> 'id' = current_setting('t.b');
   INSERT INTO t_result VALUES (72, '改建物形狀後代表點跟著更新；圖徵版本號、異動紀錄不變',
-    after IS NOT NULL AND before IS NOT NULL AND abs(ST_X(after) - ST_X(before) - 100) < 0.001
+    after IS NOT NULL AND before IS NOT NULL AND abs(ST_X(pg_temp.m(after)) - ST_X(pg_temp.m(before)) - 100) < 0.001
     AND v1 = v0 AND c1 = c0,
-    format('x 移動 %s；版本 %s→%s；異動紀錄 %s→%s', round((ST_X(after) - ST_X(before))::numeric, 3), v0, v1, c0, c1));
+    format('x 移動 %s；版本 %s→%s；異動紀錄 %s→%s', round((ST_X(pg_temp.m(after)) - ST_X(pg_temp.m(before)))::numeric, 3), v0, v1, c0, c1));
 END $$;
 
 -- 73. 圖磚函式依比例尺篩選（以 martin_ro 執行）。測試圖徵放在臺灣海峽海面：
@@ -1650,20 +1889,20 @@ BEGIN
         + COALESCE(length(pub.tile_landmark_area(14, b14.tx, b14.ty)), 0)
         + COALESCE(length(pub.tile_building(16, c16.tx, c16.ty)), 0);
 
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(150000, 2600000), 3826), 'osm') RETURNING id INTO ga;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(150000, 2600000), 3826)), 'osm') RETURNING id INTO ga;
   INSERT INTO core.feature (name) VALUES ('測試海上便利商店') RETURNING id INTO fa;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (fa, 'LMK.LIFE.CONV', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (fa, ga, 'anchor');
 
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(150000, 2500000), 3826), 'osm') RETURNING id INTO gbb;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(150000, 2500000), 3826)), 'osm') RETURNING id INTO gbb;
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2500000), 3826), 100, 4), 'osm') RETURNING id INTO gs;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2500000), 3826), 100, 4)), 'osm') RETURNING id INTO gs;
   INSERT INTO core.feature (name) VALUES ('測試海上量販店') RETURNING id INTO fb;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (fb, 'LMK.LIFE.HYPER', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (fb, gbb, 'anchor'), (fb, gs, 'site');
 
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2550000), 3826), 20, 1), 'tc_bld') RETURNING id INTO gc;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2550000), 3826), 20, 1)), 'tc_bld') RETURNING id INTO gc;
   INSERT INTO core.feature (name) VALUES ('測試海上建物') RETURNING id INTO fc;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (fc, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (fc, gc, 'footprint');
@@ -1690,7 +1929,7 @@ END $$;
 -- 74. 代表點不可手動修改
 DO $$
 BEGIN
-  UPDATE core.feature SET rep_point = ST_SetSRID(ST_MakePoint(0, 0), 3826) WHERE id = current_setting('t.b')::bigint;
+  UPDATE core.feature SET rep_point = pg_temp.w(ST_SetSRID(ST_MakePoint(0, 0), 3826)) WHERE id = current_setting('t.b')::bigint;
   INSERT INTO t_result VALUES (74, '代表點不可手動修改', false, '沒有報錯');
 EXCEPTION WHEN raise_exception THEN
   INSERT INTO t_result VALUES (74, '代表點不可手動修改', true, SQLERRM);
@@ -1706,17 +1945,17 @@ DECLARE
   b1_16 bytea; b1_17 bytea; b2_17 bytea; p2_17 bytea;
 BEGIN
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2450000), 3826), 20, 1), 'tc_bld') RETURNING id INTO g1;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2450000), 3826), 20, 1)), 'tc_bld') RETURNING id INTO g1;
   INSERT INTO core.feature (name) VALUES ('測試標註建物') RETURNING id INTO f1;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f1, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f1, g1, 'footprint');
 
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(151000, 2450000), 3826), 20, 1), 'tc_bld') RETURNING id INTO g2;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(151000, 2450000), 3826), 20, 1)), 'tc_bld') RETURNING id INTO g2;
   INSERT INTO core.feature (name) VALUES ('測試主點古蹟建物') RETURNING id INTO f2;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f2, 'STR.BLD', true), (f2, 'LMK.PUB.HERITAGE', false);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f2, g2, 'footprint');
-  INSERT INTO core.geom (geom) VALUES (ST_SetSRID(ST_MakePoint(151000, 2450000), 3826)) RETURNING id INTO g3;
+  INSERT INTO core.geom (geom) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(151000, 2450000), 3826))) RETURNING id INTO g3;
   INSERT INTO core.feature_geom (feature_id, geom_id, role, type_code) VALUES (f2, g3, 'anchor', 'LMK.PUB.HERITAGE');   -- 0054：主點的分類是古蹟
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;    -- 被擋就在這一項 FAIL，不留給後面的測試
   SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -1759,7 +1998,7 @@ BEGIN
                                                       (SELECT ty FROM pg_temp.tile_of(150000, 2400000, 17)))), 0)
         + COALESCE(length(pub.tile_landmark_point(11, t11.tx, t11.ty)), 0);
 
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(150000, 2400000), 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(150000, 2400000), 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('測試精選便利商店') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'LMK.LIFE.CONV', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'anchor');
@@ -1791,7 +2030,7 @@ DO $$
 DECLARE g bigint; f bigint;
 BEGIN
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(151000, 2400000), 3826), 15, 'quad_segs=1'), 'tc_bld') RETURNING id INTO g;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(151000, 2400000), 3826), 15, 'quad_segs=1')), 'tc_bld') RETURNING id INTO g;
   INSERT INTO core.feature (name, status) VALUES ('冒煙已拆除的重要建物', 'demolished') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'footprint');
@@ -1819,7 +2058,7 @@ CREATE FUNCTION pg_temp.t80_dept(p_name text, x float8, y float8, p_status text 
 LANGUAGE plpgsql AS $f$
 DECLARE g bigint; f bigint;
 BEGIN
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(x, y), 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(x, y), 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature (name, status, exist_to, exist_to_prec)
   VALUES (p_name, p_status, CASE WHEN p_status <> 'active' THEN core.today_tw() END, CASE WHEN p_status <> 'active' THEN 'D' END)
   RETURNING id INTO f;
@@ -1845,7 +2084,7 @@ BEGIN
 
   -- 建物（父圖徵坐落於它）
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2350000), 3826), 40, 1), 'tc_bld') RETURNING id INTO gb;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(150000, 2350000), 3826), 40, 1)), 'tc_bld') RETURNING id INTO gb;
   INSERT INTO core.feature (name) VALUES ('測試海上百貨建物') RETURNING id INTO fb;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (fb, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (fb, gb, 'footprint');
@@ -1969,10 +2208,10 @@ BEGIN
   FOR i IN 1 .. array_length(spec, 1) LOOP
     IF spec[i][6] = 'P' THEN
       INSERT INTO core.geom (geom, method_code)
-      VALUES (ST_SetSRID(ST_MakePoint(spec[i][4]::float8, spec[i][5]::float8), 3826), 'osm') RETURNING id INTO g;
+      VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(spec[i][4]::float8, spec[i][5]::float8), 3826)), 'osm') RETURNING id INTO g;
     ELSE
       INSERT INTO core.geom (geom, method_code)
-      VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(spec[i][4]::float8, spec[i][5]::float8), 3826), 10, 'quad_segs=1'), 'tc_bld')
+      VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(spec[i][4]::float8, spec[i][5]::float8), 3826), 10, 'quad_segs=1')), 'tc_bld')
       RETURNING id INTO g;
     END IF;
     INSERT INTO core.feature (name, status) VALUES (spec[i][1], spec[i][3]) RETURNING id INTO f;
@@ -2075,7 +2314,7 @@ BEGIN
     ('LMK.LIFE.ZQMKT', 'LMK.LIFE', '冒煙市集類', 'located_in', '{}');
   FOR i IN 1 .. 3 LOOP
     INSERT INTO core.geom (geom, method_code)
-    VALUES (ST_SetSRID(ST_MakePoint(sp[i][2]::float8, sp[i][3]::float8), 3826), 'osm') RETURNING id INTO g;
+    VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(sp[i][2]::float8, sp[i][3]::float8), 3826)), 'osm') RETURNING id INTO g;
     INSERT INTO core.feature (name, status) VALUES (sp[i][1], 'active') RETURNING id INTO f;
     INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'LMK.LIFE.CONV', true);
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'anchor');
@@ -2158,7 +2397,7 @@ DECLARE g bigint; f bigint; ids bigint[] := '{}'; i int;
 BEGIN
   FOR i IN 1 .. 3 LOOP
     INSERT INTO core.geom (geom, method_code)
-    VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(218000 + i * 100, 2670000), 3826), 15, 'quad_segs=1'), 'tc_bld') RETURNING id INTO g;
+    VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(218000 + i * 100, 2670000), 3826), 15, 'quad_segs=1')), 'tc_bld') RETURNING id INTO g;
     INSERT INTO core.feature (name) VALUES (format('冒煙編輯大樓%s', i)) RETURNING id INTO f;
     INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'STR.BLD', true);
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'footprint');
@@ -2212,7 +2451,7 @@ END $f$;
 CREATE FUNCTION pg_temp.ver(p bigint) RETURNS int LANGUAGE sql STABLE AS $f$ SELECT version FROM core.feature WHERE id = p $f$;
 CREATE FUNCTION pg_temp.gver(g bigint) RETURNS int LANGUAGE sql STABLE AS $f$ SELECT version FROM core.geom WHERE id = g $f$;   -- 形狀的版本（0080 起建物也走 edit.shape）
 CREATE FUNCTION pg_temp.pt(x float8, y float8) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
-  SELECT format('ST_SetSRID(ST_MakePoint(%s, %s), 3826)', x, y)
+  SELECT format('pg_temp.w(ST_SetSRID(ST_MakePoint(%s, %s), 3826))', x, y)
 $f$;
 CREATE FUNCTION pg_temp.tid(k text) RETURNS bigint LANGUAGE sql STABLE AS $f$
   SELECT NULLIF(current_setting('t.' || k, true), '')::bigint
@@ -2335,7 +2574,7 @@ END $$;
 --     給地標加建物面（新增時就帶、之後再加）都擋（分類不允許，看得懂的訊息）；坐落於照常（建物照常在 pub.building）
 DO $$
 DECLARE x bigint; b bigint := current_setting('t.eb2')::bigint; e1 text; e2 text;
-        sq text := 'ST_Buffer(ST_SetSRID(ST_MakePoint(218200, 2670000), 3826), 10, 1)';
+        sq text := 'pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(218200, 2670000), 3826), 10, 1))';
 BEGIN
   PERFORM pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role)
     VALUES ('冒煙編輯量販面', 'LMK.LIFE.HYPER', %s, 'footprint')$q$, sq));
@@ -2387,7 +2626,7 @@ BEGIN
   END IF;
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type) VALUES (a, m, 'grouped_in');
   e2 := pg_temp.app(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'footprint', %s)$q$,
-    a, pg_temp.ver(a), 'ST_Buffer(ST_SetSRID(ST_MakePoint(218102, 2670002), 3826), 5, 1)'));
+    a, pg_temp.ver(a), 'pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(218102, 2670002), 3826), 5, 1))'));
   o := edit.options();
   has_col := EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'edit' AND table_name = 'feature' AND column_name = 'part_of_id');
   SELECT state INTO st FROM core.feature_type WHERE code = 'LMK.PART';
@@ -2409,13 +2648,13 @@ BEGIN
   WHERE key = 'edit.geom_moved_m';
   SELECT geom_id INTO g FROM core.feature_geom WHERE feature_id = b AND role = 'footprint';
   v := pg_temp.gver(g);
-  SELECT ST_XMin(geom) INTO x0 FROM core.geom WHERE id = g;
+  SELECT ST_XMin(pg_temp.m(geom)) INTO x0 FROM core.geom WHERE id = g;
   SELECT rep_point INTO p0 FROM core.feature WHERE id = m;
-  e1 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(ST_AsGeoJSON(ST_Transform(geom, 4326), 9)), 4326), 3826), base_version = %s WHERE id = %s AND feature_id = %s$q$, v, g, b));
+  e1 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_SetSRID(ST_GeomFromGeoJSON(ST_AsGeoJSON(geom, 9)), 4326), base_version = %s WHERE id = %s AND feature_id = %s$q$, v, g, b));
   v2 := pg_temp.gver(g);
-  e2 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Translate(geom, 0.5, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, v2, g, b));
-  SELECT ST_XMin(geom) - x0 INTO dx_b FROM core.geom WHERE id = g;
-  SELECT ST_Distance(rep_point, p0) INTO dl FROM core.feature WHERE id = m;
+  e2 := pg_temp.app(format($q$UPDATE edit.shape SET geom = pg_temp.tr(geom, 0.5, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, v2, g, b));
+  SELECT ST_XMin(pg_temp.m(geom)) - x0 INTO dx_b FROM core.geom WHERE id = g;
+  SELECT ST_Distance(pg_temp.m(rep_point), pg_temp.m(p0)) INTO dl FROM core.feature WHERE id = m;
   INSERT INTO t_result VALUES (101, '編輯：形狀往返誤差不算修改；移動後建物移動、坐落於它的地標點不動',
     COALESCE(e1 IS NULL AND e2 IS NULL AND v2 = v AND pg_temp.gver(g) = v + 1
     AND abs(dx_b - 0.5) < 0.0001 AND dl < 0.0001, false),
@@ -2662,7 +2901,7 @@ END $$;
 DO $$
 DECLARE b bigint; g bigint; v int; v2 int; e1 text; e2 text;
 BEGIN
-  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙編輯參數大樓', 'STR.BLD', 'footprint', ST_Buffer(%s, 10, 'quad_segs=1'))$q$,
+  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙編輯參數大樓', 'STR.BLD', 'footprint', pg_temp.buf(%s, 10, 'quad_segs=1'))$q$,
     pg_temp.pt(218900, 2670300)));
   IF b IS NULL THEN
     INSERT INTO t_result VALUES (121, '參數：形狀變動判定', false, '新增失敗：' || current_setting('t.err'));
@@ -2672,9 +2911,9 @@ BEGIN
   UPDATE core.app_setting SET value = 0.01, min_value = LEAST(min_value, 0.01), max_value = GREATEST(max_value, 0.01)
   WHERE key = 'edit.geom_moved_m';
   v := pg_temp.gver(g);
-  e1 := pg_temp.app(format('UPDATE edit.shape SET geom = ST_Translate(geom, 0.005, 0), base_version = %s WHERE id = %s AND feature_id = %s', v, g, b));
+  e1 := pg_temp.app(format('UPDATE edit.shape SET geom = pg_temp.tr(geom, 0.005, 0), base_version = %s WHERE id = %s AND feature_id = %s', v, g, b));
   v2 := pg_temp.gver(g);
-  e2 := pg_temp.app(format('UPDATE edit.shape SET geom = ST_Translate(geom, 0.02, 0), base_version = %s WHERE id = %s AND feature_id = %s', v2, g, b));
+  e2 := pg_temp.app(format('UPDATE edit.shape SET geom = pg_temp.tr(geom, 0.02, 0), base_version = %s WHERE id = %s AND feature_id = %s', v2, g, b));
   INSERT INTO t_result VALUES (121, '參數：形狀變動判定讀 edit.geom_moved_m（1 cm：移 5 mm 不算、移 2 cm 算）',
     COALESCE(e1 IS NULL AND e2 IS NULL AND v2 = v AND pg_temp.gver(g) = v + 1, false),
     format('移 5 mm：%s 版本 %s→%s／移 2 cm：%s 版本→%s', COALESCE(e1, 'OK'), v, v2, COALESCE(e2, 'OK'), pg_temp.gver(g)));
@@ -3022,7 +3261,7 @@ BEGIN
   SELECT state INTO st FROM core.feature_type WHERE code = 'LMK.LIFE.ZQMERGEB';
   BEGIN
     INSERT INTO core.geom (geom, method_code)
-    VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(217700, 2669900), 3826), 30, 'quad_segs=1'), 'osm') RETURNING id INTO gs;
+    VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(217700, 2669900), 3826), 30, 'quad_segs=1')), 'osm') RETURNING id INTO gs;
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (s10, gs, 'site');
     e_geom := pg_temp.app(format($q$SELECT admin.move_features('LMK.LIFE.HYPER', 'LMK.ZQNOSITE', ARRAY[%s::bigint])$q$, s10), 'smoke.admin');
     SELECT count(*) INTO cnt FROM core.feature_class WHERE feature_id = s10 AND type_code = 'LMK.LIFE.HYPER' AND is_primary;
@@ -3238,7 +3477,7 @@ DO $$
 DECLARE g bigint; f bigint; n1 int; n2 int; sk text; mz int; lz int; z13 int; z12 int; px float8; py float8;
 BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(151000 2450100,151250 2450100)', 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(151000 2450100,151250 2450100)', 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('測試-Claude-道路') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'TRN.9420600', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'centerline');
@@ -3294,7 +3533,7 @@ END $$;
 DO $$
 DECLARE b bigint; c1 text; h1 text; a1 boolean; c2 text; h2 text; e_bad text;
 BEGIN
-  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙房屋型態', 'STR.BLD.HIGHRISE', 'footprint', ST_Buffer(%s, 8, 'quad_segs=1'))$q$,
+  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙房屋型態', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.buf(%s, 8, 'quad_segs=1'))$q$,
     pg_temp.pt(218950, 2670350)));
   IF b IS NULL THEN
     INSERT INTO t_result VALUES (147, '房屋型態是分類', false, '新增失敗：' || current_setting('t.err'));
@@ -3383,7 +3622,7 @@ END $$;
 DO $$
 DECLARE b bigint; in0 boolean; in1 boolean; e_map text; e_state text;
 BEGIN
-  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙房屋細類', 'STR.BLD.HIGHRISE', 'footprint', ST_Buffer(%s, 8, 'quad_segs=1'))$q$,
+  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙房屋細類', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.buf(%s, 8, 'quad_segs=1'))$q$,
     pg_temp.pt(218990, 2670390)));
   IF b IS NULL THEN
     INSERT INTO t_result VALUES (150, '房屋細類的保護', false, '新增失敗：' || current_setting('t.err'));
@@ -3463,8 +3702,8 @@ DO $$
 DECLARE g1 bigint; g2 bigint; f1 bigint; f2 bigint; z1 int; z2 int;
 BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(217200 2669480,217450 2669480)', 3826), 'osm') RETURNING id INTO g1;
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(217325 2669380,217325 2669580)', 3826), 'osm') RETURNING id INTO g2;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(217200 2669480,217450 2669480)', 3826)), 'osm') RETURNING id INTO g1;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(217325 2669380,217325 2669580)', 3826)), 'osm') RETURNING id INTO g2;
   INSERT INTO core.feature (name) VALUES ('測試-Claude-平面道路') RETURNING id INTO f1;
   INSERT INTO core.feature (name, attrs) VALUES ('測試-Claude-高架道路', '{"level": "elevated"}') RETURNING id INTO f2;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f1, 'TRN.9420600', true), (f2, 'TRN.9420600', true);
@@ -3485,7 +3724,7 @@ DO $$
 DECLARE g bigint; f bigint; px float8; py float8; z13 int; z16 int;
 BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(151000 2450400,151250 2450400)', 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(151000 2450400,151250 2450400)', 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('測試-Claude-圖磚路徑') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'TRN.9420600', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'centerline');
@@ -3511,8 +3750,8 @@ DO $$
 DECLARE g1 bigint; g2 bigint; f1 bigint; f2 bigint; r1 record; r2 record;
 BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(151000 2450700,151400 2450700)', 3826), 'osm') RETURNING id INTO g1;
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(151000 2450800,151300 2451000)', 3826), 'osm') RETURNING id INTO g2;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(151000 2450700,151400 2450700)', 3826)), 'osm') RETURNING id INTO g1;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(151000 2450800,151300 2451000)', 3826)), 'osm') RETURNING id INTO g2;
   INSERT INTO core.feature (name) VALUES ('冒煙搜尋測試路') RETURNING id INTO f1;
   INSERT INTO core.feature (name) VALUES ('冒煙搜尋測試溪') RETURNING id INTO f2;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f1, 'TRN.9420600', true), (f2, 'WTR.9510100', true);
@@ -3538,8 +3777,8 @@ DO $$
 DECLARE ga bigint; gb bigint; sa bigint; sb bigint; rt bigint; n_seg int; n_rt int; n_real int; kinds text;
 BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(151000 2451500,151500 2451500)', 3826), 'osm') RETURNING id INTO ga;
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('LINESTRING(151500 2451500,154000 2451500)', 3826), 'osm') RETURNING id INTO gb;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(151000 2451500,151500 2451500)', 3826)), 'osm') RETURNING id INTO ga;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(151500 2451500,154000 2451500)', 3826)), 'osm') RETURNING id INTO gb;
   INSERT INTO core.feature (name) VALUES ('冒煙高速公路(國99)') RETURNING id INTO sa;
   INSERT INTO core.feature (name) VALUES ('冒煙高速公路(國99)') RETURNING id INTO sb;
   INSERT INTO core.feature (name, no_geom) VALUES ('冒煙國道99號', true) RETURNING id INTO rt;
@@ -3587,8 +3826,8 @@ BEGIN
   PERFORM admin.add_attr_def('LMK.ZQATTR', 'zq_note', '冒煙備註', 'text', NULL, false, NULL, NULL, NULL, 20, NULL);
   PERFORM admin.add_attr_def('LMK.ZQATTR.A', 'zq_seat', '冒煙座位', 'integer', NULL, false, NULL, 0, NULL, NULL, NULL);
   PERFORM admin.add_attr_def('LMK.ZQATTR.B', 'zq_seat', '冒煙座位', 'integer', NULL, false, NULL, 0, NULL, NULL, NULL);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(151000 2452500)', 3826), 'manual_digitize') RETURNING id INTO g1;
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(151100 2452500)', 3826), 'manual_digitize') RETURNING id INTO g2;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(151000 2452500)', 3826)), 'manual_digitize') RETURNING id INTO g1;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(151100 2452500)', 3826)), 'manual_digitize') RETURNING id INTO g2;
   INSERT INTO core.feature (name) VALUES ('冒煙屬性測試一') RETURNING id INTO f1;
   INSERT INTO core.feature (name, status) VALUES ('冒煙屬性測試二', 'inactive') RETURNING id INTO f2;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f1, 'LMK.ZQATTR.A', true), (f2, 'LMK.ZQATTR.A', true);
@@ -3825,7 +4064,7 @@ BEGIN
     INSERT INTO t_result VALUES (166, '建物的結構、地上樓層是分類屬性', NULL, '0044 還沒套用');
     RETURN;
   END IF;
-  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙屬性大樓', 'STR.BLD', 'footprint', ST_Buffer(%s, 8, 'quad_segs=1'))$q$,
+  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙屬性大樓', 'STR.BLD', 'footprint', pg_temp.buf(%s, 8, 'quad_segs=1'))$q$,
          pg_temp.pt(151300, 2452500)));
   IF b IS NULL THEN RAISE EXCEPTION '新增失敗：%', current_setting('t.err'); END IF;
   PERFORM set_config('fgis.user', 'smoke.editor', true);   -- 0080 起只經後端的屬性 API 寫（一定帶操作者）
@@ -3875,7 +4114,7 @@ BEGIN
   RETURN true;
 END $f$;
 CREATE FUNCTION pg_temp.box(x float8, y float8, r float8) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
-  SELECT format('ST_Buffer(ST_SetSRID(ST_MakePoint(%s, %s), 3826), %s, 1)', x, y, r)
+  SELECT format('pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(%s, %s), 3826), %s, 1))', x, y, r)
 $f$;
 CREATE FUNCTION pg_temp.site_of(p bigint) RETURNS bigint LANGUAGE sql STABLE AS $f$
   SELECT geom_id FROM core.feature_geom WHERE feature_id = p AND role = 'site'
@@ -3925,7 +4164,7 @@ DECLARE s1 bigint := pg_temp.tid('es1'); s3 bigint; ga bigint; gs bigint; v1 int
 BEGIN
   IF NOT pg_temp.has_0046(170, '編輯：改區塊形狀') OR NOT pg_temp.need(170, '編輯：改區塊形狀', 'es1') THEN RETURN; END IF;
   -- 另一個地標共用 s1 的區塊面（匯入資料有 5 個這樣的面）
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(218520, 2670520), 3826), 'osm') RETURNING id INTO ga;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(218520, 2670520), 3826)), 'osm') RETURNING id INTO ga;
   INSERT INTO core.feature (name) VALUES ('冒煙共用區塊') RETURNING id INTO s3;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (s3, 'LMK.EDU.SCHOOL', true);
   gs := pg_temp.site_of(s1);
@@ -3933,10 +4172,10 @@ BEGIN
   v1 := pg_temp.ver(s1);
   v3 := pg_temp.ver(s3);
   gv := pg_temp.gver(gs);
-  e1 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Translate(geom, 5, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, gv, gs, s1));
-  moved := abs(ST_XMin(ST_Envelope((SELECT geom FROM core.geom WHERE id = pg_temp.site_of(s3)))) - (218500 - 60 + 5)) < 0.01;
+  e1 := pg_temp.app(format($q$UPDATE edit.shape SET geom = pg_temp.tr(geom, 5, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, gv, gs, s1));
+  moved := abs(ST_XMin(pg_temp.m((SELECT geom FROM core.geom WHERE id = pg_temp.site_of(s3)))) - (218500 - 60 + 5)) < 0.01;
   -- 舊的形狀版本號
-  e2 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Translate(geom, 5, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, gv, gs, s1));
+  e2 := pg_temp.app(format($q$UPDATE edit.shape SET geom = pg_temp.tr(geom, 5, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, gv, gs, s1));
   INSERT INTO t_result VALUES (170, '編輯：改區塊形狀，共用的地標看到同一個形狀、形狀版本 +1（地標版本不動）；舊的形狀版本號要擋',
     COALESCE(e1 IS NULL AND moved AND pg_temp.gver(gs) = gv + 1 AND pg_temp.ver(s1) = v1 AND pg_temp.ver(s3) = v3
              AND e2 LIKE '%已被其他人修改%', false),
@@ -3951,7 +4190,7 @@ BEGIN
   IF NOT pg_temp.has_0046(171, '編輯：區塊形狀的檢查') OR NOT pg_temp.need(171, '編輯：區塊形狀的檢查', 'es1') THEN RETURN; END IF;
   gs := pg_temp.site_of(s1);
   e_bad := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s,
-    geom = ST_SetSRID('POLYGON((218400 2670400, 218600 2670600, 218600 2670400, 218400 2670600, 218400 2670400))'::geometry, 3826)
+    geom = pg_temp.w(ST_SetSRID('POLYGON((218400 2670400, 218600 2670600, 218600 2670400, 218400 2670600, 218400 2670400))'::geometry, 3826))
     WHERE id = %s AND feature_id = %s$q$, pg_temp.gver(gs), gs, s1));
   e_pt := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s, geom = %s WHERE id = %s AND feature_id = %s$q$,
     pg_temp.gver(gs), pg_temp.pt(218500, 2670500), gs, s1));
@@ -4076,7 +4315,7 @@ CREATE FUNCTION pg_temp.wnew(nm text, tc text, r text, g text, cols text DEFAULT
   SELECT pg_temp.app_ins(format('INSERT INTO edit.feature (name, type_code, new_role, new_geom%s) VALUES (%L, %L, %L, %s%s)', cols, nm, tc, r, g, vals))
 $f$;
 CREATE FUNCTION pg_temp.mls(x float8, y float8) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
-  SELECT format('ST_GeomFromText(''MULTILINESTRING((%s %s, %s %s), (%s %s, %s %s))'', 3826)', x, y, x + 100, y, x + 100, y, x + 200, y + 50)
+  SELECT format('pg_temp.w(ST_GeomFromText(''MULTILINESTRING((%s %s, %s %s), (%s %s, %s %s))'', 3826))', x, y, x + 100, y, x + 100, y, x + 200, y + 50)
 $f$;
 CREATE FUNCTION pg_temp.wgeom(p bigint, r text) RETURNS bigint LANGUAGE sql STABLE AS $f$
   SELECT geom_id FROM core.feature_geom WHERE feature_id = p AND role = r ORDER BY geom_id LIMIT 1
@@ -4118,9 +4357,9 @@ BEGIN
   g := pg_temp.wgeom(w1, 'centerline');
   v := pg_temp.gver(g);
   fv := pg_temp.ver(w1);
-  e1 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Translate(geom, 3, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, v, g, w1), 'smoke.other');
-  moved := abs(ST_XMin((SELECT geom FROM core.geom WHERE id = g)) - 219003) < 0.001;
-  e2 := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Translate(geom, 3, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, v, g, w1));
+  e1 := pg_temp.app(format($q$UPDATE edit.shape SET geom = pg_temp.tr(geom, 3, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, v, g, w1), 'smoke.other');
+  moved := abs(ST_XMin(pg_temp.m((SELECT geom FROM core.geom WHERE id = g))) - 219003) < 0.001;
+  e2 := pg_temp.app(format($q$UPDATE edit.shape SET geom = pg_temp.tr(geom, 3, 0), base_version = %s WHERE id = %s AND feature_id = %s$q$, v, g, w1));
   INSERT INTO t_result VALUES (177, '編輯：改水系線（形狀版本 +1、圖徵版本不變、最後修改者換人；舊版本號擋下）',
     e1 IS NULL AND moved AND pg_temp.gver(g) = v + 1 AND pg_temp.ver(w1) = fv
     AND (SELECT updated_by FROM core.feature WHERE id = w1) = 'smoke.other' AND COALESCE(e2, '') LIKE '%已被其他人修改%',
@@ -4138,7 +4377,7 @@ BEGIN
   ga := pg_temp.wgeom(w2, 'surface');
   gl := pg_temp.wgeom(w1, 'centerline');
   e_bad := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s,
-    geom = ST_SetSRID('POLYGON((218900 2671200, 219100 2671400, 219100 2671200, 218900 2671400, 218900 2671200))'::geometry, 3826)
+    geom = pg_temp.w(ST_SetSRID('POLYGON((218900 2671200, 219100 2671400, 219100 2671200, 218900 2671400, 218900 2671200))'::geometry, 3826))
     WHERE id = %s AND feature_id = %s$q$, pg_temp.gver(ga), ga, w2));
   e_pt := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s, geom = %s WHERE id = %s AND feature_id = %s$q$, pg_temp.gver(gl), pg_temp.pt(219000, 2671000), gl, w1));
   e_del := pg_temp.app(format('DELETE FROM edit.shape WHERE id = %s AND feature_id = %s', gl, w1));
@@ -4208,9 +4447,9 @@ BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
   INSERT INTO core.feature (name) VALUES ('測試-Claude-切中心線') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'WTR.9510100', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_Multi(ST_GeomFromText(line, 3826)), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_Multi(ST_GeomFromText(line, 3826))), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'centerline');
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_Multi(ST_GeomFromText(area, 3826)), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_Multi(ST_GeomFromText(area, 3826))), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'surface');
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;
   SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -4232,7 +4471,7 @@ BEGIN
   wc := pg_temp.mkwater('LINESTRING(159300 2455000, 159400 2455000)',
                         'POLYGON((159300 2455100, 159310 2455100, 159310 2455110, 159300 2455110, 159300 2455100))');
   UPDATE core.feature SET name = '冒煙Merge乙' WHERE id = wb;
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(159150 2455110)', 3826), 'osm') RETURNING id INTO pb;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(159150 2455110)', 3826)), 'osm') RETURNING id INTO pb;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (wb, pb, 'anchor');
   INSERT INTO core.external_id (scheme, external_id, source_code, feature_id) VALUES ('FGIS_TRNWTR', 'smoke|merge-b', 'H03', wb);
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type) VALUES (wc, wb, 'grouped_in');
@@ -4241,17 +4480,17 @@ BEGIN
   SELECT count(*) INTO n_rec FROM core.merge_record;
   INSERT INTO core.type_role_rule (type_code, role, max_n, note) VALUES ('WTR.9510100', 'surface', 1, '冒煙測試第 181 項：沒有空位時聯集');
   -- 乙底下還有 Group 子圖徵（丙）：擋下
-  e_grp := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_grp := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
            wa, ga, pg_temp.gver(ga), wb, gb, pg_temp.gver(gb), 'MULTILINESTRING((159000 2455000, 159100 2455000, 159200 2455000))', pg_temp.ver(wa), pg_temp.ver(wb)));
   UPDATE core.feature_relation SET valid_to = core.today_tw() WHERE from_feature = wc AND to_feature = wb AND rel_type = 'grouped_in';
-  e_m := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_m := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
          wa, ga, pg_temp.gver(ga), wb, gb, pg_temp.gver(gb), 'MULTILINESTRING((159000 2455000, 159100 2455000, 159200 2455000))', pg_temp.ver(wa), pg_temp.ver(wb)));
   DELETE FROM core.type_role_rule WHERE type_code = 'WTR.9510100' AND role = 'surface';
   ok := e_m IS NULL
     AND (SELECT status FROM core.feature WHERE id = wb) = 'merged'
     AND NOT EXISTS (SELECT 1 FROM core.feature_geom WHERE feature_id = wb)
     AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = wa AND role = 'surface') = 1
-    AND (SELECT ST_NumGeometries(geom) = 1 AND abs(ST_Area(geom) - 4000) < 0.01 FROM core.geom WHERE id = sa)
+    AND (SELECT ST_NumGeometries(geom) = 1 AND abs(ST_Area(pg_temp.m(geom)) - 4000) < 0.01 FROM core.geom WHERE id = sa)
     AND EXISTS (SELECT 1 FROM core.geom_dissolved WHERE geom_id = sa AND from_geom_id = sb AND from_feature_id = wb AND abs(area_m2 - 2000) < 0.01)
     AND EXISTS (SELECT 1 FROM core.feature_geom WHERE feature_id = wa AND geom_id = pb AND role = 'anchor')   -- 保留那筆沒有主點：搬過去
     AND EXISTS (SELECT 1 FROM core.feature_relation WHERE from_feature = wb AND to_feature = wa AND rel_type = 'merged_into' AND valid_to IS NULL)
@@ -4261,7 +4500,7 @@ BEGIN
   INSERT INTO t_result VALUES (181, '接合不同筆＝Merge：面聯集進保留那筆、後選那筆已合併並記合併至、名稱與識別碼不帶過來、不寫合併紀錄；有 Group 子圖徵擋',
     COALESCE(ok AND e_grp LIKE '%Group 的子圖徵%', false),
     format('Merge：%s；面 %s 塊、%s m²；有子圖徵：%s', COALESCE('失敗：' || e_m, CASE WHEN ok THEN '成功' ELSE '結果不符' END),
-           (SELECT ST_NumGeometries(geom) FROM core.geom WHERE id = sa), (SELECT round(ST_Area(geom)::numeric, 1) FROM core.geom WHERE id = sa),
+           (SELECT ST_NumGeometries(geom) FROM core.geom WHERE id = sa), (SELECT round(ST_Area(pg_temp.m(geom))::numeric, 1) FROM core.geom WHERE id = sa),
            COALESCE(NULLIF(e_grp, ''), '沒擋')));
 EXCEPTION WHEN OTHERS THEN
   INSERT INTO t_result VALUES (181, '接合不同筆＝Merge', false, SQLERRM);
@@ -4634,11 +4873,11 @@ BEGIN
   -- 每個圖徵：面裡那條（不是單線，約 100 m）＋面外那條（單線，約 200 m、兩段）；每一段的方向與原本相同
   SELECT bool_and(ok), string_agg(t, '；') INTO ok_e, d FROM (
     SELECT (count(*) = 2
-            AND count(*) FILTER (WHERE NOT fg.as_shape AND abs(ST_Length(g.geom) - 100) < 0.01) = 1
-            AND count(*) FILTER (WHERE fg.as_shape AND abs(ST_Length(g.geom) - 200) < 0.01 AND ST_NumGeometries(g.geom) = 2) = 1
+            AND count(*) FILTER (WHERE NOT fg.as_shape AND abs(ST_Length(pg_temp.m(g.geom)) - 100) < 0.01) = 1
+            AND count(*) FILTER (WHERE fg.as_shape AND abs(ST_Length(pg_temp.m(g.geom)) - 200) < 0.01 AND ST_NumGeometries(g.geom) = 2) = 1
             AND bool_and(NOT EXISTS (SELECT 1 FROM ST_Dump(g.geom) p
                                      WHERE ST_X(ST_StartPoint(p.geom)) >= ST_X(ST_EndPoint(p.geom))))) AS ok,
-           format('西→東：%s 條（%s）', count(*), string_agg(round(ST_Length(g.geom)::numeric, 1) || CASE WHEN fg.as_shape THEN ' 單線' ELSE '' END, '、')) AS t
+           format('西→東：%s 條（%s）', count(*), string_agg(round(ST_Length(pg_temp.m(g.geom))::numeric, 1) || CASE WHEN fg.as_shape THEN ' 單線' ELSE '' END, '、')) AS t
     FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = fe AND fg.role = 'centerline'
   ) x;
   SELECT bool_and(ok), string_agg(t, '；') INTO ok_w, d2 FROM (
@@ -4682,7 +4921,7 @@ BEGIN
   INSERT INTO core.feature (name) VALUES ('測試-Claude-池塘') RETURNING id INTO fp;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (fp, 'WTR.9520200', true);
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Multi(ST_GeomFromText('POLYGON((153500 2451000, 153520 2451000, 153520 2451020, 153500 2451020, 153500 2451000))', 3826)), 'osm')
+  VALUES (pg_temp.w(ST_Multi(ST_GeomFromText('POLYGON((153500 2451000, 153520 2451000, 153520 2451020, 153500 2451020, 153500 2451000))', 3826))), 'osm')
   RETURNING id INTO gp;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (fp, gp, 'surface');
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;
@@ -4696,8 +4935,8 @@ BEGIN
   UPDATE core.app_setting SET value = 2 WHERE key = 'map.surface_min_px';
   SELECT min_zoom INTO z2 FROM pub.water_area WHERE id = f AND geom_id = gs;
   UPDATE core.app_setting SET value = 4 WHERE key = 'map.surface_min_px';
-  UPDATE core.geom SET geom = ST_Multi(ST_GeomFromText(
-    'POLYGON((153000 2450970, 153300 2450970, 153300 2451030, 153000 2451030, 153000 2450970))', 3826)) WHERE id = gs;
+  UPDATE core.geom SET geom = pg_temp.w(ST_Multi(ST_GeomFromText(
+    'POLYGON((153000 2450970, 153300 2450970, 153300 2451030, 153000 2451030, 153000 2450970))', 3826))) WHERE id = gs;
   SELECT width_m INTO w3 FROM core.feature_shape_width WHERE feature_id = f;
   SELECT min_zoom INTO z3 FROM pub.water_area WHERE id = f AND geom_id = gs;
   INSERT INTO t_result VALUES (193, '面要夠寬才換成面：依寬度與系統參數算、分類的出現級是下限、改參數與形狀跟著變、只有面的不受影響',
@@ -4801,8 +5040,8 @@ BEGIN
   logged := EXISTS (SELECT 1 FROM core.change_log c
                     WHERE c.table_name = 'core.feature' AND c.row_key = jsonb_build_object('id', f) AND c.source = 'manual');
   e_bad := pg_temp.app(format('UPDATE edit.feature SET shape_zoom = 9, base_version = %s WHERE id = %s', pg_temp.ver(f), f));
-  UPDATE core.geom SET geom = ST_Multi(ST_GeomFromText(
-    'POLYGON((155000 2450970, 155300 2450970, 155300 2451030, 155000 2451030, 155000 2450970))', 3826)) WHERE id = gs;
+  UPDATE core.geom SET geom = pg_temp.w(ST_Multi(ST_GeomFromText(
+    'POLYGON((155000 2450970, 155300 2450970, 155300 2451030, 155000 2451030, 155000 2450970))', 3826))) WHERE id = gs;
   SELECT shape_zoom_auto INTO a1 FROM edit.feature WHERE id = f;
   SELECT min_zoom INTO z_kept FROM pub.water_area WHERE id = f AND geom_id = gs;
   e_null := pg_temp.app(format('UPDATE edit.feature SET shape_zoom = NULL, base_version = %s WHERE id = %s', pg_temp.ver(f), f));
@@ -4821,7 +5060,7 @@ END $$;
 CREATE FUNCTION pg_temp.addline(f bigint, wkt text, single boolean DEFAULT false) RETURNS bigint LANGUAGE plpgsql AS $f$
 DECLARE g bigint;
 BEGIN
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_Multi(ST_GeomFromText(wkt, 3826)), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_Multi(ST_GeomFromText(wkt, 3826))), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role, as_shape) VALUES (f, g, 'centerline', single);
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;
   SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -4845,7 +5084,7 @@ BEGIN
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type) VALUES (f, p, 'grouped_in');
   -- 換成 3 段的線、標單線
   SELECT fg.geom_id INTO g FROM core.feature_geom fg WHERE fg.feature_id = f AND fg.role = 'centerline';
-  UPDATE core.geom SET geom = ST_GeomFromText('MULTILINESTRING((156000 2452000, 156100 2452000), (156100 2452000, 156200 2452000), (156000 2452100, 156050 2452100))', 3826)
+  UPDATE core.geom SET geom = pg_temp.w(ST_GeomFromText('MULTILINESTRING((156000 2452000, 156100 2452000), (156100 2452000, 156200 2452000), (156000 2452100, 156050 2452100))', 3826))
   WHERE id = g;
   UPDATE core.feature_geom SET as_shape = true WHERE feature_id = f AND geom_id = g;
   v := pg_temp.gver(g);
@@ -4853,15 +5092,15 @@ BEGIN
   keep := 'MULTILINESTRING((156000 2452000, 156050 2452000), (156000 2452100, 156050 2452100))';
   take := 'MULTILINESTRING((156050 2452000, 156100 2452000), (156100 2452000, 156200 2452000))';
   -- 多拿一段：拿的與留的重複了第 3 段 → 長度對不上
-  e_dup := pg_temp.app(format($q$SELECT edit.shape_cut(%s, %s, %s, ST_GeomFromText(%L, 3826), ST_GeomFromText(%L, 3826))$q$,
+  e_dup := pg_temp.app(format($q$SELECT edit.shape_cut(%s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), pg_temp.w(ST_GeomFromText(%L, 3826)))$q$,
            f, g, v, keep, 'MULTILINESTRING((156050 2452000, 156100 2452000), (156100 2452000, 156200 2452000), (156000 2452100, 156050 2452100))'));
-  e_ok := pg_temp.app(format($q$SELECT edit.shape_cut(%s, %s, %s, ST_GeomFromText(%L, 3826), ST_GeomFromText(%L, 3826))$q$, f, g, v, keep, take));
+  e_ok := pg_temp.app(format($q$SELECT edit.shape_cut(%s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), pg_temp.w(ST_GeomFromText(%L, 3826)))$q$, f, g, v, keep, take));
   SELECT from_feature INTO nf FROM core.feature_relation WHERE to_feature = f AND rel_type = 'split_from' AND valid_to IS NULL;
   ng := pg_temp.wgeom(nf, 'centerline');
-  e_old := pg_temp.app(format($q$SELECT edit.shape_cut(%s, %s, %s, ST_GeomFromText(%L, 3826), ST_GeomFromText(%L, 3826))$q$, f, g, v, keep, take));
+  e_old := pg_temp.app(format($q$SELECT edit.shape_cut(%s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), pg_temp.w(ST_GeomFromText(%L, 3826)))$q$, f, g, v, keep, take));
   ok := e_ok IS NULL AND nf IS NOT NULL AND ng IS NOT NULL
-    AND ST_Equals((SELECT geom FROM core.geom WHERE id = g), ST_GeomFromText(keep, 3826))
-    AND ST_Equals((SELECT geom FROM core.geom WHERE id = ng), ST_GeomFromText(take, 3826))
+    AND ST_Equals((SELECT geom FROM core.geom WHERE id = g), pg_temp.w(ST_GeomFromText(keep, 3826)))
+    AND ST_Equals((SELECT geom FROM core.geom WHERE id = ng), pg_temp.w(ST_GeomFromText(take, 3826)))
     AND (SELECT as_shape FROM core.feature_geom WHERE feature_id = nf AND geom_id = ng)
     AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = f AND role = 'centerline') = 1
     AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = f AND role = 'surface') = 1
@@ -4895,16 +5134,16 @@ BEGIN
   gb := pg_temp.addline(f, 'LINESTRING(157200 2453000, 157100 2453000.005)', true);
   gc := pg_temp.wgeom(f2, 'centerline');
   joined := 'MULTILINESTRING((157000 2453000, 157100 2453000, 157200 2453000))';
-  e_far := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_far := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
            f, ga, pg_temp.gver(ga), f2, gc, pg_temp.gver(gc), 'MULTILINESTRING((157000 2453000, 157100 2453000), (157150 2453050, 157250 2453050))',
            pg_temp.ver(f), pg_temp.ver(f2)));
-  e_parts := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_parts := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
              f, ga, pg_temp.gver(ga), f, gb, pg_temp.gver(gb), 'MULTILINESTRING((157000 2453000, 157100 2453000), (157100 2453000, 157200 2453000))',
              pg_temp.ver(f), pg_temp.ver(f)));
-  e_ok := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_ok := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
           f, ga, pg_temp.gver(ga), f, gb, pg_temp.gver(gb), joined, pg_temp.ver(f), pg_temp.ver(f)));
   ok := e_ok IS NULL
-    AND ST_Equals((SELECT geom FROM core.geom WHERE id = ga), ST_GeomFromText(joined, 3826))
+    AND ST_Equals((SELECT geom FROM core.geom WHERE id = ga), pg_temp.w(ST_GeomFromText(joined, 3826)))
     AND NOT EXISTS (SELECT 1 FROM core.feature_geom WHERE geom_id = gb)
     AND EXISTS (SELECT 1 FROM core.geom WHERE id = gb)
     AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = f AND role = 'centerline') = 1;
@@ -4930,9 +5169,9 @@ BEGIN
   va := pg_temp.ver(wa);
   vb := pg_temp.ver(wb);
   UPDATE core.feature SET name = '冒煙Merge改過', version = version + 1 WHERE id = wb;   -- 有人在編輯頁讀到之後改過乙
-  e_old := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_old := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
            wa, ga, pg_temp.gver(ga), wb, gb, pg_temp.gver(gb), 'MULTILINESTRING((158000 2454000, 158100 2454000, 158200 2454000))', va, vb));
-  e_j := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_j := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
          wa, ga, pg_temp.gver(ga), wb, gb, pg_temp.gver(gb), 'MULTILINESTRING((158000 2454000, 158100 2454000, 158200 2454000))', va, pg_temp.ver(wb)));
   INSERT INTO t_result VALUES (199, '接合不同筆的線：後選那筆的版本號舊的擋；成功後後選那筆已合併、線連結拿掉、保留那筆版本號 +1',
     COALESCE(e_old LIKE '%已被其他人修改%' AND e_j IS NULL AND (SELECT status FROM core.feature WHERE id = wb) = 'merged'
@@ -4962,11 +5201,11 @@ DO $$
 DECLARE gf bigint; ga bigint; f bigint; e_fk text; e_role text; e_ok text; e_del text;
 BEGIN
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(161300, 2455000), 3826), 15, 1), 'tc_bld') RETURNING id INTO gf;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(161300, 2455000), 3826), 15, 1)), 'tc_bld') RETURNING id INTO gf;
   INSERT INTO core.feature (name) VALUES ('冒煙幾何分類建物') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, gf, 'footprint');
-  INSERT INTO core.geom (geom) VALUES (ST_SetSRID(ST_MakePoint(161300, 2455000), 3826)) RETURNING id INTO ga;
+  INSERT INTO core.geom (geom) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(161300, 2455000), 3826))) RETURNING id INTO ga;
   BEGIN
     INSERT INTO core.feature_geom (feature_id, geom_id, role, type_code) VALUES (f, ga, 'anchor', 'LMK.PUB.HERITAGE');
   EXCEPTION WHEN foreign_key_violation THEN e_fk := SQLERRM; END;
@@ -5010,8 +5249,8 @@ BEGIN
   u6 := to_regprocedure('edit.set_located_in(bigint,bigint)') IS NOT NULL;
   INSERT INTO core.feature_type (code, parent_code, name_zh) VALUES ('LMK.OTH.ZQPAV', 'LMK.OTH', '測試-亭');
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(161500, 2455000), 3826), 6, 1), 'manual_digitize') RETURNING id INTO gf;
-  INSERT INTO core.geom (geom) VALUES (ST_SetSRID(ST_MakePoint(161500, 2455000), 3826)) RETURNING id INTO gp;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(161500, 2455000), 3826), 6, 1)), 'manual_digitize') RETURNING id INTO gf;
+  INSERT INTO core.geom (geom) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(161500, 2455000), 3826))) RETURNING id INTO gp;
   INSERT INTO core.feature (name) VALUES ('冒煙湖心亭') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary, attrs) VALUES
     (f, 'LMK.OTH.ZQPAV', true, '{}'),
@@ -5025,7 +5264,7 @@ BEGIN
   SELECT type_code INTO tc FROM pub.landmark_point WHERE id = f;
   BEGIN
     INSERT INTO core.geom (geom, method_code)
-    VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(161520, 2455000), 3826), 6, 1), 'manual_digitize') RETURNING id INTO gf2;
+    VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(161520, 2455000), 3826), 6, 1)), 'manual_digitize') RETURNING id INTO gf2;
     INSERT INTO core.feature_geom (feature_id, geom_id, role, type_code) VALUES (f, gf2, 'footprint', 'STR.BLD.SHED');
     SET CONSTRAINTS core.t95_integrity IMMEDIATE;
     SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -5051,7 +5290,7 @@ BEGIN
   SELECT count(*) INTO n_bt FROM jsonb_array_elements(o -> 'layerTypes') x WHERE x ->> 'code' LIKE 'STR.BLD.%' AND x ->> 'layer' = 'building';
   SELECT x INTO shed FROM jsonb_array_elements(o -> 'layerTypes') x WHERE x ->> 'code' = 'STR.BLD.SHED';
   SELECT name_zh INTO bname FROM core.feature_type WHERE code = 'STR.BLD';
-  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙棚架', 'STR.BLD.SHED', 'footprint', ST_Buffer(%s, 6, 'quad_segs=1'))$q$,
+  b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙棚架', 'STR.BLD.SHED', 'footprint', pg_temp.buf(%s, 6, 'quad_segs=1'))$q$,
     pg_temp.pt(161700, 2455000)));
   IF b IS NULL THEN
     INSERT INTO t_result VALUES (203, '棚架與建物的分類', false, '新增失敗：' || current_setting('t.err'));
@@ -5078,8 +5317,8 @@ DECLARE x bigint; y bigint; gx bigint; gy bigint; e text; tx text; ty text;
 BEGIN
   INSERT INTO core.feature_type (code, parent_code, name_zh) VALUES
     ('LMK.LIFE.ZQGA', 'LMK.LIFE', '測試-幾何分類甲'), ('LMK.LIFE.ZQGB', 'LMK.LIFE', '測試-幾何分類乙');
-  INSERT INTO core.geom (geom) VALUES (ST_SetSRID(ST_MakePoint(161900, 2455000), 3826)) RETURNING id INTO gx;
-  INSERT INTO core.geom (geom) VALUES (ST_SetSRID(ST_MakePoint(161920, 2455000), 3826)) RETURNING id INTO gy;
+  INSERT INTO core.geom (geom) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(161900, 2455000), 3826))) RETURNING id INTO gx;
+  INSERT INTO core.geom (geom) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(161920, 2455000), 3826))) RETURNING id INTO gy;
   INSERT INTO core.feature (name) VALUES ('冒煙幾何分類甲') RETURNING id INTO x;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (x, 'LMK.LIFE.ZQGB', true), (x, 'LMK.LIFE.ZQGA', false);
   INSERT INTO core.feature_geom (feature_id, geom_id, role, type_code) VALUES (x, gx, 'anchor', 'LMK.LIFE.ZQGA');
@@ -5105,11 +5344,11 @@ DO $$
 DECLARE gb bigint; ga bigint; b bigint; l bigint; e1 text; n_fp int; n_type int; n_def int; n_area int;
 BEGIN
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(162100, 2455000), 3826), 15, 1), 'tc_bld') RETURNING id INTO gb;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(162100, 2455000), 3826), 15, 1)), 'tc_bld') RETURNING id INTO gb;
   INSERT INTO core.feature (name) VALUES ('冒煙拿掉範圍大樓') RETURNING id INTO b;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (b, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (b, gb, 'footprint');
-  INSERT INTO core.geom (geom) VALUES (ST_SetSRID(ST_MakePoint(162100, 2455000), 3826)) RETURNING id INTO ga;
+  INSERT INTO core.geom (geom) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(162100, 2455000), 3826))) RETURNING id INTO ga;
   INSERT INTO core.feature (name) VALUES ('冒煙拿掉範圍量販') RETURNING id INTO l;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (l, 'LMK.LIFE.HYPER', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (l, ga, 'anchor');
@@ -5146,7 +5385,7 @@ BEGIN
   SELECT * INTO t16 FROM pg_temp.tile_of(140000, 2380000, 16);
   SELECT * INTO t17 FROM pg_temp.tile_of(140000, 2380000, 17);
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(140000, 2380000), 3826), 20, 'quad_segs=1'), 'tc_bld') RETURNING id INTO g;
+  VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(140000, 2380000), 3826), 20, 'quad_segs=1')), 'tc_bld') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('冒煙重要建物') RETURNING id INTO b;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (b, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (b, g, 'footprint');
@@ -5184,7 +5423,7 @@ BEGIN
   SELECT * INTO t10 FROM pg_temp.tile_of(125300, 2380000, 10);
   SELECT * INTO t12 FROM pg_temp.tile_of(125300, 2380000, 12);
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_SetSRID(ST_MakeLine(ST_MakePoint(125000, 2380000), ST_MakePoint(125600, 2380000)), 3826), 'osm') RETURNING id INTO g;
+  VALUES (pg_temp.w(ST_SetSRID(ST_MakeLine(ST_MakePoint(125000, 2380000), ST_MakePoint(125600, 2380000)), 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('冒煙重要道路') RETURNING id INTO r;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (r, 'TRN.9420600.LV4', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role, as_shape) VALUES (r, g, 'centerline', true);
@@ -5367,12 +5606,12 @@ BEGIN
     -- 地標的第二個主點（0085 起交通不限，改用地標）
     INSERT INTO core.feature (name) VALUES ('測試-Claude-兩個主點') RETURNING id INTO t;
     INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (t, 'LMK.LIFE.CONV', true);
-    INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(160000 2456500)', 3826), 'osm') RETURNING id INTO g;
+    INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(160000 2456500)', 3826)), 'osm') RETURNING id INTO g;
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (t, g, 'anchor');
     SET CONSTRAINTS core.t95_integrity IMMEDIATE;
     SET CONSTRAINTS core.t95_integrity DEFERRED;
     BEGIN
-      INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(160010 2456500)', 3826), 'osm') RETURNING id INTO g;
+      INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(160010 2456500)', 3826)), 'osm') RETURNING id INTO g;
       INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (t, g, 'anchor');
       SET CONSTRAINTS core.t95_integrity IMMEDIATE;
       SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -5394,11 +5633,11 @@ BEGIN
   BEGIN
     INSERT INTO core.feature (name) VALUES ('測試-Claude-兩個出入口') RETURNING id INTO lm;
     INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (lm, 'LMK.LIFE.CONV', true);
-    INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(160500 2456000)', 3826), 'osm') RETURNING id INTO g;
+    INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(160500 2456000)', 3826)), 'osm') RETURNING id INTO g;
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (lm, g, 'anchor');
-    INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(160505 2456000)', 3826), 'osm') RETURNING id INTO g;
+    INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(160505 2456000)', 3826)), 'osm') RETURNING id INTO g;
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (lm, g, 'entrance');
-    INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText('POINT(160495 2456000)', 3826), 'osm') RETURNING id INTO g;
+    INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText('POINT(160495 2456000)', 3826)), 'osm') RETURNING id INTO g;
     INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (lm, g, 'entrance');
     SET CONSTRAINTS core.t95_integrity IMMEDIATE;
     SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -5451,7 +5690,7 @@ BEGIN
   PERFORM pg_temp.addline(f, 'LINESTRING(219500 2677000, 219600 2677000)', true);
   PERFORM core.split_centerline_by_surface(f);
   SELECT count(*) INTO n_c FROM core.feature_geom WHERE feature_id = f AND role = 'centerline';
-  SELECT ST_Length(g.geom) INTO single_len FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
+  SELECT ST_Length(pg_temp.m(g.geom)) INTO single_len FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
   WHERE fg.feature_id = f AND fg.role = 'centerline' AND fg.as_shape;
   ok_c := n_c = 2 AND abs(single_len - 300) < 0.01;
   INSERT INTO t_result VALUES (212, '合成一個形狀：相接的面成一塊、相接的線接成一段且方向不變；切開中心線時面外那段併進已有的單線形狀',
@@ -5478,7 +5717,7 @@ END $f$;
 CREATE FUNCTION pg_temp.bld(name text, x float8, y float8) RETURNS bigint LANGUAGE plpgsql AS $f$
 BEGIN
   -- 0080 起建物走通用編輯（edit.feature 帶第一個建物面）
-  RETURN pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES (%L, 'STR.BLD.HIGHRISE', 'footprint', ST_Buffer(%s, 8, 'quad_segs=1'))$q$, name, pg_temp.pt(x, y)));
+  RETURN pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES (%L, 'STR.BLD.HIGHRISE', 'footprint', pg_temp.buf(%s, 8, 'quad_segs=1'))$q$, name, pg_temp.pt(x, y)));
 END $f$;
 -- 0080：一筆建物的建物面 id（形狀操作要帶；有好幾個時取最小的）
 CREATE FUNCTION pg_temp.bg(f bigint) RETURNS bigint LANGUAGE sql STABLE AS $f$
@@ -5737,7 +5976,7 @@ DO $$
 DECLARE b bigint; w bigint; e1 text; e2 text; e3 text; rb edit.feature; rw edit.feature; ok1 boolean; ok2 boolean; ok3 boolean; ok4 boolean;
 BEGIN
   b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, short_name, type_code, exist_from, exist_from_prec, new_role, new_geom)
-                                 VALUES ('冒煙基本大樓', '基本', 'STR.BLD.HIGHRISE', '2020-05-01', 'M', 'footprint', ST_Buffer(%s, 8, 'quad_segs=1'))$q$, pg_temp.pt(150560, 2610260)));
+                                 VALUES ('冒煙基本大樓', '基本', 'STR.BLD.HIGHRISE', '2020-05-01', 'M', 'footprint', pg_temp.buf(%s, 8, 'quad_segs=1'))$q$, pg_temp.pt(150560, 2610260)));
   SELECT * INTO rb FROM edit.feature WHERE id = b;
   ok1 := rb.short_name = '基本' AND rb.exist_from = '2020-05-01' AND rb.exist_from_prec = 'M' AND rb.exist_to IS NULL;
   e1 := pg_temp.app(format($q$UPDATE edit.feature SET short_name = '基本二', exist_from = '2019-01-01', exist_from_prec = 'Y', base_version = %s WHERE id = %s$q$, pg_temp.ver(b), b));
@@ -5918,15 +6157,15 @@ DECLARE a bigint; b bigint; c bigint; d bigint; f bigint; l bigint; w1 bigint; w
         e1 text; e_pt text; e_far text; e_mix text; e_ver text; e_w text;
         n_parts int; area float8; w_parts int; ok1 boolean; ok2 boolean; ok3 boolean; ok4 boolean;
 BEGIN
-  a := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併甲', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152000, 2612000, 152020, 2612020, 3826))$q$);
-  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併乙', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152020.005, 2612000, 152040, 2612020, 3826))$q$);
+  a := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併甲', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152000, 2612000, 152020, 2612020, 3826)))$q$);
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併乙', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152020.005, 2612000, 152040, 2612020, 3826)))$q$);
   l := pg_temp.lm('冒煙合併店', 152030, 2612050);
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type, valid_from, review_status) VALUES (l, b, 'located_in', core.today_tw(), 'confirmed');
   -- 被合併那筆的版本號不對：擋
   e_ver := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', a, pg_temp.bg(a), pg_temp.ver(a), b, pg_temp.bg(b), pg_temp.ver(b) - 1));
   va := pg_temp.ver(a);
   e1 := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', a, pg_temp.bg(a), va, b, pg_temp.bg(b), pg_temp.ver(b)));
-  SELECT ST_NumGeometries(g.geom), ST_Area(g.geom) INTO n_parts, area
+  SELECT ST_NumGeometries(g.geom), ST_Area(pg_temp.m(g.geom)) INTO n_parts, area
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = a AND fg.role = 'footprint';
   ok1 := e_ver LIKE '%已被其他人修改%' AND e1 IS NULL AND n_parts = 1 AND abs(area - 800) < 0.5
     AND (SELECT status FROM core.feature WHERE id = b) = 'merged'
@@ -5936,13 +6175,13 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM core.feature_relation WHERE from_feature = l AND to_feature = b AND rel_type = 'located_in' AND valid_to IS NULL)
     AND pg_temp.ver(a) > va;
   -- 只碰到一角、相距 1 m、建物和水系混合：擋
-  c := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併丙', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152000, 2612100, 152020, 2612120, 3826))$q$);
-  d := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併丁', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152020, 2612120, 152040, 2612140, 3826))$q$);
-  f := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併戊', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152021, 2612100, 152040, 2612120, 3826))$q$);
+  c := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併丙', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152000, 2612100, 152020, 2612120, 3826)))$q$);
+  d := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併丁', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152020, 2612120, 152040, 2612140, 3826)))$q$);
+  f := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙合併戊', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152021, 2612100, 152040, 2612120, 3826)))$q$);
   e_pt := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', c, pg_temp.bg(c), pg_temp.ver(c), d, pg_temp.bg(d), pg_temp.ver(d)));
   e_far := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', c, pg_temp.bg(c), pg_temp.ver(c), f, pg_temp.bg(f), pg_temp.ver(f)));
-  w1 := pg_temp.wnew('冒煙合併池甲', 'WTR.9520200', 'surface', 'ST_MakeEnvelope(152000, 2612200, 152020, 2612220, 3826)');
-  w2 := pg_temp.wnew('冒煙合併池乙', 'WTR.9520200', 'surface', 'ST_MakeEnvelope(152020, 2612200, 152040, 2612220, 3826)');
+  w1 := pg_temp.wnew('冒煙合併池甲', 'WTR.9520200', 'surface', 'pg_temp.w(ST_MakeEnvelope(152000, 2612200, 152020, 2612220, 3826))');
+  w2 := pg_temp.wnew('冒煙合併池乙', 'WTR.9520200', 'surface', 'pg_temp.w(ST_MakeEnvelope(152020, 2612200, 152040, 2612220, 3826))');
   e_mix := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', c, pg_temp.bg(c), pg_temp.ver(c), w1, pg_temp.wgeom(w1, 'surface'), pg_temp.ver(w1)));
   ok2 := e_pt LIKE '%只碰到一點%' AND e_far LIKE '%沒有相接%' AND (e_mix LIKE '%同一種%' OR e_mix LIKE '%同一個主要分類%')
     AND (SELECT count(*) FROM core.feature WHERE id IN (c, d, f) AND status = 'active') = 3;
@@ -5974,29 +6213,29 @@ DECLARE a bigint; b bigint; c bigint; d bigint; e bigint; l bigint; w1 bigint; w
         e1 text; e_edge text; e_gap text; e_w text; e_wt text;
         n_parts int; area float8; l_parts int; ok1 boolean; ok2 boolean; ok3 boolean; ok4 boolean;
 BEGIN
-  a := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊甲', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152100, 2612000, 152120, 2612020, 3826))$q$);
-  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊乙', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152150, 2612000, 152170, 2612020, 3826))$q$);
+  a := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊甲', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152100, 2612000, 152120, 2612020, 3826)))$q$);
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊乙', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152150, 2612000, 152170, 2612020, 3826)))$q$);
   l := pg_temp.lm('冒煙多塊店', 152160, 2612050);
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type, valid_from, review_status) VALUES (l, b, 'located_in', core.today_tw(), 'confirmed');
   e1 := pg_temp.app(format('SELECT edit.shape_collect(%s, %s, %s, %s, %s, %s)', a, pg_temp.bg(a), pg_temp.ver(a), b, pg_temp.bg(b), pg_temp.ver(b)));
-  SELECT count(*), sum(ST_Area(g.geom)) INTO n_parts, area
+  SELECT count(*), sum(ST_Area(pg_temp.m(g.geom))) INTO n_parts, area
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = a AND fg.role = 'footprint';
   ok1 := e1 IS NULL AND n_parts = 2 AND abs(area - 800) < 0.5
     AND (SELECT status FROM core.feature WHERE id = b) = 'merged'
     AND EXISTS (SELECT 1 FROM core.feature_relation WHERE from_feature = b AND to_feature = a AND rel_type = 'merged_into' AND valid_to IS NULL)
     AND EXISTS (SELECT 1 FROM core.feature_relation WHERE from_feature = l AND to_feature = a AND rel_type = 'located_in' AND valid_to IS NULL);
   -- 共邊、只差 0.005 m：擋（要用合併面）
-  c := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊丙', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152100, 2612100, 152120, 2612120, 3826))$q$);
-  d := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊丁', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152120, 2612100, 152140, 2612120, 3826))$q$);
-  e := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊戊', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152100, 2612120.005, 152120, 2612140, 3826))$q$);
+  c := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊丙', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152100, 2612100, 152120, 2612120, 3826)))$q$);
+  d := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊丁', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152120, 2612100, 152140, 2612120, 3826)))$q$);
+  e := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙多塊戊', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152100, 2612120.005, 152120, 2612140, 3826)))$q$);
   e_edge := pg_temp.app(format('SELECT edit.shape_collect(%s, %s, %s, %s, %s, %s)', c, pg_temp.bg(c), pg_temp.ver(c), d, pg_temp.bg(d), pg_temp.ver(d)));
   e_gap := pg_temp.app(format('SELECT edit.shape_collect(%s, %s, %s, %s, %s, %s)', c, pg_temp.bg(c), pg_temp.ver(c), e, pg_temp.bg(e), pg_temp.ver(e)));
   ok2 := e_edge LIKE '%相接%合併面%' AND e_gap LIKE '%相接%合併面%'
     AND (SELECT count(*) FROM core.feature WHERE id IN (c, d, e) AND status = 'active') = 3;
   -- 水系線：不同筆、端點沒接上 → 收成 2 段；端點相接 → 擋（要用接合）
-  w1 := pg_temp.wnew('冒煙多塊溪甲', 'WTR.9510100', 'centerline', $g$ST_GeomFromText('MULTILINESTRING((152100 2612200, 152150 2612200))', 3826)$g$);
-  w2 := pg_temp.wnew('冒煙多塊溪乙', 'WTR.9510100', 'centerline', $g$ST_GeomFromText('MULTILINESTRING((152200 2612200, 152250 2612200))', 3826)$g$);
-  w3 := pg_temp.wnew('冒煙多塊溪丙', 'WTR.9510100', 'centerline', $g$ST_GeomFromText('MULTILINESTRING((152150 2612200, 152150 2612250))', 3826)$g$);
+  w1 := pg_temp.wnew('冒煙多塊溪甲', 'WTR.9510100', 'centerline', $g$pg_temp.w(ST_GeomFromText('MULTILINESTRING((152100 2612200, 152150 2612200))', 3826))$g$);
+  w2 := pg_temp.wnew('冒煙多塊溪乙', 'WTR.9510100', 'centerline', $g$pg_temp.w(ST_GeomFromText('MULTILINESTRING((152200 2612200, 152250 2612200))', 3826))$g$);
+  w3 := pg_temp.wnew('冒煙多塊溪丙', 'WTR.9510100', 'centerline', $g$pg_temp.w(ST_GeomFromText('MULTILINESTRING((152150 2612200, 152150 2612250))', 3826))$g$);
   g1 := pg_temp.wgeom(w1, 'centerline');
   g2 := pg_temp.wgeom(w2, 'centerline');
   g3 := pg_temp.wgeom(w3, 'centerline');
@@ -6025,9 +6264,9 @@ DO $$
 DECLARE b bigint; s bigint; nb bigint; l bigint; vb int; gb bigint; gv int; e_all text; e_one text; ok1 boolean; ok2 boolean; ok3 boolean; d text;
 BEGIN
   b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙拆棟', 'STR.BLD.HIGHRISE', 'footprint',
-         ST_Multi(ST_Collect(ARRAY[ST_MakeEnvelope(152300, 2612000, 152310, 2612010, 3826), ST_MakeEnvelope(152320, 2612000, 152330, 2612010, 3826),
-                                   ST_MakeEnvelope(152340, 2612000, 152350, 2612010, 3826)])))$q$);
-  s := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙單塊', 'STR.BLD.HIGHRISE', 'footprint', ST_MakeEnvelope(152300, 2612100, 152310, 2612110, 3826))$q$);
+         pg_temp.w(ST_Multi(ST_Collect(ARRAY[ST_MakeEnvelope(152300, 2612000, 152310, 2612010, 3826), ST_MakeEnvelope(152320, 2612000, 152330, 2612010, 3826),
+                                   ST_MakeEnvelope(152340, 2612000, 152350, 2612010, 3826)]))))$q$);
+  s := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙單塊', 'STR.BLD.HIGHRISE', 'footprint', pg_temp.w(ST_MakeEnvelope(152300, 2612100, 152310, 2612110, 3826)))$q$);
   l := pg_temp.lm('冒煙拆棟店', 152305, 2612050);
   INSERT INTO core.feature_relation (from_feature, to_feature, rel_type, valid_from, review_status) VALUES (l, b, 'located_in', core.today_tw(), 'confirmed');
   gb := pg_temp.bg(b);
@@ -6042,7 +6281,7 @@ BEGIN
   SELECT format('原本 %s 塊、新的 %s 塊', (SELECT ST_NumGeometries(g.geom) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = b AND fg.role = 'footprint'),
                 (SELECT ST_NumGeometries(g.geom) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = nb AND fg.role = 'footprint')) INTO d;
   ok1 := d = '原本 2 塊、新的 1 塊'
-    AND (SELECT ST_XMin(g.geom) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = nb AND fg.role = 'footprint') = 152320;
+    AND abs((SELECT ST_XMin(pg_temp.m(g.geom)) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = nb AND fg.role = 'footprint') - 152320) < 0.001;
   ok2 := (SELECT name FROM core.feature WHERE id = nb) = '冒煙拆棟'
     AND (SELECT type_code FROM core.feature_class WHERE feature_id = nb AND is_primary) = (SELECT type_code FROM core.feature_class WHERE feature_id = b AND is_primary)
     AND EXISTS (SELECT 1 FROM core.feature_relation WHERE from_feature = nb AND to_feature = b AND rel_type = 'split_from')
@@ -6231,7 +6470,7 @@ BEGIN
      AND (j ->> 'order')::int = (SELECT max(stack_order) FROM core.map_layer), false);
   -- 村里界的面
   PERFORM set_config('fgis.source', 'test:smoke', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_MakeEnvelope(151600, 2450600, 151800, 2450800, 3826), '6') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_MakeEnvelope(151600, 2450600, 151800, 2450800, 3826)), '6') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('冒煙村界甲') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'BND.9250000', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'surface');
@@ -6406,18 +6645,18 @@ BEGIN
                   FROM edit.shape s WHERE s.feature_id = f), false);
   g2 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'surface', %s)$q$,
                                f, pg_temp.ver(f), pg_temp.box(152100, 2451000, 20)));
-  ln := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', ST_GeomFromText('LINESTRING(152000 2451100, 152100 2451100)', 3826))$q$,
+  ln := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(152000 2451100, 152100 2451100)', 3826)))$q$,
                                f, pg_temp.ver(f)));
   SELECT count(*) FILTER (WHERE role = 'surface'), count(*) FILTER (WHERE role = 'centerline') INTO n_sf, n_ln FROM core.feature_geom WHERE feature_id = f;
   o2 := COALESCE(g2 IS NOT NULL AND ln IS NOT NULL AND n_sf = 2 AND n_ln = 1, false);
   -- (2)
   e_lmk := pg_temp.app(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙通用交通新增', 'TRN.9420600', 'centerline', %s)$q$,
-                              $g$ST_GeomFromText('LINESTRING(152000 2451200, 152100 2451200)', 3826)$g$));   -- 0082 起地標也走通用編輯：改用交通
+                              $g$pg_temp.w(ST_GeomFromText('LINESTRING(152000 2451200, 152100 2451200)', 3826))$g$));   -- 0082 起地標也走通用編輯：改用交通
   -- 0079 起建物也改走通用編輯：改用交通（U7 才改）
   INSERT INTO core.feature (name) VALUES ('冒煙通用交通') RETURNING id INTO w;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (w, 'TRN.9420600', true);
   PERFORM pg_temp.addline(w, 'LINESTRING(152300 2451000, 152400 2451000)');
-  e_wtr := pg_temp.app(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', ST_GeomFromText('LINESTRING(152300 2451050, 152400 2451050)', 3826))$q$,
+  e_wtr := pg_temp.app(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(152300 2451050, 152400 2451050)', 3826)))$q$,
                               w, pg_temp.ver(w)));
   o3 := COALESCE(CASE WHEN to_regclass('core.route_member') IS NULL
                       THEN e_lmk IS NULL AND e_wtr IS NULL AND (SELECT generic FROM edit.feature WHERE id = w)
@@ -6545,7 +6784,7 @@ DECLARE f1 bigint; f2 bigint; f3 bigint; f6 bigint; f7 bigint; uf bigint; w1 big
         ga bigint; gb bigint; gc bigint; gl1 bigint; gl2 bigint; gu bigint; gd bigint; g7 bigint; gw1 bigint; gw2 bigint; nid4 bigint; nid5 bigint;
         v1 int; v2 int; e1 text; e2 text; e3 text; e4 text; e5 text; e6 text; e7 text; e8 text; e9 text; r text;
         o1 boolean; o2 boolean; o3 boolean; o4 boolean; o5 boolean; o6 boolean; o7 boolean; o8 boolean; o9 boolean;
-        P constant text := $p$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES (%L, %L, %L, ST_GeomFromText(%L, 3826))$p$;
+        P constant text := $p$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES (%L, %L, %L, pg_temp.w(ST_GeomFromText(%L, 3826)))$p$;
 BEGIN
   IF to_regprocedure('edit.shape_merge_area(bigint,bigint,integer,bigint,bigint,integer)') IS NULL THEN
     INSERT INTO t_result VALUES (236, '通用的形狀操作', NULL, '0076 還沒套用');
@@ -6562,8 +6801,8 @@ BEGIN
     INSERT INTO t_result VALUES (236, '通用的形狀操作', false, '建測試界線失敗：' || current_setting('t.err', true));
     RETURN;
   END IF;
-  gl1 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050)', 3826))$q$, f1, pg_temp.ver(f1)));
-  gl2 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', ST_GeomFromText('LINESTRING(152520 2452050,152540 2452050)', 3826))$q$, f2, pg_temp.ver(f2)));
+  gl1 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050)', 3826)))$q$, f1, pg_temp.ver(f1)));
+  gl2 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(152520 2452050,152540 2452050)', 3826)))$q$, f2, pg_temp.ver(f2)));
   SELECT geom_id INTO ga FROM core.feature_geom WHERE feature_id = f1 AND role = 'surface';
   SELECT geom_id INTO gb FROM core.feature_geom WHERE feature_id = f2 AND role = 'surface';
   SELECT geom_id INTO gc FROM core.feature_geom WHERE feature_id = f3 AND role = 'surface';
@@ -6571,14 +6810,14 @@ BEGIN
   SELECT geom_id INTO g7 FROM core.feature_geom WHERE feature_id = f7;
   -- (1)
   e1 := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', f1, ga, pg_temp.ver(f1), f2, gb, pg_temp.ver(f2)));
-  o1 := COALESCE(e1 IS NULL AND (SELECT round(ST_Area(geom)) FROM core.geom WHERE id = ga) = 800
+  o1 := COALESCE(e1 IS NULL AND (SELECT round(ST_Area(pg_temp.m(geom))) FROM core.geom WHERE id = ga) = 800
                  AND (SELECT status FROM core.feature WHERE id = f2) = 'merged'
                  AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = f1 AND role = 'centerline') = 2, false);
   -- (2)
-  e2 := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050,152540 2452050)', 3826), %s, %s)$q$,
+  e2 := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050,152540 2452050)', 3826)), %s, %s)$q$,
                            f1, gl1, pg_temp.gver(gl1), f1, gl2, pg_temp.gver(gl2), pg_temp.ver(f1), pg_temp.ver(f1)));
   o2 := COALESCE(e2 IS NULL AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = f1 AND role = 'centerline') = 1
-                 AND (SELECT round(ST_Length(geom)) FROM core.geom WHERE id = gl1) = 40, false);
+                 AND (SELECT round(ST_Length(pg_temp.m(geom))) FROM core.geom WHERE id = gl1) = 40, false);
   -- (3)
   e3 := pg_temp.app(format('SELECT edit.shape_collect(%s, %s, %s, %s, %s, %s)', f1, ga, pg_temp.ver(f1), f3, gc, pg_temp.ver(f3)));
   o3 := COALESCE(e3 IS NULL AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = f1 AND role = 'surface') = 2
@@ -6591,7 +6830,7 @@ BEGIN
     PERFORM set_config('fgis.user', 'smoke.editor', true);
     SET LOCAL ROLE fgis_app;
     nid4 := edit.shape_cut(f1, gl1, v1,
-                           ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050)', 3826), ST_GeomFromText('LINESTRING(152520 2452050,152540 2452050)', 3826));
+                           pg_temp.w(ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050)', 3826)), pg_temp.w(ST_GeomFromText('LINESTRING(152520 2452050,152540 2452050)', 3826)));
     SET CONSTRAINTS core.t95_integrity IMMEDIATE;
     SET CONSTRAINTS core.t95_integrity DEFERRED;
     RESET ROLE;
@@ -6601,7 +6840,7 @@ BEGIN
   END;
   o4 := COALESCE(e4 IS NULL AND nid4 IS NOT NULL
                  AND (SELECT type_code FROM core.feature_class WHERE feature_id = nid4 AND is_primary) = 'BND.9250000'
-                 AND (SELECT round(ST_Length(g.geom)) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = nid4) = 20
+                 AND (SELECT round(ST_Length(pg_temp.m(g.geom))) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = nid4) = 20
                  AND EXISTS (SELECT 1 FROM core.feature_relation WHERE from_feature = nid4 AND to_feature = f1 AND rel_type = 'split_from'), false);
   -- (5)
   v1 := pg_temp.ver(f1);
@@ -6626,7 +6865,7 @@ BEGIN
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (w1, 'TRN.9420600', true), (w2, 'TRN.9420600', true);
   gw1 := pg_temp.addline(w1, 'LINESTRING(152800 2452010, 152820 2452010)');
   gw2 := pg_temp.addline(w2, 'LINESTRING(152820 2452010, 152840 2452010)');
-  e6 := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText('LINESTRING(152800 2452010,152820 2452010,152840 2452010)', 3826), %s, %s)$q$,
+  e6 := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText('LINESTRING(152800 2452010,152820 2452010,152840 2452010)', 3826)), %s, %s)$q$,
                            w1, gw1, pg_temp.gver(gw1), w2, gw2, pg_temp.gver(gw2), pg_temp.ver(w1), pg_temp.ver(w2)));
   o6 := COALESCE(CASE WHEN to_regclass('core.route_member') IS NULL THEN e6 IS NULL AND (SELECT status FROM core.feature WHERE id = w2) = 'merged'
                       ELSE e6 LIKE '%還沒改走通用編輯%' END, false);
@@ -6640,7 +6879,7 @@ BEGIN
   e8 := pg_temp.app(format('SELECT edit.shape_collect(%s, %s, %s, %s, %s, %s)', f1, ga, pg_temp.ver(f1), f6, gd, pg_temp.ver(f6)));
   o8 := COALESCE(e8 LIKE '%相接的要用「合併面」%', false);
   -- (9)
-  e9 := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050)', 3826), %s, %s)$q$,
+  e9 := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText('LINESTRING(152500 2452050,152520 2452050)', 3826)), %s, %s)$q$,
                            f1, gl1, pg_temp.gver(gl1), f7, g7, pg_temp.gver(g7), pg_temp.ver(f1), pg_temp.ver(f7)));
   o9 := COALESCE(e9 LIKE '%沒有接在一起%', false);
   r := concat_ws('', left(COALESCE(o1::text, 'n'), 1), left(COALESCE(o2::text, 'n'), 1), left(COALESCE(o3::text, 'n'), 1),
@@ -6670,7 +6909,7 @@ DECLARE a bigint; b bigint; c bigint; x bigint; ga bigint; gb bigint; gc bigint;
         tx int; ty int; p4 geometry; t0 timestamptz; ms_id numeric; ms_tile numeric;
         e2 text; e3 text; e4 text; e5 text; e_same text; e_bad text; e_off text; e_on text; links jsonb; adm jsonb;
         o1 boolean; o2 boolean; o3 boolean; o4 boolean; o5 boolean; o6 boolean; r text;
-        P constant text := $p$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES (%L, %L, 'footprint', ST_GeomFromText(%L, 3826))$p$;
+        P constant text := $p$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES (%L, %L, 'footprint', pg_temp.w(ST_GeomFromText(%L, 3826)))$p$;
 BEGIN
   IF to_regclass('pub.building_part') IS NULL THEN
     INSERT INTO t_result VALUES (237, '建物改走通用編輯', NULL, '0079 還沒套用');
@@ -6688,11 +6927,11 @@ BEGIN
   o1 := COALESCE(edit.generic_ready('STR', false) AND (SELECT generic FROM edit.feature WHERE id = a)
                  AND (SELECT bool_and(s.layer = 'building' AND s.dim = 'area') FROM edit.shape s WHERE s.feature_id = a), false);
   -- (2)
-  g2 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'footprint', ST_GeomFromText('POLYGON((153100 2453000,153120 2453000,153120 2453020,153100 2453020,153100 2453000))', 3826))$q$,
+  g2 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'footprint', pg_temp.w(ST_GeomFromText('POLYGON((153100 2453000,153120 2453000,153120 2453020,153100 2453020,153100 2453000))', 3826)))$q$,
                                a, pg_temp.ver(a)));
   e2 := NULLIF(current_setting('t.err', true), '');
   SELECT count(*) INTO n_part FROM pub.building_part WHERE id = a;
-  SELECT count(*) AS n, min(GeometryType(geom)) AS gt, min(ST_NumGeometries(geom)) AS ng, round(min(ST_Area(geom))) AS ar
+  SELECT count(*) AS n, min(GeometryType(geom)) AS gt, min(ST_NumGeometries(geom)) AS ng, round(min(ST_Area(pg_temp.m(geom)))) AS ar
   INTO rb FROM pub.building WHERE id = a;
   p4 := ST_Transform(ST_SetSRID(ST_MakePoint(153010, 2453010), 3826), 4326);
   tx := floor((ST_X(p4) + 180) / 360 * 2 ^ 17);
@@ -6706,7 +6945,7 @@ BEGIN
   SELECT geom_id INTO gc FROM core.feature_geom WHERE feature_id = c AND role = 'footprint';
   e3 := pg_temp.app(format('SELECT edit.shape_merge_area(%s, %s, %s, %s, %s, %s)', a, ga, pg_temp.ver(a), b, gb, pg_temp.ver(b)));
   e4 := pg_temp.app(format('SELECT edit.shape_collect(%s, %s, %s, %s, %s, %s)', a, ga, pg_temp.ver(a), c, gc, pg_temp.ver(c)));
-  o3 := COALESCE(e3 IS NULL AND e4 IS NULL AND (SELECT round(ST_Area(geom)) FROM core.geom WHERE id = ga) = 800
+  o3 := COALESCE(e3 IS NULL AND e4 IS NULL AND (SELECT round(ST_Area(pg_temp.m(geom))) FROM core.geom WHERE id = ga) = 800
                  AND (SELECT count(*) FROM core.feature_geom WHERE feature_id = a AND role = 'footprint') = 3
                  AND (SELECT status FROM core.feature WHERE id = b) = 'merged' AND (SELECT status FROM core.feature WHERE id = c) = 'merged'
                  AND (SELECT ST_NumGeometries(geom) FROM pub.building WHERE id = a) = 3, false);
@@ -6803,7 +7042,7 @@ BEGIN
   SELECT code INTO bt FROM core.feature_type
   WHERE code LIKE 'STR.BLD.%' AND code <> 'STR.BLD.SHED' AND state = 'active' ORDER BY sort_order, code LIMIT 1;
   a := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙加點建物', %L, 'footprint',
-         ST_GeomFromText('POLYGON((153300 2453000,153320 2453000,153320 2453020,153300 2453020,153300 2453000))', 3826))$q$, bt));
+         pg_temp.w(ST_GeomFromText('POLYGON((153300 2453000,153320 2453000,153320 2453020,153300 2453020,153300 2453000))', 3826)))$q$, bt));
   IF a IS NULL THEN
     INSERT INTO t_result VALUES (238, '形狀變動判定加上頂點數', false, format('新增測試建物（%s）失敗：%s', bt, current_setting('t.err', true)));
     RETURN;
@@ -6812,17 +7051,17 @@ BEGIN
   v0 := pg_temp.gver(g);
   SELECT ST_NPoints(geom) INTO n0 FROM core.geom WHERE id = g;
   e1 := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s,
-          geom = ST_GeomFromText('MULTIPOLYGON(((153300 2453000,153310 2453000,153320 2453000,153320 2453020,153300 2453020,153300 2453000)))', 3826)
+          geom = pg_temp.w(ST_GeomFromText('MULTIPOLYGON(((153300 2453000,153310 2453000,153320 2453000,153320 2453020,153300 2453020,153300 2453000)))', 3826))
           WHERE id = %s AND feature_id = %s$q$, v0, g, a));
   v1 := pg_temp.gver(g);
   SELECT ST_NPoints(geom) INTO n1 FROM core.geom WHERE id = g;
   e2 := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s,
-          geom = ST_GeomFromText('MULTIPOLYGON(((153300 2453000,153320 2453000,153320 2453020,153300 2453020,153300 2453000)))', 3826)
+          geom = pg_temp.w(ST_GeomFromText('MULTIPOLYGON(((153300 2453000,153320 2453000,153320 2453020,153300 2453020,153300 2453000)))', 3826))
           WHERE id = %s AND feature_id = %s$q$, v1, g, a));
   v2 := pg_temp.gver(g);
   SELECT ST_NPoints(geom) INTO n2 FROM core.geom WHERE id = g;
   e3 := pg_temp.app(format($q$UPDATE edit.shape SET base_version = %s,
-          geom = ST_Transform(ST_SetSRID(ST_Force2D(ST_GeomFromGeoJSON(ST_AsGeoJSON(ST_Transform(geom, 4326), 9))), 4326), 3826)   -- 同後端 GEOM_IN
+          geom = ST_SetSRID(ST_Force2D(ST_GeomFromGeoJSON(ST_AsGeoJSON(geom, 9))), 4326)   -- 同後端 GEOM_IN
           WHERE id = %s AND feature_id = %s$q$, v2, g, a));
   v3 := pg_temp.gver(g);
   o2 := COALESCE(e1 IS NULL AND e2 IS NULL AND e3 IS NULL AND v1 = v0 + 1 AND n1 = n0 + 1 AND v2 = v1 + 1 AND n2 = n0 AND v3 = v2, false);
@@ -7023,13 +7262,13 @@ BEGIN
   o1 := COALESCE(edit.generic_ready('TRN', false) AND t ->> 'layer' = 'transport' AND t -> 'roleLayers' ->> 'centerline' = 'transport', false);
   -- (2)
   f := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom)
-                          VALUES ('冒煙交通甲路', 'TRN.9420600.LV4', 'centerline', ST_GeomFromText('LINESTRING(154200 2453200, 154300 2453200)', 3826))$q$);
+                          VALUES ('冒煙交通甲路', 'TRN.9420600.LV4', 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(154200 2453200, 154300 2453200)', 3826)))$q$);
   IF f IS NULL THEN
     INSERT INTO t_result VALUES (242, '交通的編輯', false, format('[%s] 新增道路失敗：%s', left(COALESCE(o1::text, 'n'), 1), current_setting('t.err', true)));
     RETURN;
   END IF;
   g2 := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom)
-                                  VALUES (%s, %s, 'centerline', ST_GeomFromText('LINESTRING(154300 2453200, 154400 2453250)', 3826))$q$, f, pg_temp.ver(f)));
+                                  VALUES (%s, %s, 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(154300 2453200, 154400 2453250)', 3826)))$q$, f, pg_temp.ver(f)));
   gs := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) VALUES (%s, %s, 'surface', %s)$q$,
                                f, pg_temp.ver(f), pg_temp.box(154200, 2453190, 20)));
   SELECT count(*) FILTER (WHERE role = 'centerline'), count(*) FILTER (WHERE role = 'surface') INTO n_cl, n_sf FROM core.feature_geom WHERE feature_id = f;
@@ -7069,16 +7308,16 @@ DECLARE f bigint; gc bigint; gu bigint; gs bigint; sh jsonb; a jsonb; p geometry
 BEGIN
   f := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom)
                           VALUES ('冒煙交通彎路', 'TRN.9420600.LV4', 'centerline',
-                                  ST_GeomFromText('LINESTRING(154600 2453600, 154700 2453600, 154700 2453700, 154600 2453700)', 3826))$q$);
+                                  pg_temp.w(ST_GeomFromText('LINESTRING(154600 2453600, 154700 2453600, 154700 2453700, 154600 2453700)', 3826)))$q$);
   IF f IS NULL THEN
     INSERT INTO t_result VALUES (243, '形狀的顯示點', false, '新增道路失敗：' || COALESCE(current_setting('t.err', true), ''));
     RETURN;
   END IF;
   gu := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom)
-          VALUES (%s, %s, 'surface', ST_GeomFromText('POLYGON((154600 2453800, 154700 2453800, 154700 2453900, 154680 2453900, 154680 2453820,
-                                                         154620 2453820, 154620 2453900, 154600 2453900, 154600 2453800))', 3826))$q$, f, pg_temp.ver(f)));
+          VALUES (%s, %s, 'surface', pg_temp.w(ST_GeomFromText('POLYGON((154600 2453800, 154700 2453800, 154700 2453900, 154680 2453900, 154680 2453820,
+                                                         154620 2453820, 154620 2453900, 154600 2453900, 154600 2453800))', 3826)))$q$, f, pg_temp.ver(f)));
   gs := pg_temp.app_ins(format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom)
-          VALUES (%s, %s, 'centerline', ST_GeomFromText('LINESTRING(154800 2453600, 154900 2453600)', 3826))$q$, f, pg_temp.ver(f)));
+          VALUES (%s, %s, 'centerline', pg_temp.w(ST_GeomFromText('LINESTRING(154800 2453600, 154900 2453600)', 3826)))$q$, f, pg_temp.ver(f)));
   SELECT geom_id INTO gc FROM core.feature_geom WHERE feature_id = f AND role = 'centerline' AND geom_id IS DISTINCT FROM gs;
   sh := edit.feature_shapes(f);
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(sh) x WHERE x ? 'at') THEN
@@ -7088,13 +7327,13 @@ BEGIN
   -- (1) C 形的線：at 在線上（經緯度 7 位小數約 1 cm，容許 0.1 m），是沿線長度的中點 (154700, 2453650)；外接範圍中心離線 50 m
   SELECT x -> 'at' INTO a FROM jsonb_array_elements(sh) x WHERE (x ->> 'geomId')::bigint = gc;
   p := ST_Transform(ST_SetSRID(ST_MakePoint((a ->> 0)::float8, (a ->> 1)::float8), 4326), 3826);
-  SELECT gg.geom INTO g FROM core.geom gg WHERE gg.id = gc;
+  SELECT pg_temp.m(gg.geom) INTO g FROM core.geom gg WHERE gg.id = gc;
   d1 := ST_Distance(p, g); n1 := ST_Distance(p, ST_SetSRID(ST_MakePoint(154700, 2453650), 3826));
   o1 := COALESCE(d1 < 0.1 AND n1 < 0.1 AND ST_Distance(ST_Centroid(ST_Envelope(g)), g) > 40, false);
   -- (2) U 形的面：at 在面裡；外接範圍中心 (154650, 2453850) 在缺口裡
   SELECT x -> 'at' INTO a FROM jsonb_array_elements(sh) x WHERE (x ->> 'geomId')::bigint = gu;
   p := ST_Transform(ST_SetSRID(ST_MakePoint((a ->> 0)::float8, (a ->> 1)::float8), 4326), 3826);
-  SELECT gg.geom INTO g FROM core.geom gg WHERE gg.id = gu;
+  SELECT pg_temp.m(gg.geom) INTO g FROM core.geom gg WHERE gg.id = gu;
   d2 := ST_Distance(p, g);
   o2 := COALESCE(d2 < 0.1 AND NOT ST_Intersects(ST_Centroid(ST_Envelope(g)), g), false);
   -- (3) 兩個頂點的直線：at 是中點 (154850, 2453600)
@@ -7125,18 +7364,18 @@ DECLARE f bigint; g bigint;
 BEGIN
   INSERT INTO core.feature (name, status) VALUES (nm, 'active') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, tc, true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_GeomFromText(cl, 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_GeomFromText(cl, 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'centerline');
   INSERT INTO core.geom (geom, method_code) VALUES (ST_Multi(sf), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'surface');
   RETURN f;
 END $f$;
 CREATE FUNCTION pg_temp.box(x1 float8, y1 float8, x2 float8, y2 float8) RETURNS geometry LANGUAGE sql IMMUTABLE AS $f$
-  SELECT ST_MakeEnvelope(x1, y1, x2, y2, 3826)
+  SELECT pg_temp.w(ST_MakeEnvelope(x1, y1, x2, y2, 3826))
 $f$;
 -- 一筆道路自己的道路面（不含共用的面）融合後的形狀
 CREATE FUNCTION pg_temp.own_surface(f bigint) RETURNS geometry LANGUAGE sql STABLE AS $f$
-  SELECT ST_UnaryUnion(ST_Collect(g.geom)) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
+  SELECT core.union_safe(ST_Collect(g.geom)) FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id
   WHERE fg.feature_id = f AND fg.role = 'surface' AND fg.drawn
     AND NOT EXISTS (SELECT 1 FROM core.feature_geom o WHERE o.geom_id = fg.geom_id AND o.feature_id <> fg.feature_id)
 $f$;
@@ -7159,14 +7398,14 @@ BEGIN
   bn := pg_temp.jx_road('冒煙臺乙路', 'TRN.9420600.LV3', 'LINESTRING(158500 2458500, 158500 2459000)', pg_temp.box(158492, 2458490, 158508, 2459000));
   e  := pg_temp.jx_road('冒煙戊巷', 'TRN.9420600.LV4', 'LINESTRING(158525 2458400, 158525 2458600)', pg_temp.box(158505, 2458400, 158545, 2458600));
   h  := pg_temp.jx_road('冒煙高架路', 'TRN.9420600.LV2', 'LINESTRING(158450 2458450, 158550 2458550)',
-          ST_Buffer(ST_GeomFromText('LINESTRING(158450 2458450, 158550 2458550)', 3826), 6, 'endcap=flat'));
+          pg_temp.w(ST_Buffer(ST_GeomFromText('LINESTRING(158450 2458450, 158550 2458550)', 3826), 6, 'endcap=flat')));
   UPDATE core.feature SET attrs = attrs || '{"level": "elevated"}' WHERE id = h;
   UPDATE core.feature SET shape_zoom = 12 WHERE id = a;
   d1 := pg_temp.jx_road('冒煙丁路', 'TRN.9420600.LV3', 'LINESTRING(158600 2458800, 158800 2458800)', pg_temp.box(158600, 2458790, 158810, 2458810));
   d2 := pg_temp.jx_road('冒煙丁路', 'TRN.9420600.LV3', 'LINESTRING(158800 2458800, 159000 2458800)', pg_temp.box(158790, 2458790, 159000, 2458810));
   ff := pg_temp.jx_road('冒煙己路', 'TRN.9420600.LV2', 'LINESTRING(158000 2458200, 158450 2458200)', pg_temp.box(158000, 2458190, 158450, 2458210));
   gg := pg_temp.jx_road('冒煙庚路', 'TRN.9420600.LV3', 'LINESTRING(158100 2458200, 158450 2458205)',
-          ST_Buffer(ST_GeomFromText('LINESTRING(158100 2458200, 158450 2458205)', 3826), 8, 'endcap=flat'));
+          pg_temp.w(ST_Buffer(ST_GeomFromText('LINESTRING(158100 2458200, 158450 2458205)', 3826), 8, 'endcap=flat')));
   -- 縫路：道路面兩塊之間只差 0.000001 m（切開的面和路口面融合後留下的裂縫就是這樣）：
   -- 閉合後是一塊 200 × 20 m，面寬 2 × 4000 ÷ 440 ≈ 18.18 m；沒閉合是兩塊各算周長 ≈ 16.67 m
   ck := pg_temp.jx_road('冒煙縫路', 'TRN.9420600.LV3', 'LINESTRING(158000 2457810, 158200 2457810)',
@@ -7178,13 +7417,13 @@ BEGIN
   SELECT width_m INTO wb0 FROM core.feature_shape_width WHERE feature_id = bs;
 
   -- P1
-  j1 := core.cut_junction(ST_SetSRID(ST_MakePoint(158500, 2458500), 3826));
+  j1 := core.cut_junction(pg_temp.w(ST_SetSRID(ST_MakePoint(158500, 2458500), 3826)));
   SELECT fg.geom_id, g.geom INTO jg, jgeom FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = j1 AND fg.role = 'surface';
   SELECT name INTO nm FROM core.feature WHERE id = j1;
   SELECT array_agg(feature_id ORDER BY feature_id) INTO linked FROM core.feature_geom WHERE geom_id = jg AND NOT drawn;
   SELECT array_agg(to_feature ORDER BY to_feature) INTO grp FROM core.feature_relation
   WHERE from_feature = j1 AND rel_type = 'grouped_in' AND valid_to IS NULL;
-  area1 := ST_Area(jgeom);
+  area1 := ST_Area(pg_temp.m(jgeom));
   -- (1) 路口面＝320 m²（別條路、高架的重疊沒接進來）
   o1 := COALESCE(abs(area1 - 320) < 1, false);
   -- (2) 名稱：台／臺算同一條
@@ -7193,7 +7432,7 @@ BEGIN
   o3 := COALESCE(linked = ARRAY(SELECT x FROM unnest(ARRAY[a, bs, bn, e]) x ORDER BY 1) AND grp = linked
                  AND ST_Equals(pg_temp.own_surface(h), h_before), false);
   -- (4) 道路自己的面不再蓋到路口面
-  SELECT count(*) INTO own_left FROM unnest(linked) x WHERE ST_Area(ST_Intersection(pg_temp.own_surface(x), jgeom)) > 0.5;
+  SELECT count(*) INTO own_left FROM unnest(linked) x WHERE ST_Area(pg_temp.m(ST_Intersection(pg_temp.own_surface(x), jgeom))) > 0.5;
   o4 := COALESCE(own_left = 0, false);
   -- (5) 地圖上只畫一次、由路口畫；編輯頁的形狀路口那筆 drawn
   SELECT count(*), bool_and(v.id = j1) INTO n_draw, draw_by_j FROM core.v_line_area v WHERE v.geom_id = jg;
@@ -7212,13 +7451,13 @@ BEGIN
 
   -- (8) P2 頭尾相接不是路口；P3 路口面只取圓內
   BEGIN
-    PERFORM core.cut_junction(ST_SetSRID(ST_MakePoint(158800, 2458800), 3826));
+    PERFORM core.cut_junction(pg_temp.w(ST_SetSRID(ST_MakePoint(158800, 2458800), 3826)));
     e_joint := '切出來了';
   EXCEPTION WHEN OTHERS THEN
     e_joint := SQLERRM;
   END;
-  j3 := core.cut_junction(ST_SetSRID(ST_MakePoint(158100, 2458200), 3826));
-  SELECT fg.geom_id, ST_MaxDistance(g.geom, ST_SetSRID(ST_MakePoint(158100, 2458200), 3826)) INTO jg3, maxd3
+  j3 := core.cut_junction(pg_temp.w(ST_SetSRID(ST_MakePoint(158100, 2458200), 3826)));
+  SELECT fg.geom_id, ST_MaxDistance(pg_temp.m(g.geom), ST_SetSRID(ST_MakePoint(158100, 2458200), 3826)) INTO jg3, maxd3
   FROM core.feature_geom fg JOIN core.geom g ON g.id = fg.geom_id WHERE fg.feature_id = j3 AND fg.role = 'surface';
   o8 := COALESCE(e_joint LIKE '這裡不是路口%' AND maxd3 < 36, false);
 
@@ -7226,8 +7465,8 @@ BEGIN
   UPDATE core.feature SET status = 'demolished', exist_to = core.today_tw(), exist_to_prec = 'D' WHERE id = j1;
   SELECT count(*) INTO n_link_end FROM core.feature_geom WHERE geom_id = jg AND NOT drawn;
   SELECT count(*) INTO n_grp_end FROM core.feature_relation WHERE from_feature = j1 AND rel_type = 'grouped_in' AND valid_to IS NULL;
-  a_area_end := ST_Area(pg_temp.own_surface(a));
-  bs_area_end := ST_Area(pg_temp.own_surface(bs));
+  a_area_end := ST_Area(pg_temp.m(pg_temp.own_surface(a)));
+  bs_area_end := ST_Area(pg_temp.m(pg_temp.own_surface(bs)));
   o9 := COALESCE(n_link_end = 0 AND n_grp_end = 0 AND abs(a_area_end - 20000) < 1 AND abs(bs_area_end - 8160) < 1, false);
 
   -- (10) 結束己路：路口不擋；P3 路口歸入己路的 Group 結束、歸入庚路的留著，路口還在
@@ -7257,6 +7496,8 @@ BEGIN
            left(e_joint, 20), round(maxd3::numeric, 1), n_link_end, n_grp_end, round(a_area_end::numeric), round(bs_area_end::numeric),
            left(e_blk, 20), j3_grp_f, j3_grp_g, j3_status));
 EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS e_blk = PG_EXCEPTION_CONTEXT;
+  RAISE WARNING '第 244 項出錯的位置：%', e_blk;
   RESET ROLE;
   INSERT INTO t_result VALUES (244, '路口', false, SQLERRM);
 END $$;
@@ -7326,7 +7567,7 @@ BEGIN
   e_rm_road := pg_temp.app(format('SELECT edit.remove_shape(%s, %s, %s, %s)', a, pg_temp.ver(a), jg, pg_temp.gver(jg)));
   e_rm_j := pg_temp.app(format('SELECT edit.remove_shape(%s, %s, %s, %s)', j, pg_temp.ver(j), jg, pg_temp.gver(jg)));
   e_upd_road := pg_temp.app(format('UPDATE edit.shape SET geom = geom, base_version = %s WHERE id = %s AND feature_id = %s', pg_temp.gver(jg), jg, a));
-  e_upd_j := pg_temp.app(format('UPDATE edit.shape SET geom = ST_Translate(geom, 0.5, 0), base_version = %s WHERE id = %s AND feature_id = %s',
+  e_upd_j := pg_temp.app(format('UPDATE edit.shape SET geom = pg_temp.tr(geom, 0.5, 0), base_version = %s WHERE id = %s AND feature_id = %s',
                                 pg_temp.gver(jg), jg, j));
   o3 := COALESCE(e_merge LIKE '這是共用的面%' AND e_split LIKE '這是共用的面%' AND e_rm_road LIKE '這是共用的面%' AND e_rm_j LIKE '這是共用的面%'
                  AND e_upd_road LIKE '%只能看%' AND e_upd_j IS NULL, false);
@@ -7378,7 +7619,7 @@ BEGIN
   c := pg_temp.jx_road('冒煙接合丙路', 'TRN.9420600.LV3', 'LINESTRING(163600 2460300, 163600 2461300)', pg_temp.box(163592, 2460300, 163608, 2461300));
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;
   SET CONSTRAINTS core.t95_integrity DEFERRED;
-  j := core.cut_junction(ST_SetSRID(ST_MakePoint(163600, 2460500), 3826));
+  j := core.cut_junction(pg_temp.w(ST_SetSRID(ST_MakePoint(163600, 2460500), 3826)));
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;
   SET CONSTRAINTS core.t95_integrity DEFERRED;
   SELECT ST_X(p), ST_Y(p) INTO plon, plat FROM ST_Transform(ST_SetSRID(ST_MakePoint(163600, 2460500), 3826), 4326) p;
@@ -7394,7 +7635,7 @@ BEGIN
   -- (2)
   SELECT geom_id INTO ga FROM core.feature_geom WHERE feature_id = a AND role = 'centerline';
   SELECT geom_id INTO gb FROM core.feature_geom WHERE feature_id = b AND role = 'centerline';
-  e_join := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, ST_GeomFromText(%L, 3826), %s, %s)$q$,
+  e_join := pg_temp.app(format($q$SELECT edit.shape_join(%s, %s, %s, %s, %s, %s, pg_temp.w(ST_GeomFromText(%L, 3826)), %s, %s)$q$,
             a, ga, pg_temp.gver(ga), b, gb, pg_temp.gver(gb), 'MULTILINESTRING((163000 2460500, 163500 2460500, 164000 2460500))', pg_temp.ver(a), pg_temp.ver(b)));
   o2 := COALESCE(e_join LIKE '%連結著路口%先刪除這些路口%', false);
 
@@ -7475,13 +7716,13 @@ BEGIN
   UPDATE core.feature_type SET map_hidden = true WHERE code = 'LMK.LIFE.ZFSMOKE.HID';
   INSERT INTO core.type_attr_def (type_code, code, name_zh, data_type) VALUES ('LMK.LIFE.ZFSMOKE', 'zf_n', '冒煙篩選數', 'integer') RETURNING id INTO aid;
   SELECT v.village_code, ST_PointOnSurface(v.geom) INTO vc, pt FROM ref.village v WHERE v.village_code LIKE '66000010%' ORDER BY v.village_code LIMIT 1;
-  pa := pg_temp.zf_lmk('冒煙篩選甲', 'LMK.LIFE.ZFSMOKE.SUB', ST_SetSRID(ST_MakePoint(165000, 2462000), 3826), 'active');
-  pb := pg_temp.zf_lmk('冒煙篩選乙', 'LMK.LIFE.ZFSMOKE', ST_SetSRID(ST_MakePoint(165000, 2462300), 3826), 'active');
-  pc := pg_temp.zf_lmk('冒煙篩選丙', 'LMK.LIFE.ZFSMOKE', ST_SetSRID(ST_MakePoint(165900, 2462000), 3826), 'active');
-  pd := pg_temp.zf_lmk('冒煙篩選丁', 'LMK.LIFE.ZFSMOKE.HID', ST_SetSRID(ST_MakePoint(165100, 2462000), 3826), 'active');
+  pa := pg_temp.zf_lmk('冒煙篩選甲', 'LMK.LIFE.ZFSMOKE.SUB', pg_temp.w(ST_SetSRID(ST_MakePoint(165000, 2462000), 3826)), 'active');
+  pb := pg_temp.zf_lmk('冒煙篩選乙', 'LMK.LIFE.ZFSMOKE', pg_temp.w(ST_SetSRID(ST_MakePoint(165000, 2462300), 3826)), 'active');
+  pc := pg_temp.zf_lmk('冒煙篩選丙', 'LMK.LIFE.ZFSMOKE', pg_temp.w(ST_SetSRID(ST_MakePoint(165900, 2462000), 3826)), 'active');
+  pd := pg_temp.zf_lmk('冒煙篩選丁', 'LMK.LIFE.ZFSMOKE.HID', pg_temp.w(ST_SetSRID(ST_MakePoint(165100, 2462000), 3826)), 'active');
   pe := pg_temp.zf_lmk('冒煙篩選戊', 'LMK.LIFE.ZFSMOKE', pt, 'active');
-  pf := pg_temp.zf_lmk('冒煙篩選己', 'LMK.LIFE.ZFSMOKE', ST_SetSRID(ST_MakePoint(165200, 2462000), 3826), 'inactive');
-  pgg := pg_temp.zf_lmk('冒煙篩選庚', 'LMK.LIFE.CONV', ST_SetSRID(ST_MakePoint(165000, 2462600), 3826), 'active');
+  pf := pg_temp.zf_lmk('冒煙篩選己', 'LMK.LIFE.ZFSMOKE', pg_temp.w(ST_SetSRID(ST_MakePoint(165200, 2462000), 3826)), 'inactive');
+  pgg := pg_temp.zf_lmk('冒煙篩選庚', 'LMK.LIFE.CONV', pg_temp.w(ST_SetSRID(ST_MakePoint(165000, 2462600), 3826)), 'active');
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (pgg, 'LMK.LIFE.ZFSMOKE.SUB', false);
   UPDATE core.feature_class SET attrs = jsonb_build_object(aid::text, 5) WHERE feature_id = pa AND is_primary;
   UPDATE core.feature_class SET attrs = jsonb_build_object(aid::text, 12) WHERE feature_id = pc AND is_primary;
@@ -7640,7 +7881,7 @@ DECLARE f bigint; g bigint;
 BEGIN
   INSERT INTO core.feature (name, status, display_rank) VALUES (nm, 'active', rk) RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'LMK.LIFE.ZDSMOKE', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(170000 + dx, 2470000 + dy), 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(170000 + dx, 2470000 + dy), 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'anchor');
   RETURN f;
 END $f$;
@@ -8279,7 +8520,7 @@ BEGIN
   SET LOCAL plan_cache_mode = force_generic_plan;
   EXECUTE 'PREPARE p_smoke263(geometry, integer) AS SELECT count(*) FROM pub.transport_single c '
           'WHERE c.geom && $1 AND $2 BETWEEN c.min_zoom AND c.max_zoom';
-  EXECUTE 'EXPLAIN (FORMAT JSON) EXECUTE p_smoke263(ST_Transform(ST_TileEnvelope(15, 27370, 14114), 3826), 15)' INTO plan;
+  EXECUTE 'EXPLAIN (FORMAT JSON) EXECUTE p_smoke263(ST_Transform(ST_TileEnvelope(15, 27370, 14114), 4326), 15)' INTO plan;
   DEALLOCATE p_smoke263;
   SELECT string_agg(DISTINCT r #>> '{}', '、') INTO seq
   FROM jsonb_path_query(plan, 'strict $.**? (@."Node Type" == "Seq Scan")."Relation Name"') r
@@ -8361,9 +8602,9 @@ EXCEPTION WHEN OTHERS THEN
 END $$;
 
 -- 266. 全面性的設定改了全部重做（0100）：快取清空、記下全部重做的要求（0 筆的更新也算）；
---      補做的第一次呼叫把資料範圍蓋到的 z11～z17 全部排進佇列
+--      補做的第一次呼叫把有資料的 z11～z17 的格全部排進佇列（0133：只排有資料的格，不是整個外框）
 DO $$
-DECLARE expect integer; queued integer; cached integer; req timestamptz; r text;
+DECLARE missed integer; empty_ integer; levels integer; queued integer; cached integer; req timestamptz; r text;
 BEGIN
   IF to_regclass('tile.cache') IS NULL THEN
     INSERT INTO t_result VALUES (266, '全面設定改了全部重做', NULL, '0100 還沒套用');
@@ -8376,12 +8617,16 @@ BEGIN
   SELECT count(*) INTO cached FROM tile.cache;
   SELECT all_requested_at INTO req FROM tile.state;
   r := tile.build_next();
-  SELECT count(DISTINCT c) INTO expect FROM (SELECT ST_SetSRID(ST_Extent(geom)::geometry, 3826) AS e FROM core.geom) x, tile.cells_for(x.e) c;
-  SELECT count(*) INTO queued FROM tile.queue;
+  SELECT count(*), count(DISTINCT z) INTO queued, levels FROM tile.queue;
+  -- 抽 2,000 筆幾何：它們蓋到的格都要排到（和存檔時標記用的 tile.cells_for 同一套）
+  SELECT count(*) INTO missed FROM (SELECT geom FROM core.geom WHERE NOT tile.huge(geom) ORDER BY md5(id::text) LIMIT 2000) g, tile.cells_for(g.geom) c
+  WHERE NOT EXISTS (SELECT 1 FROM tile.queue q WHERE (q.z, q.x, q.y) = (c.z, c.x, c.y));
+  -- 排到的格都要有資料
+  SELECT count(*) INTO empty_ FROM tile.queue q WHERE NOT EXISTS (SELECT 1 FROM core.geom g WHERE g.geom && pub.tile_query_box(q.z, q.x, q.y));
   INSERT INTO t_result VALUES (266, '全面性的設定（ref.feature_level）改了：快取清空、補做時全部排進佇列',
-    cached = 0 AND req IS NOT NULL AND expect > 1000 AND queued = expect AND r = format('全部排進佇列 %s 格', expect)
+    cached = 0 AND req IS NOT NULL AND queued > 1000 AND levels = 7 AND missed = 0 AND empty_ = 0 AND r = format('全部排進佇列 %s 格', queued)
       AND (SELECT all_requested_at FROM tile.state) IS NULL,
-    format('快取剩 %s 列；要求 %s；補做回「%s」，應排 %s 格、排了 %s 格', cached, req IS NOT NULL, r, expect, queued));
+    format('快取剩 %s 列；要求 %s；補做回「%s」，排了 %s 格、%s 級；有資料沒排到 %s 格；排到但沒有資料 %s 格', cached, req IS NOT NULL, r, queued, levels, missed, empty_));
   DELETE FROM tile.queue;
 EXCEPTION WHEN OTHERS THEN
   INSERT INTO t_result VALUES (266, '全面設定改了全部重做', false, SQLERRM);
@@ -8648,6 +8893,7 @@ BEGIN
       base - 'vector',                                                             -- 沒有檔案資訊
       base || '{"vector":{"srs":3826,"encoding":"auto","layers":[{"name":"a","count":1}]}}',   -- 坐標系統是數字不是文字
       base || '{"vector":{"srs":"3857","encoding":"auto","layers":[{"name":"a","count":1}]}}', -- 不認得的坐標系統
+      base || '{"vector":{"srs":"32661","encoding":"auto","layers":[{"name":"a","count":1}]}}', -- UTM 沒有第 61 帶（0132）
       base || '{"vector":{"srs":"local","encoding":"auto","layers":[]}}',          -- 沒有圖層
       base || '{"vector":{"srs":"local","encoding":"auto","layers":[{"name":"a","count":-1}]}}', -- 筆數是負的
       base || '{"vector":{"srs":"local","encoding":"auto","layers":[{"name":"a","count":1}],"x":1}}', -- 不認得的欄位
@@ -8664,7 +8910,10 @@ BEGIN
       END;
     END LOOP;
   END;
-  o3 := n_bad = 9 AND errs = '';
+  -- UTM 的讀入坐標系統存得進去（0132）
+  PERFORM edit.georef_put('smoke.geo5', jsonb_build_object('kind', 'vector', 'sha256', repeat('b8', 32), 'fileName', 'utm.dxf', 'fileSize', 1,
+          'method', 'pwaffine', 'points', '[]'::jsonb, 'vector', jsonb_set(info, '{srs}', '"32651"')));
+  o3 := n_bad = 10 AND errs = '' AND edit.georef_get('smoke.geo5', 'vector', repeat('b8', 32)) -> 'vector' ->> 'srs' = '32651';
   -- 直接寫表：向量檔沒有檔案資訊、影像帶檔案資訊都被 CHECK 擋
   o4 := true;
   BEGIN
@@ -8680,7 +8929,7 @@ BEGIN
   END;
   INSERT INTO t_result VALUES (274, '向量檔的定位檔（存得進去、負的來源點、檔案資訊、方法分種類、清單、CHECK）',
     COALESCE(o1 AND o2 AND o3 AND o4, false),
-    format('[%s] 存讀 %s；清單 %s 份、同 SHA 共 %s 份；擋下 %s／9 %s；直接寫表 %s',
+    format('[%s] 存讀 %s；清單 %s 份、同 SHA 共 %s 份；擋下 %s／10 %s；直接寫表 %s',
            concat(left(COALESCE(o1::text, 'n'), 1), left(COALESCE(o2::text, 'n'), 1), left(COALESCE(o3::text, 'n'), 1), left(COALESCE(o4::text, 'n'), 1)),
            COALESCE(o1::text, 'NULL'), jsonb_array_length(l1), n_rows, n_bad, errs, o4));
 EXCEPTION WHEN OTHERS THEN
@@ -8800,11 +9049,11 @@ BEGIN
   SELECT * INTO tb16 FROM pg_temp.tile_of(155200, 2454800, 16);
   -- 基準：放資料前這兩格已有東西（真實資料或別的測試）→ 無法驗證
   base := COALESCE(length(pub.tile_landmark_point(17, t17.tx, t17.ty)), 0) + COALESCE(length(pub.tile_building(17, tb17.tx, tb17.ty)), 0);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(154800, 2454800), 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakePoint(154800, 2454800), 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature (name, name_en) VALUES ('冒煙英文名地標', 'Smoke English Landmark') RETURNING id INTO f;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (f, 'LMK.LIFE.CONV', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (f, g, 'anchor');
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_Buffer(ST_SetSRID(ST_MakePoint(155200, 2454800), 3826), 20, 1), 'tc_bld') RETURNING id INTO gb;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_Buffer(ST_SetSRID(ST_MakePoint(155200, 2454800), 3826), 20, 1)), 'tc_bld') RETURNING id INTO gb;
   INSERT INTO core.feature (name_en) VALUES ('Smoke English Building') RETURNING id INTO fb;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (fb, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (fb, gb, 'footprint');
@@ -9226,7 +9475,7 @@ END $$;
 --      建物分類 STR.BLD.ZXSMOKE。甲 (165000, 2462000) 使用中、存在開始 2020-05（精確到月）、數 7、型 A、簡稱「冒甲」；
 --      乙 (165000, 2462300) 使用中；丙 (165020, 2462000) 停用／歇業；丁 建物面，中心 (165010, 2462000)、邊長 16 m。
 --      291 篩選結果的筆數：地標點 2、建物 1、圖徵 3、欄位有那兩個；加狀態停用 → 地標點 3；只要建物 → 1
---      292 每一列的內容：甲的名稱、簡稱、分類路徑、狀態、存在開始、屬性（代碼換成選項名稱）、幾何是 3826；limit 1 只回 1 列
+--      292 每一列的內容：甲的名稱、簡稱、分類路徑、狀態、存在開始、屬性（代碼換成選項名稱）、幾何是經緯度（0131）；limit 1 只回 1 列
 --      293 目前畫面（x 164950～165050、y 2461950～2462050）：甲、丁 2 列（乙在外、丙歇業）；畫面範圍不正確擋
 --      294 權限：檢視者擋；fgis_app 能執行 export_count、export_features，不能執行組查詢的 export_geoms_sql
 DO $$
@@ -9246,12 +9495,12 @@ BEGIN
   INSERT INTO core.code_list_item (list_code, code, name_zh) VALUES ('zx_smoke', 'A', '甲型');
   INSERT INTO core.type_attr_def (type_code, code, name_zh, data_type) VALUES ('LMK.LIFE.ZXSMOKE', 'zx_n', '冒煙匯出數', 'integer') RETURNING id INTO ai;
   INSERT INTO core.type_attr_def (type_code, code, name_zh, data_type, code_list) VALUES ('LMK.LIFE.ZXSMOKE', 'zx_c', '冒煙匯出型', 'code', 'zx_smoke') RETURNING id INTO ac;
-  pa := pg_temp.zf_lmk('冒煙匯出甲', 'LMK.LIFE.ZXSMOKE', ST_SetSRID(ST_MakePoint(165000, 2462000), 3826), 'active');
-  pb := pg_temp.zf_lmk('冒煙匯出乙', 'LMK.LIFE.ZXSMOKE', ST_SetSRID(ST_MakePoint(165000, 2462300), 3826), 'active');
-  pc := pg_temp.zf_lmk('冒煙匯出丙', 'LMK.LIFE.ZXSMOKE', ST_SetSRID(ST_MakePoint(165020, 2462000), 3826), 'inactive');
+  pa := pg_temp.zf_lmk('冒煙匯出甲', 'LMK.LIFE.ZXSMOKE', pg_temp.w(ST_SetSRID(ST_MakePoint(165000, 2462000), 3826)), 'active');
+  pb := pg_temp.zf_lmk('冒煙匯出乙', 'LMK.LIFE.ZXSMOKE', pg_temp.w(ST_SetSRID(ST_MakePoint(165000, 2462300), 3826)), 'active');
+  pc := pg_temp.zf_lmk('冒煙匯出丙', 'LMK.LIFE.ZXSMOKE', pg_temp.w(ST_SetSRID(ST_MakePoint(165020, 2462000), 3826)), 'inactive');
   INSERT INTO core.feature (name, status) VALUES ('冒煙匯出丁', 'active') RETURNING id INTO pd;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (pd, 'STR.BLD.ZXSMOKE', true);
-  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakeEnvelope(165002, 2461992, 165018, 2462008), 3826), 'osm') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code) VALUES (pg_temp.w(ST_SetSRID(ST_MakeEnvelope(165002, 2461992, 165018, 2462008), 3826)), 'osm') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (pd, g, 'footprint');
   UPDATE core.feature SET exist_from = '2020-05-01', exist_from_prec = 'M' WHERE id = pa;
   INSERT INTO core.feature_name (feature_id, name, name_type) VALUES (pa, '冒甲', 'short');
@@ -9282,8 +9531,8 @@ BEGIN
                  AND row1.type_path LIKE '% › % › 冒煙匯出測試' AND row1.type_code = 'LMK.LIFE.ZXSMOKE' AND row1.status = '使用中'
                  AND row1.exist_from = '2020-05' AND row1.exist_to IS NULL
                  AND row1.attrs = jsonb_build_object(ai::text, 7, ac::text, '甲型')
-                 AND (row1.geojson::jsonb -> 'coordinates') = '[165000, 2462000]'::jsonb AND NOT (row1.geojson::jsonb ? 'crs') AND n1 = 1, false);
-  INSERT INTO t_result VALUES (292, '匯出：每一列的基本資料、分類路徑、存在時間、屬性（代碼換名稱）、3826 幾何（不帶 crs，0113）、上限', o2,
+                 AND ST_Distance(pg_temp.m(ST_SetSRID(ST_GeomFromGeoJSON(row1.geojson), 4326)), ST_SetSRID(ST_MakePoint(165000, 2462000), 3826)) < 0.001 AND NOT (row1.geojson::jsonb ? 'crs') AND n1 = 1, false);
+  INSERT INTO t_result VALUES (292, '匯出：每一列的基本資料、分類路徑、存在時間、屬性（代碼換名稱）、經緯度幾何（誤差小於 1 mm、不帶 crs，0113、0131）、上限', o2,
     format('%s／%s／%s／%s／%s／%s／%s／%s；limit 1 → %s 列', row1.name, row1.short_name, row1.type_path, row1.status, row1.exist_from,
            row1.attrs, row1.geojson, row1.layer || ':' || row1.dim, n1));
 EXCEPTION WHEN OTHERS THEN
@@ -9409,7 +9658,7 @@ BEGIN
       AND auth.expand_permissions(ARRAY['edit_r']) = CASE WHEN EXISTS (SELECT 1 FROM auth.permission WHERE code = 'feat_edit')
             THEN ARRAY['edit', 'edit_r', 'feat_edit', 'view', 'view_r'] ELSE ARRAY['edit', 'edit_r', 'view', 'view_r'] END   -- 0122 起含 feat_edit
       AND auth.expand_permissions(ARRAY['admin']) = ARRAY['admin', 'view']
-      AND auth.expand_permissions(ARRAY['review_r']) = ARRAY['review', 'review_r', 'view', 'view_r']
+      AND array_remove(auth.expand_permissions(ARRAY['review_r']), 'edit') = ARRAY['review', 'review_r', 'view', 'view_r']   -- 0138 起另含 edit（第 358 項）
       AND auth.expand_permissions(ARRAY['view_r']) = ARRAY['view', 'view_r']
       AND auth.expand_permissions('{}') = '{}'
       AND NOT 'edit' = ANY (auth.expand_permissions(ARRAY['admin_r'])), false),
@@ -9979,25 +10228,25 @@ BEGIN
     RETURN;
   END IF;
   a := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙P4甲棟', 'STR.BLD.HIGHRISE', 'footprint',
-         ST_GeomFromText('POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))', 3826))$q$,
+         pg_temp.w(ST_GeomFromText('POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))', 3826)))$q$,
          x0, y0, x0 + 10, y0, x0 + 10, y0 + 10, x0, y0 + 10, x0, y0));
   b := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_role, new_geom) VALUES ('冒煙P4乙棟', 'STR.BLD.HIGHRISE', 'footprint',
-         ST_GeomFromText('POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))', 3826))$q$,
+         pg_temp.w(ST_GeomFromText('POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))', 3826)))$q$,
          x0 + 10, y0, x0 + 20, y0, x0 + 20, y0 + 10, x0 + 10, y0 + 10, x0 + 10, y0));
   ga := pg_temp.bg(a); gb := pg_temp.bg(b);
   UPDATE core.feature SET sensitive_mark = true WHERE id = b;
   -- 甲棟的右上角 (x0+10, y0+10) 移到 (x0+11, y0+12)
-  e := pg_temp.as_k(format('UPDATE edit.shape SET geom = ST_GeomFromText(%L, 3826), base_version = %s WHERE id = %s AND feature_id = %s',
+  e := pg_temp.as_k(format('UPDATE edit.shape SET geom = pg_temp.w(ST_GeomFromText(%L, 3826)), base_version = %s WHERE id = %s AND feature_id = %s',
          format('MULTIPOLYGON(((%s %s, %s %s, %s %s, %s %s, %s %s)))', x0, y0, x0 + 10, y0, x0 + 11, y0 + 12, x0, y0 + 10, x0, y0),
          pg_temp.gver(ga), ga, a), 'smoke-p4-ed');
-  SELECT EXISTS (SELECT 1 FROM ST_DumpPoints((SELECT geom FROM core.geom WHERE id = gb)) d WHERE ST_DWithin(d.geom, ST_SetSRID(ST_MakePoint(x0 + 11, y0 + 12), 3826), 0.0005)),
-         NOT EXISTS (SELECT 1 FROM ST_DumpPoints((SELECT geom FROM core.geom WHERE id = gb)) d WHERE ST_DWithin(d.geom, ST_SetSRID(ST_MakePoint(x0 + 10, y0 + 10), 3826), 0.0005))
+  SELECT EXISTS (SELECT 1 FROM ST_DumpPoints((SELECT geom FROM core.geom WHERE id = gb)) d WHERE ST_DWithin(pg_temp.m(d.geom), ST_SetSRID(ST_MakePoint(x0 + 11, y0 + 12), 3826), 0.0005)),
+         NOT EXISTS (SELECT 1 FROM ST_DumpPoints((SELECT geom FROM core.geom WHERE id = gb)) d WHERE ST_DWithin(pg_temp.m(d.geom), ST_SetSRID(ST_MakePoint(x0 + 10, y0 + 10), 3826), 0.0005))
     INTO moved, old_gone;
   -- 進階編輯者把甲棟的右下角 (x0+10, y0) 移到 (x0+9, y0-1)：伺服器不另外移乙棟（前端看得到乙棟，會自己一起送）
-  e2 := pg_temp.as_k(format('UPDATE edit.shape SET geom = ST_GeomFromText(%L, 3826), base_version = %s WHERE id = %s AND feature_id = %s',
+  e2 := pg_temp.as_k(format('UPDATE edit.shape SET geom = pg_temp.w(ST_GeomFromText(%L, 3826)), base_version = %s WHERE id = %s AND feature_id = %s',
          format('MULTIPOLYGON(((%s %s, %s %s, %s %s, %s %s, %s %s)))', x0, y0, x0 + 9, y0 - 1, x0 + 11, y0 + 12, x0, y0 + 10, x0, y0),
          pg_temp.gver(ga), ga, a), 'smoke-p4-er');
-  SELECT EXISTS (SELECT 1 FROM ST_DumpPoints((SELECT geom FROM core.geom WHERE id = gb)) d WHERE ST_DWithin(d.geom, ST_SetSRID(ST_MakePoint(x0 + 10, y0), 3826), 0.0005))
+  SELECT EXISTS (SELECT 1 FROM ST_DumpPoints((SELECT geom FROM core.geom WHERE id = gb)) d WHERE ST_DWithin(pg_temp.m(d.geom), ST_SetSRID(ST_MakePoint(x0 + 10, y0), 3826), 0.0005))
     INTO still;
   UPDATE core.feature SET sensitive_mark = false WHERE id = b;
   INSERT INTO t_result VALUES (314, '機敏編輯：一般編輯者移共用的角，看不到的機敏建物跟著移；進階編輯者存時伺服器不另外移',
@@ -10684,12 +10933,12 @@ BEGIN
   PERFORM set_config('fgis.source', 'test:smoke', true);
   PERFORM set_config('fgis.user', 'smoke.editor', true);
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_GeomFromText('POLYGON((217400 2669600,217430 2669600,217430 2669630,217400 2669630,217400 2669600))', 3826), 'tc_bld') RETURNING id INTO g;
+  VALUES (pg_temp.w(ST_GeomFromText('POLYGON((217400 2669600,217430 2669600,217430 2669630,217400 2669630,217400 2669600))', 3826)), 'tc_bld') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('冒煙重要甲樓') RETURNING id INTO b1;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (b1, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (b1, g, 'footprint');
   INSERT INTO core.geom (geom, method_code)
-  VALUES (ST_GeomFromText('POLYGON((217450 2669600,217480 2669600,217480 2669630,217450 2669630,217450 2669600))', 3826), 'tc_bld') RETURNING id INTO g;
+  VALUES (pg_temp.w(ST_GeomFromText('POLYGON((217450 2669600,217480 2669600,217480 2669630,217450 2669630,217450 2669600))', 3826)), 'tc_bld') RETURNING id INTO g;
   INSERT INTO core.feature (name) VALUES ('冒煙重要乙樓') RETURNING id INTO b2;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (b2, 'STR.BLD', true);
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (b2, g, 'footprint');
@@ -10739,7 +10988,7 @@ BEGIN
   INSERT INTO core.external_id (scheme, external_id, source_code, feature_id) VALUES ('SMOKE', 'zzb-1', 'ZZB', r2);
   INSERT INTO core.feature (name, status) VALUES ('冒煙來源丁路', 'planned') RETURNING id INTO r3;
   INSERT INTO core.feature_class (feature_id, type_code, is_primary) VALUES (r3, 'TRN.9420600.LV3', true);
-  INSERT INTO core.geom (geom, method_code, source_code) VALUES (ST_GeomFromText('LINESTRING(165000 2462800, 165500 2462800)', 3826), 'osm', 'ZZD') RETURNING id INTO g;
+  INSERT INTO core.geom (geom, method_code, source_code) VALUES (pg_temp.w(ST_GeomFromText('LINESTRING(165000 2462800, 165500 2462800)', 3826)), 'osm', 'ZZD') RETURNING id INTO g;
   INSERT INTO core.feature_geom (feature_id, geom_id, role) VALUES (r3, g, 'centerline');
   SET CONSTRAINTS core.t95_integrity IMMEDIATE;
   SET CONSTRAINTS core.t95_integrity DEFERRED;
@@ -10855,9 +11104,1665 @@ EXCEPTION WHEN OTHERS THEN
   INSERT INTO t_result VALUES (337, '帳號的當地坐標系統', false, SQLERRM);
 END $$;
 
+-- 338. 儲存坐標系是 4326（0131）：core、ref、pub、admin、edit 的幾何欄位全是 4326（edit.feature 的 new_geom 不定）；
+--      寫入前換成 4326：3826 的轉換、4326 的逐位元不變、沒有 SRID 的擋下；轉換時修過的形狀，差異任何一處都不到 5 mm 寬
+DO $$
+DECLARE other text; p geometry := ST_SetSRID(ST_MakePoint(120.6869123456, 24.1373123456), 4326); same boolean; conv boolean; e text := '沒有擋'; n_log int; n_wide int;
+BEGIN
+  IF to_regprocedure('edit.to_store(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (338, '儲存坐標系是 4326', NULL, '0131 還沒套用'); RETURN;
+  END IF;
+  SELECT string_agg(format('%s.%s.%s=%s', f_table_schema, f_table_name, f_geometry_column, srid), '、') INTO other FROM geometry_columns
+  WHERE f_table_schema IN ('core', 'ref', 'pub', 'admin', 'edit') AND srid <> 4326 AND NOT (srid = 0 AND f_table_schema = 'edit');
+  same := ST_AsBinary(edit.to_store(p)) = ST_AsBinary(p);
+  conv := ST_SRID(edit.to_store(pg_temp.m(p))) = 4326 AND core.dist_m(edit.to_store(pg_temp.m(p)), p) < 0.0001;
+  BEGIN PERFORM edit.to_store(ST_SetSRID(p, 0)); EXCEPTION WHEN OTHERS THEN e := SQLERRM; END;
+  SELECT count(*) FILTER (WHERE repaired), count(*) FILTER (WHERE repaired AND wide IS DISTINCT FROM false) INTO n_log, n_wide FROM core.crs_convert_log;
+  INSERT INTO t_result VALUES (338, '儲存坐標系是 4326：幾何欄位、寫入前的轉換、沒有坐標系統的擋下、修過的形狀差異不到 5 mm 寬',
+    COALESCE(other IS NULL AND same AND conv AND e LIKE '%沒有坐標系統%' AND n_wide = 0, false),
+    format('不是 4326 的：%s；4326 不變 %s、3826 轉換 %s；沒有 SRID「%s」；修過 %s 筆、超過 5 mm 寬 %s 筆', COALESCE(other, '無'), same, conv, e, n_log, n_wide));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (338, '儲存坐標系是 4326', false, SQLERRM);
+END $$;
+
+-- 339. 容許距離以公尺計、臺灣以外也對（0131）：在奧斯陸附近（北緯 60 度，經度 1 度只有約 55.8 km）
+--      東西相距 0.5 m 的兩點：0.6 m 內算、0.4 m 內不算；外框往外擴 100 m 要包住四面八方 100 m 的點、不到 103 m；
+--      依遠近排序：東邊 55.8 m 的比北邊 78 m 的近（直接比度數會排反）；跨 180 度的取短的那一邊
+DO $$
+DECLARE c geometry := ST_SetSRID(ST_MakePoint(10.75, 60), 4326); b geometry; w1 boolean; w2 boolean; h float8; bx geometry; inside int; tight boolean; ord boolean; wrap boolean;
+BEGIN
+  IF to_regprocedure('core.dwithin_m(geometry, geometry, double precision)') IS NULL THEN
+    INSERT INTO t_result VALUES (339, '臺灣以外的容許距離', NULL, '0131 還沒套用'); RETURN;
+  END IF;
+  b := ST_Project(c::geography, 0.5, radians(90))::geometry;
+  w1 := core.dwithin_m(c, b, 0.6); w2 := core.dwithin_m(c, b, 0.4); h := core.hausdorff_m(c, b);
+  bx := core.expand_m(c, 100);
+  SELECT count(*) INTO inside FROM generate_series(0, 350, 10) az WHERE bx && ST_Project(c::geography, 100, radians(az))::geometry;
+  tight := NOT bx && ST_Project(c::geography, 103, radians(90))::geometry AND NOT bx && ST_Project(c::geography, 103, 0)::geometry;
+  ord := core.near_key(ST_Translate(c, 0.001, 0), c) < core.near_key(ST_Translate(c, 0, 0.0007), c);
+  wrap := core.near_key(ST_SetSRID(ST_MakePoint(-179.999, 0), 4326), ST_SetSRID(ST_MakePoint(179.999, 0), 4326)) < 0.00001;
+  INSERT INTO t_result VALUES (339, '容許距離、外擴、遠近排序在高緯度與跨 180 度也對',
+    COALESCE(w1 AND NOT w2 AND abs(h - 0.5) < 0.001 AND inside = 36 AND tight AND ord AND wrap, false),
+    format('0.6 m 內 %s、0.4 m 內 %s、距離 %s；外框包住 %s／36、不過大 %s；東 56 m 排在北 78 m 前 %s；跨 180 度 %s', w1, w2, round(h::numeric, 5), inside, tight, ord, wrap));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (339, '臺灣以外的容許距離', false, SQLERRM);
+END $$;
+
+-- 340. 圖磚的查詢範圍（0131）：全世界都有、包住圖磚加 64/4096 的緩衝（和 ST_AsMVTGeom 裁切的緩衝相同）、不會過大；z0 是整個世界；不存在的圖磚是 NULL
+DO $$
+DECLARE n int := 0; ok_n int := 0; t record; bx geometry; env geometry; pad float8; o0 boolean; on_ boolean; msg text := '';
+BEGIN
+  IF to_regprocedure('edit.to_store(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (340, '圖磚的查詢範圍', NULL, '0131 還沒套用'); RETURN;
+  END IF;
+  FOR t IN SELECT * FROM (VALUES ('臺中', 15, 27370, 14114), ('奧斯陸', 14, 8681, 4760), ('雪梨', 12, 3768, 2457), ('里約', 10, 388, 578)) v(nm, z, x, y) LOOP
+    n := n + 1;
+    bx := pub.tile_query_box(t.z, t.x, t.y);
+    pad := 40075016.68557849 / 2 ^ t.z * 64 / 4096;
+    env := ST_Transform(bx, 3857);
+    -- 四邊各比圖磚多出一個緩衝，差不到緩衝的 1%
+    IF abs(ST_XMin(env) - ST_XMin(ST_TileEnvelope(t.z, t.x, t.y)) + pad) < pad * 0.01 AND abs(ST_XMax(env) - ST_XMax(ST_TileEnvelope(t.z, t.x, t.y)) - pad) < pad * 0.01
+       AND abs(ST_YMin(env) - ST_YMin(ST_TileEnvelope(t.z, t.x, t.y)) + pad) < pad * 0.01 AND abs(ST_YMax(env) - ST_YMax(ST_TileEnvelope(t.z, t.x, t.y)) - pad) < pad * 0.01
+    THEN ok_n := ok_n + 1; ELSE msg := msg || t.nm || ' 不符；'; END IF;
+  END LOOP;
+  o0 := ST_XMin(pub.tile_query_box(0, 0, 0)) = -180 AND ST_XMax(pub.tile_query_box(0, 0, 0)) = 180 AND ST_YMax(pub.tile_query_box(0, 0, 0)) > 85;
+  on_ := pub.tile_query_box(3, 8, 0) IS NULL AND pub.tile_query_box(3, 0, -1) IS NULL;
+  INSERT INTO t_result VALUES (340, '圖磚的查詢範圍：全世界都有、四邊各多一個緩衝；z0 整個世界；不存在的圖磚 NULL',
+    COALESCE(ok_n = n AND o0 AND on_, false), format('%s%s／%s 張符合；z0 %s、不存在的 %s', msg, ok_n, n, o0, on_));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (340, '圖磚的查詢範圍', false, SQLERRM);
+END $$;
+
+-- 341. 形狀融合的備援（0131）：自相交的 8 字形（兩個三角形各 25 m²）和蓋到它的 10×6 m 方塊，一般的融合會拋 TopologyException；
+--      core.union_safe 要回有效的面、而且面積完整（聯集 80 m²；用 ST_Buffer(g, 0) 會靜靜少一塊）；正常的形狀和一般的融合相同
+DO $$
+DECLARE g geometry := ST_GeomFromText('GEOMETRYCOLLECTION(POLYGON((0 0,10 10,10 0,0 10,0 0)),POLYGON((2 2,12 2,12 8,2 8,2 2)))', 3826);
+        plain text := '沒有報錯'; u geometry; n geometry; same boolean;
+BEGIN
+  IF to_regprocedure('core.union_safe(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (341, '形狀融合的備援', NULL, '0131 還沒套用'); RETURN;
+  END IF;
+  BEGIN PERFORM ST_UnaryUnion(g); EXCEPTION WHEN OTHERS THEN plain := SQLERRM; END;
+  u := core.union_safe(g);
+  n := ST_Collect(ST_MakeEnvelope(0, 0, 10, 10, 3826), ST_MakeEnvelope(10, 0, 20, 10, 3826));
+  same := ST_AsBinary(core.union_safe(n)) = ST_AsBinary(ST_UnaryUnion(n));
+  INSERT INTO t_result VALUES (341, '形狀融合的備援：一般的融合報錯時仍回有效、完整的面；正常的形狀不變',
+    CASE WHEN plain = '沒有報錯' THEN NULL ELSE COALESCE(ST_IsValid(u) AND abs(ST_Area(u) - 80) < 0.01 AND same, false) END,
+    format('一般的融合：%s；備援：有效 %s、面積 %s（應 80）；正常的形狀不變 %s', left(plain, 60), ST_IsValid(u), round(ST_Area(u)::numeric, 3), same));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (341, '形狀融合的備援', false, SQLERRM);
+END $$;
+
+-- 342. 國外加一筆，全部重做的格數不暴增（0133）：南太平洋加一個點（不能選會有資料的地方：原本用東京，線上實測留下的地標在同一點，格子沒變多就變紅）；只多它蓋到的格（每級 1～4 格），臺灣的格一格都不少
+DO $$
+DECLARE n0 integer; n1 integer; g bigint; own integer; lost integer; hit integer; t0 timestamptz; ms integer;
+BEGIN
+  IF to_regprocedure('tile.huge(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (342, '國外加一筆，全部重做的格數不暴增', NULL, '0133 還沒套用'); RETURN;
+  END IF;
+  DELETE FROM tile.queue;
+  t0 := clock_timestamp();
+  n0 := tile.enqueue_all();
+  ms := (extract(epoch FROM clock_timestamp() - t0) * 1000)::int;
+  CREATE TEMP TABLE t_q342 AS SELECT z, x, y FROM tile.queue;
+  DELETE FROM tile.queue;
+  INSERT INTO core.geom (geom, method_code) VALUES (ST_SetSRID(ST_MakePoint(-150.3, -30.2), 4326), 'osm') RETURNING id INTO g;
+  DELETE FROM tile.queue;   -- 觸發器標的
+  n1 := tile.enqueue_all();
+  SELECT count(*), count(q.z) INTO own, hit FROM tile.cells_for(ST_SetSRID(ST_MakePoint(-150.3, -30.2), 4326)) c
+  LEFT JOIN tile.queue q ON (q.z, q.x, q.y) = (c.z, c.x, c.y);
+  SELECT count(*) INTO lost FROM t_q342 a WHERE NOT EXISTS (SELECT 1 FROM tile.queue q WHERE (q.z, q.x, q.y) = (a.z, a.x, a.y));
+  INSERT INTO t_result VALUES (342, '國外加一筆（南太平洋）：全部重做只多它蓋到的格，原本的格都還在',
+    n0 > 1000 AND own >= 7 AND hit = own AND n1 - n0 = own AND lost = 0,
+    format('原本 %s 格（%s ms）、加了之後 %s 格；它蓋到 %s 格、排到 %s 格；原本的少了 %s 格', n0, ms, n1, own, hit, lost));
+  DELETE FROM tile.queue;
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (342, '國外加一筆，全部重做的格數不暴增', false, SQLERRM);
+END $$;
+
+-- 343. 特大的形狀（0133）：2°×2° 的面（z17 約 60 萬格）在太平洋上，存檔時不展開它蓋到的格、改成全部重做；全部重做也不因為它排格。
+--      界線附近的一般形狀（0.9°×0.9°）照舊標記
+DO $$
+DECLARE n0 integer; n1 integer; req timestamptz; q integer; m text;
+BEGIN
+  IF to_regprocedure('tile.huge(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (343, '特大的形狀', NULL, '0133 還沒套用'); RETURN;
+  END IF;
+  DELETE FROM tile.queue;
+  UPDATE tile.state SET all_requested_at = NULL;
+  n0 := tile.enqueue_all();
+  DELETE FROM tile.queue;
+  INSERT INTO core.geom (geom, method_code) VALUES (ST_MakeEnvelope(-150, 10, -148, 12, 4326), 'osm');
+  SELECT all_requested_at INTO req FROM tile.state;
+  SELECT count(*) INTO q FROM tile.queue;
+  n1 := tile.enqueue_all();
+  m := format('%s、%s', tile.huge(ST_MakeEnvelope(0, 0, 2, 2, 4326)), tile.huge(ST_MakeEnvelope(0, 0, 0.9, 0.9, 4326)));
+  INSERT INTO t_result VALUES (343, '特大的形狀：存檔時改成全部重做、不展開格；全部重做也不排它的格',
+    req IS NOT NULL AND q = 0 AND n1 = n0 AND n0 > 1000 AND m = 't、f',
+    format('要求全部重做 %s、佇列 %s 格；全部重做 %s → %s 格；2 度、0.9 度見方算特大：%s', req IS NOT NULL, q, n0, n1, m));
+  DELETE FROM tile.queue;
+  UPDATE tile.state SET all_requested_at = NULL;
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (343, '特大的形狀', false, SQLERRM);
+END $$;
+
+-- 344. 搜尋在國外也依遠近排（0133）：同名的兩個地標在東京與倫敦，畫面在哪裡，哪裡的排前面（兩個方向都驗，不會剛好是編號順序）；
+--      沒有給或給了不合理的位置時照舊查得到
+DO $$
+DECLARE a bigint; b bigint; first_tokyo bigint; first_london bigint; n_bad integer; n_none integer;
+BEGIN
+  IF to_regprocedure('tile.huge(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (344, '搜尋在國外也依遠近排', NULL, '0133 還沒套用'); RETURN;
+  END IF;
+  a := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙遠方商場', 'LMK.LIFE.DEPT', ST_SetSRID(ST_MakePoint(139.767, 35.681), 4326), 'anchor')$q$);
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙遠方商場', 'LMK.LIFE.DEPT', ST_SetSRID(ST_MakePoint(-0.1246, 51.5007), 4326), 'anchor')$q$);
+  SELECT id INTO first_tokyo FROM api.search_features('冒煙遠方商場', 139.70, 35.60, 10) LIMIT 1;
+  SELECT id INTO first_london FROM api.search_features('冒煙遠方商場', -0.2, 51.4, 10) LIMIT 1;
+  SELECT count(*) INTO n_bad FROM api.search_features('冒煙遠方商場', 999, 99, 10);
+  SELECT count(*) INTO n_none FROM api.search_features('冒煙遠方商場', NULL, NULL, 10);
+  INSERT INTO t_result VALUES (344, '搜尋在國外也依遠近排：畫面在東京時東京的排前面、在倫敦時倫敦的排前面',
+    COALESCE(first_tokyo = a AND first_london = b AND n_bad = 2 AND n_none = 2, false),
+    format('東京 %s、倫敦 %s；畫面在東京第一筆 %s、在倫敦第一筆 %s；位置不合理時 %s 筆、沒給時 %s 筆', a, b, first_tokyo, first_london, n_bad, n_none));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (344, '搜尋在國外也依遠近排', false, SQLERRM);
+END $$;
+
+-- 345. 圖磚來源的說明（TileJSON 的 bounds）沒有限在臺灣（0133）
+DO $$
+DECLARE n integer; tw integer;
+BEGIN
+  IF to_regprocedure('tile.huge(geometry)') IS NULL THEN
+    INSERT INTO t_result VALUES (345, '圖磚來源的說明', NULL, '0133 還沒套用'); RETURN;
+  END IF;
+  SELECT count(*) FILTER (WHERE d.description LIKE '%"bounds":[-180,-85.0511,180,85.0511]%'), count(*) FILTER (WHERE d.description ~ '\[118') INTO n, tw
+  FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace AND s.nspname = 'pub'
+  JOIN pg_description d ON d.objoid = p.oid AND d.classoid = 'pg_proc'::regclass WHERE p.proname LIKE 'tile\_%';
+  INSERT INTO t_result VALUES (345, '圖磚來源的說明：範圍是全世界', n >= 10 AND tw = 0, format('全世界 %s 個、還限在臺灣 %s 個', n, tw));
+END $$;
+
+-- 346. 定位檔的目標坐標系統（0134）：存、讀、清單都帶 srid；沒帶是 3826；再存一次會換成新的；不認得的擋下（函式與 CHECK 都擋）
+DO $$
+DECLARE rec jsonb; s text := repeat('c9', 32); s2 text := repeat('d0', 32); r1 jsonb; a text; b text; c text; d text; bad jsonb; n_bad int := 0; chk boolean := false; oks text;
+BEGIN
+  IF to_regprocedure('core.plane_crs_ok(integer)') IS NULL THEN
+    INSERT INTO t_result VALUES (346, '定位檔的目標坐標系統', NULL, '0134 還沒套用'); RETURN;
+  END IF;
+  INSERT INTO auth.app_user (username, display_name) VALUES ('smoke.geosrid', '冒煙定位己');
+  PERFORM pg_temp.as_editor(ARRAY['smoke.geosrid']);
+  PERFORM set_config('fgis.user', 'smoke.geosrid', true);
+  rec := jsonb_build_object('kind', 'image', 'sha256', s, 'fileName', 'n.png', 'fileSize', 1, 'width', 10, 'height', 10, 'method', 'affine', 'points', '[]'::jsonb);
+  r1 := edit.georef_put('smoke.geosrid', rec || '{"srid":32737}');
+  a := concat_ws('、', r1 ->> 'srid', edit.georef_get('smoke.geosrid', 'image', s) ->> 'srid', edit.georef_list('smoke.geosrid', 'image') -> 0 ->> 'srid');
+  PERFORM edit.georef_put('smoke.geosrid', rec || '{"srid":3857}');
+  b := edit.georef_get('smoke.geosrid', 'image', s) ->> 'srid';
+  PERFORM edit.georef_put('smoke.geosrid', rec || jsonb_build_object('sha256', s2));
+  c := edit.georef_get('smoke.geosrid', 'image', s2) ->> 'srid';
+  FOREACH bad IN ARRAY ARRAY['{"srid":3828}', '{"srid":4326}', '{"srid":32661}', '{"srid":null}', '{"srid":"x"}', '{"srid":999999999999}']::jsonb[] LOOP
+    BEGIN
+      PERFORM edit.georef_put('smoke.geosrid', rec || bad);
+    EXCEPTION WHEN SQLSTATE '22023' THEN n_bad := n_bad + 1;
+    END;
+  END LOOP;
+  BEGIN
+    UPDATE core.georef_record SET srid = 3828 WHERE owner = 'smoke.geosrid' AND sha256 = s;
+  EXCEPTION WHEN check_violation THEN chk := true;
+  END;
+  SELECT string_agg(left(core.plane_crs_ok(x)::text, 1), '' ORDER BY o) INTO oks
+  FROM unnest(ARRAY[3826, 3857, 32601, 32660, 32701, 32760, 32600, 32661, 32700, 32761, 3828, 4326, NULL]) WITH ORDINALITY u(x, o);
+  INSERT INTO t_result VALUES (346, '定位檔的目標坐標系統：存、讀、清單都帶；沒帶 3826；再存會換；不認得的擋下',
+    COALESCE(a = '32737、32737、32737' AND b = '3857' AND c = '3826' AND n_bad = 6 AND chk AND oks = 'ttttttfffffff', false),
+    format('存讀清單 %s；再存 %s；沒帶 %s；擋下 %s／6；CHECK %s；代碼 %s', a, b, c, n_bad, chk, oks));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (346, '定位檔的目標坐標系統', false, SQLERRM);
+END $$;
+
+-- 347～350 共用：以某個帳號、後端的角色（fgis_app）呼叫，回傳 jsonb（錯誤照樣拋出）
+CREATE FUNCTION pg_temp.imp(actor text, q text) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE r jsonb;
+BEGIN
+  SET LOCAL ROLE fgis_app;
+  PERFORM core.set_actor(actor);
+  EXECUTE q INTO r;
+  SET CONSTRAINTS core.t95_integrity IMMEDIATE;
+  SET CONSTRAINTS core.t95_integrity DEFERRED;
+  RESET ROLE;
+  PERFORM set_config('fgis.user', '', true);
+  RETURN r;
+END $f$;
+-- 臺中的 20 m 見方（TWD97 TM2），左下角 (x, y)
+CREATE FUNCTION pg_temp.sq3826(x float8, y float8) RETURNS jsonb LANGUAGE sql AS $f$
+  SELECT ST_AsGeoJSON(ST_MakeEnvelope(x, y, x + 20, y + 20, 3826))::jsonb
+$f$;
+DO $$
+BEGIN
+  IF to_regclass('core.import_batch') IS NULL THEN RETURN; END IF;
+  INSERT INTO auth.app_user (username, display_name) VALUES ('smoke.imp1', '冒煙匯入甲'), ('smoke.imp2', '冒煙匯入乙'), ('smoke.impgis', '冒煙匯入管');
+  PERFORM pg_temp.as_editor(ARRAY['smoke.imp1', 'smoke.imp2', 'smoke.impgis']);
+  INSERT INTO auth.user_group (code, name_zh) VALUES ('smoke_gis', '冒煙 GIS');
+  INSERT INTO auth.group_permission (group_id, permission) SELECT id, 'gis' FROM auth.user_group WHERE code = 'smoke_gis';
+  INSERT INTO auth.user_group_member (user_id, group_id)
+  SELECT u.id, g.id FROM auth.app_user u, auth.user_group g WHERE u.username = 'smoke.impgis' AND g.code = 'smoke_gis';
+END $$;
+
+-- 347. 匯入的試算（0135）：可以的、被擋的（形狀和分類不合、沒有的分類、不認得的坐標系統）照實回報；和既有的建物同一塊面的標出疑似重複；
+--      地標的面放進區塊範圍（不是建物面）；什麼都沒寫進去
+DO $$
+DECLARE r jsonb; ex bigint; n0 bigint; n1 bigint; ds int; ds0 int; okf text; bad jsonb; dup_ids text;
+BEGIN
+  IF to_regclass('core.import_batch') IS NULL THEN
+    INSERT INTO t_result VALUES (347, '匯入的試算', NULL, '0135 還沒套用'); RETURN;
+  END IF;
+  ex := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙既有建物', 'STR.BLD', ST_Transform(ST_MakeEnvelope(215000, 2675000, 215020, 2675020, 3826), 4326), 'footprint')$q$));
+  SELECT count(*) INTO n0 FROM core.feature;
+  SELECT count(*) INTO ds0 FROM core.data_source WHERE code LIKE 'import:%';   -- 部署後實際匯入過的批次也在這裡
+  r := pg_temp.imp('smoke.imp1', format('SELECT edit.import_check(3826, %L, %L::jsonb)', 'SMOKE', jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙匯入一', 'ext', 'A1', 'g', pg_temp.sq3826(215100, 2675000)),
+    jsonb_build_object('row', 1, 'type', 'STR.BLD', 'name', '冒煙匯入點', 'g', ST_AsGeoJSON(ST_MakePoint(215200, 2675000))::jsonb),
+    jsonb_build_object('row', 2, 'type', 'NOPE.X', 'name', '冒煙沒有分類', 'g', pg_temp.sq3826(215300, 2675000)),
+    jsonb_build_object('row', 3, 'type', 'STR.BLD', 'name', '冒煙重複', 'g', pg_temp.sq3826(215000, 2675000)),
+    jsonb_build_object('row', 4, 'type', 'LMK.LIFE.DEPT', 'name', '冒煙地標面', 'g', pg_temp.sq3826(215400, 2675000)))));
+  SELECT count(*) INTO n1 FROM core.feature;
+  SELECT count(*) INTO ds FROM core.data_source WHERE code LIKE 'import:%';
+  SELECT string_agg(left((e ->> 'ok'), 1), '' ORDER BY (e ->> 'row')::int) INTO okf FROM jsonb_array_elements(r) e;
+  SELECT string_agg(d ->> 'id', ',') INTO dup_ids FROM jsonb_array_elements(r) e, jsonb_array_elements(e -> 'dups') d WHERE (e ->> 'row') = '3';
+  bad := pg_temp.imp('smoke.imp1', format('SELECT edit.import_check(3828, NULL, %L::jsonb)',
+    jsonb_build_array(jsonb_build_object('row', 0, 'type', 'STR.BLD', 'g', pg_temp.sq3826(215100, 2675000)))));
+  INSERT INTO t_result VALUES (347, '匯入的試算：照實回報可以與被擋的、標出疑似重複、地標的面放進區塊、不寫入',
+    COALESCE(okf = 'tfftt' AND dup_ids = ex::text AND n1 = n0 AND ds = ds0 AND (bad -> 0 ->> 'ok') = 'false'
+             AND jsonb_array_length(r -> 0 -> 'dups') = 0, false),
+    format('結果 %s；重複 %s（應為 %s）；圖徵 %s → %s；試算留下的來源 %s；3828 %s；錯誤 %s', okf, dup_ids, ex, n0, n1, ds, bad -> 0 ->> 'ok',
+           (SELECT string_agg(e ->> 'error', '／') FROM jsonb_array_elements(r) e)));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (347, '匯入的試算', false, SQLERRM);
+END $$;
+
+-- 348. 整批寫入（0135）：錯的那列記原因、其他列照寫；來源記 import:<編號>（形狀、異動紀錄、外部識別碼）；同一列再送不會重複；
+--      結束後不能再寫入；一般的編輯照舊記 manual
+DO $$
+DECLARE bid bigint; r jsonb; r2 jsonb; ok_ids bigint[]; bsrc text; n_items text; n_log int; n_ext int; g_src text; late text; man text; mf bigint;
+BEGIN
+  IF to_regclass('core.import_batch') IS NULL THEN
+    INSERT INTO t_result VALUES (348, '整批寫入', NULL, '0135 還沒套用'); RETURN;
+  END IF;
+  bid := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙.shp', '建物', NULL, 3826, 'SMOKE', '{"m":1}', 3))$q$))::text::bigint;
+  bsrc := 'import:' || bid;
+  r := pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙批次一', 'ext', 'B1', 'g', pg_temp.sq3826(216000, 2675000)),
+    jsonb_build_object('row', 1, 'type', 'STR.BLD', 'name', '冒煙批次點', 'g', ST_AsGeoJSON(ST_MakePoint(216100, 2675000))::jsonb),
+    jsonb_build_object('row', 2, 'type', 'STR.BLD', 'name', '冒煙批次二', 'ext', 'B2', 'g', pg_temp.sq3826(216200, 2675000)))));
+  r2 := pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙批次一', 'g', pg_temp.sq3826(216000, 2675000)))));
+  SELECT array_agg((e ->> 'id')::bigint ORDER BY (e ->> 'row')::int) INTO ok_ids FROM jsonb_array_elements(r) e WHERE (e ->> 'ok')::boolean;
+  SELECT string_agg(status, ',' ORDER BY row_no) INTO n_items FROM core.import_item WHERE batch_id = bid;
+  SELECT count(*) INTO n_log FROM core.change_log WHERE table_name = 'core.feature' AND op = 'I' AND source = bsrc
+    AND (row_key ->> 'id')::bigint = ANY (ok_ids);
+  SELECT count(*) INTO n_ext FROM core.external_id WHERE source_code = bsrc AND scheme = 'SMOKE';
+  SELECT string_agg(DISTINCT x.source_code, ',') INTO g_src FROM core.feature_geom fg JOIN core.geom x ON x.id = fg.geom_id WHERE fg.feature_id = ANY (ok_ids);
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_finish(%s)', bid));
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+      jsonb_build_object('row', 1, 'type', 'STR.BLD', 'g', pg_temp.sq3826(216300, 2675000)))));
+    late := '寫得進去';
+  EXCEPTION WHEN OTHERS THEN late := '擋下';
+  END;
+  mf := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙手動', 'STR.BLD', ST_Transform(ST_MakeEnvelope(216500, 2675000, 216520, 2675020, 3826), 4326), 'footprint')$q$);
+  SELECT string_agg(DISTINCT source, ',') INTO man FROM core.change_log WHERE table_name = 'core.feature' AND op = 'I' AND (row_key ->> 'id')::bigint = mf;
+  INSERT INTO t_result VALUES (348, '整批寫入：錯的列記原因、來源 import、不重複、結束後擋下、手動仍是 manual',
+    COALESCE(cardinality(ok_ids) = 2 AND n_items = 'ok,failed,ok' AND n_log = 2 AND n_ext = 2 AND g_src = bsrc
+             AND jsonb_array_length(r2) = 0 AND late = '擋下' AND man = 'manual', false),
+    format('寫入 %s；各列 %s；異動紀錄 %s／2；外部識別碼 %s／2；形狀來源 %s；再送 %s 筆；結束後 %s；手動 %s', ok_ids, n_items, n_log, n_ext, g_src,
+           jsonb_array_length(r2), late, man));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (348, '整批寫入', false, SQLERRM);
+END $$;
+
+-- 349. 批次的權限（0135）：別的編輯者看不到、寫不進、撤銷不了別人的批次；有 gis 權限的看得到也能撤銷；後端不能直接讀批次表
+DO $$
+DECLARE bid bigint; seen2 int; seengis int; w2 text; u2 text; ug text; direct text;
+BEGIN
+  IF to_regclass('core.import_batch') IS NULL THEN
+    INSERT INTO t_result VALUES (349, '批次的權限', NULL, '0135 還沒套用'); RETURN;
+  END IF;
+  bid := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙權限.shp', '', NULL, 3826, NULL, '{}', 1))$q$))::text::bigint;
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'g', pg_temp.sq3826(217000, 2675000)))));
+  SELECT count(*) INTO seen2 FROM jsonb_array_elements(pg_temp.imp('smoke.imp2', 'SELECT edit.import_batches(200)')) e WHERE (e ->> 'id')::bigint = bid;
+  SELECT count(*) INTO seengis FROM jsonb_array_elements(pg_temp.imp('smoke.impgis', 'SELECT edit.import_batches(200)')) e WHERE (e ->> 'id')::bigint = bid;
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp2', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, '[]'));
+    w2 := '寫得進去';
+  EXCEPTION WHEN OTHERS THEN w2 := '擋下';
+  END;
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp2', format('SELECT edit.import_undo(%s)', bid));
+    u2 := '撤銷了';
+  EXCEPTION WHEN OTHERS THEN u2 := '擋下';
+  END;
+  BEGIN
+    ug := pg_temp.imp('smoke.impgis', format('SELECT edit.import_undo(%s)', bid)) ->> 'status';
+  EXCEPTION WHEN OTHERS THEN ug := SQLERRM;
+  END;
+  BEGIN
+    SET LOCAL ROLE fgis_app;
+    PERFORM 1 FROM core.import_batch LIMIT 1;
+    RESET ROLE;
+    direct := '讀得到';
+  EXCEPTION WHEN OTHERS THEN direct := '擋下';
+  END;
+  INSERT INTO t_result VALUES (349, '批次的權限：別人看不到、寫不進、撤銷不了；gis 可以撤銷；後端不能直接讀表',
+    COALESCE(seen2 = 0 AND seengis = 1 AND w2 = '擋下' AND u2 = '擋下' AND ug = 'undone' AND direct = '擋下', false),
+    format('乙看到 %s；gis 看到 %s；乙寫入 %s；乙撤銷 %s；gis 撤銷 %s；直接讀 %s', seen2, seengis, w2, u2, ug, direct));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (349, '批次的權限', false, SQLERRM);
+END $$;
+
+-- 350. 撤銷（0135）：沒人改過的整筆刪掉（圖徵、形狀都不在）；匯入後改過名稱、改過形狀的留下並寫原因；異動紀錄記刪除與原因；再撤銷一次擋下
+DO $$
+DECLARE bid bigint; r jsonb; ids bigint[]; u jsonb; left_f int; left_g int; kept text; n_del int; again text; gids bigint[];
+        v int; sid bigint; sv int; er text;
+BEGIN
+  IF to_regclass('core.import_batch') IS NULL THEN
+    INSERT INTO t_result VALUES (350, '撤銷', NULL, '0135 還沒套用'); RETURN;
+  END IF;
+  bid := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙撤銷.shp', '', NULL, 3826, NULL, '{}', 4))$q$))::text::bigint;
+  r := pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙撤一', 'g', pg_temp.sq3826(218000, 2675000)),
+    jsonb_build_object('row', 1, 'type', 'STR.BLD', 'name', '冒煙撤二', 'g', pg_temp.sq3826(218100, 2675000)),
+    jsonb_build_object('row', 2, 'type', 'STR.BLD', 'name', '冒煙撤三', 'g', pg_temp.sq3826(218200, 2675000)),
+    jsonb_build_object('row', 3, 'type', 'STR.BLD', 'name', '冒煙撤四', 'g', pg_temp.sq3826(218300, 2675000)))));
+  SELECT array_agg((e ->> 'id')::bigint ORDER BY (e ->> 'row')::int) INTO ids FROM jsonb_array_elements(r) e;
+  SELECT array_agg(geom_id) INTO gids FROM core.feature_geom WHERE feature_id = ANY (ids);
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_finish(%s)', bid));
+  -- 第二筆改名稱；第三筆改形狀（別的編輯者）
+  SELECT version INTO v FROM core.feature WHERE id = ids[2];
+  er := pg_temp.app(format($q$UPDATE edit.feature SET name = '冒煙撤二改', base_version = %s WHERE id = %s$q$, v, ids[2]));
+  IF er IS NOT NULL THEN RAISE EXCEPTION '改名稱失敗：%', er; END IF;
+  SELECT version INTO v FROM core.feature WHERE id = ids[3];
+  SELECT fg.geom_id, x.version INTO sid, sv FROM core.feature_geom fg JOIN core.geom x ON x.id = fg.geom_id WHERE fg.feature_id = ids[3];
+  er := pg_temp.app(format($q$UPDATE edit.shape SET geom = ST_Transform(ST_MakeEnvelope(218200, 2675000, 218225, 2675020, 3826), 4326),
+                             base_version = %s WHERE id = %s AND feature_id = %s$q$, sv, sid, ids[3]));
+  IF er IS NOT NULL THEN RAISE EXCEPTION '改形狀失敗：%', er; END IF;
+  u := pg_temp.imp('smoke.imp1', format('SELECT edit.import_undo(%s)', bid));
+  SELECT count(*) INTO left_f FROM core.feature WHERE id = ANY (ids);
+  SELECT count(*) INTO left_g FROM core.geom WHERE id = ANY (gids);
+  SELECT string_agg((e ->> 'row') || ':' || (e ->> 'error'), '；' ORDER BY (e ->> 'row')::int) INTO kept FROM jsonb_array_elements(u -> 'kept') e;
+  SELECT count(*) INTO n_del FROM core.change_log WHERE table_name = 'core.feature' AND op = 'D' AND (row_key ->> 'id')::bigint = ANY (ids)
+    AND reason LIKE '撤銷匯入批次 ' || bid || '%';
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_undo(%s)', bid));
+    again := '又撤銷一次';
+  EXCEPTION WHEN OTHERS THEN again := '擋下';
+  END;
+  INSERT INTO t_result VALUES (350, '撤銷：沒改過的刪掉、改過的留下並寫原因、異動紀錄記刪除',
+    COALESCE((u ->> 'deleted') = '2' AND left_f = 2 AND left_g = 2 AND u ->> 'status' = 'partly_undone'
+             AND kept LIKE '1:%修改%' AND kept LIKE '%2:%修改%' AND n_del = 2 AND again = '又撤銷一次', false),
+    format('刪掉 %s；留下圖徵 %s、形狀 %s；狀態 %s；留下的 %s；刪除紀錄 %s；再撤銷 %s', u ->> 'deleted', left_f, left_g, u ->> 'status', kept, n_del, again));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (350, '撤銷', false, SQLERRM);
+END $$;
+
+-- 351. 依外部識別碼重新匯入（0136）：對到的更新、沒對到的新增；逐欄位：匯入設的換新、人工改過的名稱與屬性不動並列為差異；
+--      分類不同列為差異不改；試算不寫入；外部識別碼不重複；新版沒有的列出來
+DO $$
+DECLARE b1 bigint; b2 bigint; r jsonb; c jsonb; ids bigint[]; kf text := (SELECT id::text FROM core.type_attr_def WHERE type_code = 'STR.BLD' AND code = 'floors_above');
+        v int; er text; acts text; confs text; nm1 text; nm2 text; fl1 text; fl2 text; tc3 text; nconf int; next int; miss jsonb; moved float8;
+        chk_nm text; rows2 jsonb;
+BEGIN
+  IF to_regclass('core.import_batch') IS NULL OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'core' AND table_name = 'import_item' AND column_name = 'before') THEN
+    INSERT INTO t_result VALUES (351, '重新匯入', NULL, '0136 還沒套用'); RETURN;
+  END IF;
+  b1 := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙重匯.shp', '', NULL, 3826, 'RE', '{}', 3))$q$))::text::bigint;
+  r := pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', b1, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙重一', 'ext', 'E1', 'attrs', jsonb_build_object(kf, 3), 'g', pg_temp.sq3826(219000, 2675000)),
+    jsonb_build_object('row', 1, 'type', 'STR.BLD', 'name', '冒煙重二', 'ext', 'E2', 'attrs', jsonb_build_object(kf, 5), 'g', pg_temp.sq3826(219100, 2675000)),
+    jsonb_build_object('row', 2, 'type', 'STR.BLD', 'name', '冒煙重三', 'ext', 'E3', 'g', pg_temp.sq3826(219200, 2675000)))));
+  SELECT array_agg((e ->> 'id')::bigint ORDER BY (e ->> 'row')::int) INTO ids FROM jsonb_array_elements(r) e;
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_finish(%s)', b1));
+  -- 別的編輯者改第二筆的名稱與地上樓層
+  SELECT version INTO v FROM core.feature WHERE id = ids[2];
+  er := pg_temp.app(format($q$UPDATE edit.feature SET name = '冒煙重二人工', base_version = %s WHERE id = %s$q$, v, ids[2]));
+  IF er IS NOT NULL THEN RAISE EXCEPTION '改名稱失敗：%', er; END IF;
+  er := pg_temp.app(format($q$SELECT edit.patch_class_attrs(%s, 'STR.BLD', %L::jsonb, %L::jsonb)$q$, ids[2], jsonb_build_object(kf, 9), jsonb_build_object(kf, 5)));
+  IF er IS NOT NULL THEN RAISE EXCEPTION '改屬性失敗：%', er; END IF;
+  rows2 := jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙重一新', 'ext', 'E1', 'attrs', jsonb_build_object(kf, 4), 'g', pg_temp.sq3826(219005, 2675000)),
+    jsonb_build_object('row', 1, 'type', 'STR.BLD', 'name', '冒煙重二新', 'ext', 'E2', 'attrs', jsonb_build_object(kf, 6), 'g', pg_temp.sq3826(219100, 2675000)),
+    jsonb_build_object('row', 2, 'type', 'LMK.LIFE.DEPT', 'name', '冒煙重三', 'ext', 'E3', 'g', pg_temp.sq3826(219200, 2675000)),
+    jsonb_build_object('row', 3, 'type', 'STR.BLD', 'name', '冒煙重四', 'ext', 'E4', 'g', pg_temp.sq3826(219300, 2675000)));
+  c := pg_temp.imp('smoke.imp1', format('SELECT edit.import_check(3826, %L, %L::jsonb)', 'RE', rows2));
+  SELECT name INTO chk_nm FROM core.feature WHERE id = ids[1];
+  b2 := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙重匯.shp', '', NULL, 3826, 'RE', '{}', 4))$q$))::text::bigint;
+  r := pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', b2, rows2));
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_finish(%s)', b2));
+  SELECT string_agg(e ->> 'action', ',' ORDER BY (e ->> 'row')::int), string_agg(e ->> 'conflicts', ',' ORDER BY (e ->> 'row')::int) INTO acts, confs FROM jsonb_array_elements(r) e;
+  SELECT name INTO nm1 FROM core.feature WHERE id = ids[1];
+  SELECT name INTO nm2 FROM core.feature WHERE id = ids[2];
+  SELECT attrs ->> kf INTO fl1 FROM core.feature_class WHERE feature_id = ids[1] AND is_primary;
+  SELECT attrs ->> kf INTO fl2 FROM core.feature_class WHERE feature_id = ids[2] AND is_primary;
+  SELECT type_code INTO tc3 FROM core.feature_class WHERE feature_id = ids[3] AND is_primary;
+  SELECT count(*) INTO nconf FROM core.import_conflict WHERE incoming_src = 'import:' || b2 AND status = 'open';
+  SELECT count(*) INTO next FROM core.external_id WHERE scheme = 'RE';
+  SELECT core.len_m(ST_MakeLine(ST_Centroid(x.geom), ST_Transform(ST_Centroid(ST_MakeEnvelope(219005, 2675000, 219025, 2675020, 3826)), 4326))) INTO moved
+  FROM core.feature_geom fg JOIN core.geom x ON x.id = fg.geom_id WHERE fg.feature_id = ids[1];
+  miss := pg_temp.imp('smoke.imp1', $q$SELECT edit.import_missing('RE', '["E1","E2","E4"]'::jsonb)$q$);
+  PERFORM set_config('t.re_b2', b2::text, true);
+  PERFORM set_config('t.re_ids', array_to_string(ids, ','), true);
+  INSERT INTO t_result VALUES (351, '重新匯入：對到的更新、人工改過的欄位不動並列為差異、分類不同列為差異、新的新增、試算不寫入、列出新版沒有的',
+    COALESCE(acts = 'update,same,same,new' AND confs = '0,2,1,0'
+             AND (SELECT string_agg(e ->> 'action', ',' ORDER BY (e ->> 'row')::int) FROM jsonb_array_elements(c) e) = acts
+             AND chk_nm = '冒煙重一' AND nm1 = '冒煙重一新' AND fl1 = '4' AND moved < 0.01 AND nm2 = '冒煙重二人工' AND fl2 = '9'
+             AND tc3 = 'STR.BLD' AND nconf = 3 AND next = 4 AND (miss ->> 'n') = '1' AND miss -> 'items' -> 0 ->> 'ext' = 'E3', false),
+    format('動作 %s；差異 %s（試算 %s）；試算後名稱 %s；一 %s／%s 樓、形狀差 %s m；二 %s／%s 樓；三 %s；開著的差異 %s；外部識別碼 %s；新版沒有 %s',
+           acts, confs, (SELECT string_agg(e ->> 'action', ',' ORDER BY (e ->> 'row')::int) FROM jsonb_array_elements(c) e),
+           chk_nm, nm1, fl1, round(moved::numeric, 3), nm2, fl2, tc3, nconf, next, miss));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (351, '重新匯入', false, SQLERRM);
+END $$;
+
+-- 352. 差異逐筆決定（0136）：採用新值寫進去（來源記匯入）、保留現值不動、寫不進去的回原因且差異還開著；別的編輯者不能處理
+DO $$
+DECLARE b2 bigint := NULLIF(current_setting('t.re_b2', true), '')::bigint; ids bigint[]; cl jsonb; id_name bigint; id_attr bigint; id_type bigint;
+        rt jsonb; rk jsonb; rty jsonb; nm2 text; src2 text; fl2 text; st text; other text; left_open int;
+BEGIN
+  IF b2 IS NULL THEN
+    INSERT INTO t_result VALUES (352, '差異逐筆決定', NULL, '第 351 項沒有建好批次'); RETURN;
+  END IF;
+  ids := string_to_array(current_setting('t.re_ids'), ',')::bigint[];
+  cl := pg_temp.imp('smoke.imp1', format('SELECT edit.import_conflicts(%s)', b2));
+  SELECT (e ->> 'id')::bigint INTO id_name FROM jsonb_array_elements(cl) e WHERE e ->> 'path' = 'name';
+  SELECT (e ->> 'id')::bigint INTO id_attr FROM jsonb_array_elements(cl) e WHERE e ->> 'path' LIKE 'attrs.%';
+  SELECT (e ->> 'id')::bigint INTO id_type FROM jsonb_array_elements(cl) e WHERE e ->> 'path' = 'type';
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp2', format('SELECT edit.import_resolve(%s, ARRAY[%s]::bigint[], true)', b2, id_name));
+    other := '處理了';
+  EXCEPTION WHEN OTHERS THEN other := '擋下';
+  END;
+  rt := pg_temp.imp('smoke.imp1', format('SELECT edit.import_resolve(%s, ARRAY[%s]::bigint[], true)', b2, id_name));
+  rk := pg_temp.imp('smoke.imp1', format('SELECT edit.import_resolve(%s, ARRAY[%s]::bigint[], false)', b2, id_attr));
+  rty := pg_temp.imp('smoke.imp1', format('SELECT edit.import_resolve(%s, ARRAY[%s]::bigint[], true)', b2, id_type));
+  SELECT name, provenance -> 'name' ->> 'src' INTO nm2, src2 FROM core.feature WHERE id = ids[2];
+  SELECT attrs ->> (SELECT id::text FROM core.type_attr_def WHERE type_code = 'STR.BLD' AND code = 'floors_above') INTO fl2
+  FROM core.feature_class WHERE feature_id = ids[2] AND is_primary;
+  SELECT string_agg(path || '=' || status, ',' ORDER BY path) INTO st FROM core.import_conflict WHERE incoming_src = 'import:' || b2;
+  SELECT count(*) INTO left_open FROM core.import_conflict WHERE incoming_src = 'import:' || b2 AND status = 'open';
+  INSERT INTO t_result VALUES (352, '差異逐筆決定：採用新值寫進去、保留現值不動、寫不進去的回原因、別人不能處理',
+    COALESCE(jsonb_array_length(cl) = 3 AND other = '擋下' AND (rt -> 0 ->> 'ok') = 'true' AND nm2 = '冒煙重二新' AND src2 = 'import:' || b2
+             AND (rk -> 0 ->> 'ok') = 'true' AND fl2 = '9' AND (rty -> 0 ->> 'ok') = 'false' AND left_open = 1
+             AND st LIKE '%name=take_incoming%' AND st LIKE '%type=open%' AND st LIKE '%=keep_current%', false),
+    format('差異 %s 筆；別人 %s；採用 %s → 名稱 %s（來源 %s）；保留 %s → 樓層 %s；分類 %s；狀態 %s；還開著 %s',
+           jsonb_array_length(cl), other, rt, nm2, src2, rk, fl2, rty, st, left_open));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (352, '差異逐筆決定', false, SQLERRM);
+END $$;
+
+-- 353. 撤銷重新匯入的批次（0136）：更新的改回更新前的值（名稱、屬性、形狀）、新增的刪掉、之後又改過的留下並寫原因；開著的差異關掉
+DO $$
+DECLARE b2 bigint := NULLIF(current_setting('t.re_b2', true), '')::bigint; ids bigint[]; u jsonb; nm1 text; fl1 text; moved float8; e4 int; kept text; open_n int;
+BEGIN
+  IF b2 IS NULL THEN
+    INSERT INTO t_result VALUES (353, '撤銷重新匯入', NULL, '第 351 項沒有建好批次'); RETURN;
+  END IF;
+  ids := string_to_array(current_setting('t.re_ids'), ',')::bigint[];
+  u := pg_temp.imp('smoke.imp1', format('SELECT edit.import_undo(%s)', b2));
+  SELECT name INTO nm1 FROM core.feature WHERE id = ids[1];
+  SELECT attrs ->> (SELECT id::text FROM core.type_attr_def WHERE type_code = 'STR.BLD' AND code = 'floors_above') INTO fl1
+  FROM core.feature_class WHERE feature_id = ids[1] AND is_primary;
+  SELECT core.hausdorff_m(x.geom, ST_Transform(ST_MakeEnvelope(219000, 2675000, 219020, 2675020, 3826), 4326)) INTO moved
+  FROM core.feature_geom fg JOIN core.geom x ON x.id = fg.geom_id WHERE fg.feature_id = ids[1];
+  SELECT count(*) INTO e4 FROM core.external_id WHERE scheme = 'RE' AND external_id = 'E4';
+  SELECT string_agg((e ->> 'id') || ':' || (e ->> 'error'), '；') INTO kept FROM jsonb_array_elements(u -> 'kept') e;
+  SELECT count(*) INTO open_n FROM core.import_conflict WHERE incoming_src = 'import:' || b2 AND status = 'open';
+  INSERT INTO t_result VALUES (353, '撤銷重新匯入：更新的還原、新增的刪掉、之後改過的留下、差異關掉',
+    COALESCE((u ->> 'restored') = '1' AND (u ->> 'deleted') = '1' AND nm1 = '冒煙重一' AND fl1 = '3' AND moved < 0.01 AND e4 = 0
+             AND kept = ids[2] || ':匯入後被修改過' AND open_n = 0 AND u ->> 'status' = 'partly_undone', false),
+    format('還原 %s、刪掉 %s；一 %s／%s 樓、形狀差 %s m；E4 剩 %s；留下 %s；開著的差異 %s；狀態 %s',
+           u ->> 'restored', u ->> 'deleted', nm1, fl1, round(moved::numeric, 3), e4, kept, open_n, u ->> 'status'));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (353, '撤銷重新匯入', false, SQLERRM);
+END $$;
+
+-- 354～356 審查流程（0137；決策紀錄第 49 條）：開關打開時直接寫入被擋；記操作（存檔後退回）、後一次存檔建立在前面的草稿上（新圖徵的編號重做時一樣）；
+--   送審後不能再加；只有審查者能核可，核可時以編輯者身分重做並記審查者；資料被別人改過時核可失敗、整批退回
+-- 記一次存檔：先重做自己這一批、再跑這次的語句、記下編號與動到的圖徵、退回；回 end_op 的結果加 add_op 的結果（失敗回 {error}）
+CREATE FUNCTION pg_temp.rec(actor text, label text, stmts text[]) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE r jsonb; mine jsonb; s text; a jsonb;
+BEGIN
+  SET LOCAL ROLE fgis_app;
+  PERFORM core.set_actor(actor);
+  BEGIN
+    mine := edit.review_mine();
+    IF mine IS NOT NULL THEN PERFORM edit.review_replay((mine ->> 'id')::bigint); END IF;
+    PERFORM edit.review_begin_op();
+    FOREACH s IN ARRAY stmts LOOP EXECUTE s; END LOOP;
+    SET CONSTRAINTS core.t95_integrity IMMEDIATE;
+    SET CONSTRAINTS core.t95_integrity DEFERRED;
+    r := edit.review_end_op();
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+            WHEN OTHERS THEN RESET ROLE; PERFORM set_config('fgis.user', '', true); RETURN jsonb_build_object('error', SQLERRM);
+  END;
+  BEGIN
+    a := edit.review_add_op(label, (SELECT jsonb_agg(jsonb_build_object('sql', x, 'params', '[]'::jsonb)) FROM unnest(stmts) x),
+                            r -> 'ids', ARRAY(SELECT jsonb_array_elements_text(r -> 'features')::bigint), (r ->> 'sensitive')::boolean);
+  EXCEPTION WHEN OTHERS THEN a := jsonb_build_object('error', SQLERRM);
+  END;
+  RESET ROLE;
+  PERFORM set_config('fgis.user', '', true);
+  RETURN r || a;
+END $f$;
+-- 以某人身分讀自己的草稿：重做後讀一個值、退回
+CREATE FUNCTION pg_temp.draft(actor text, q text) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE v text; mine jsonb;
+BEGIN
+  SET LOCAL ROLE fgis_app;
+  PERFORM core.set_actor(actor);
+  BEGIN
+    mine := edit.review_mine();
+    IF mine IS NOT NULL THEN PERFORM edit.review_replay((mine ->> 'id')::bigint); END IF;
+    EXECUTE q INTO v;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+  END;
+  RESET ROLE;
+  PERFORM set_config('fgis.user', '', true);
+  RETURN v;
+END $f$;
+
+DO $$
+DECLARE direct text; r1 jsonb; r2 jsonb; fid bigint; exists_now int; draft_name text; nb int;
+BEGIN
+  IF to_regclass('core.review_batch') IS NULL THEN
+    INSERT INTO t_result VALUES (354, '審查流程：記操作', NULL, '0137 還沒套用'); RETURN;
+  END IF;
+  INSERT INTO auth.app_user (username, display_name) VALUES ('smoke.rev', '冒煙審查');
+  INSERT INTO auth.user_group (code, name_zh) VALUES ('smoke_rev', '冒煙審查');
+  INSERT INTO auth.group_permission (group_id, permission) SELECT id, 'review' FROM auth.user_group WHERE code = 'smoke_rev';
+  INSERT INTO auth.user_group_member (user_id, group_id)
+  SELECT u.id, g.id FROM auth.app_user u, auth.user_group g WHERE u.username = 'smoke.rev' AND g.code = 'smoke_rev';
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  direct := pg_temp.app($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙直接', 'STR.BLD', ST_Transform(ST_MakeEnvelope(222000, 2675000, 222020, 2675020, 3826), 4326), 'footprint')$q$, 'smoke.imp1');
+  r1 := pg_temp.rec('smoke.imp1', '新增建物', ARRAY[
+    $q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙審一', 'STR.BLD', ST_Transform(ST_MakeEnvelope(222100, 2675000, 222120, 2675020, 3826), 4326), 'footprint')$q$]);
+  SELECT (x ->> 1)::bigint INTO fid FROM jsonb_array_elements(r1 -> 'ids') x WHERE x ->> 0 = 'feature';
+  r2 := pg_temp.rec('smoke.imp1', '改名稱', ARRAY[format(
+    $q$UPDATE edit.feature SET name = '冒煙審二', base_version = (SELECT version FROM edit.feature WHERE id = %s) WHERE id = %s$q$, fid, fid)]);
+  SELECT count(*) INTO exists_now FROM core.feature WHERE id = fid;
+  draft_name := pg_temp.draft('smoke.imp1', format('SELECT name FROM edit.feature WHERE id = %s', fid));
+  SELECT count(*) INTO nb FROM core.review_op o JOIN core.review_batch b ON b.id = o.batch_id WHERE b.editor = 'smoke.imp1' AND b.status = 'draft';
+  PERFORM set_config('t.rv_fid', fid::text, true);
+  INSERT INTO t_result VALUES (354, '審查流程：直接寫入被擋；存檔記成操作、不寫入；後一次建立在前面的草稿上（新圖徵編號一樣）',
+    COALESCE(direct LIKE '%審查流程已開啟%' AND r1 ->> 'error' IS NULL AND r2 ->> 'error' IS NULL AND fid IS NOT NULL
+             AND exists_now = 0 AND draft_name = '冒煙審二' AND nb = 2 AND (r2 -> 'features') @> to_jsonb(fid), false),
+    format('直接寫入 %s；第一次 %s；第二次 %s；正式資料 %s 筆；草稿名稱 %s；操作 %s 次', direct, r1, r2, exists_now, draft_name, nb));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (354, '審查流程：記操作', false, SQLERRM);
+END $$;
+
+DO $$
+DECLARE fid bigint := NULLIF(current_setting('t.rv_fid', true), '')::bigint; bid bigint; sub jsonb; more jsonb; other text; ap jsonb;
+        nm text; nlog int; nrev int; st text;
+BEGIN
+  IF fid IS NULL THEN
+    INSERT INTO t_result VALUES (355, '審查流程：送審與核可', NULL, '第 354 項沒有建好'); RETURN;
+  END IF;
+  bid := (pg_temp.imp('smoke.imp1', 'SELECT edit.review_mine()') ->> 'id')::bigint;
+  sub := pg_temp.imp('smoke.imp1', format($q$SELECT edit.review_submit(%s, '冒煙送審')$q$, bid));
+  more := pg_temp.rec('smoke.imp1', '送審後再改', ARRAY[format(
+    $q$UPDATE edit.feature SET name = '冒煙審三', base_version = (SELECT version FROM edit.feature WHERE id = %s) WHERE id = %s$q$, fid, fid)]);
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp2', format('SELECT edit.review_approve(%s)', bid));
+    other := '核可了';
+  EXCEPTION WHEN OTHERS THEN other := '擋下';
+  END;
+  ap := pg_temp.imp('smoke.rev', format('SELECT edit.review_approve(%s)', bid));
+  SELECT name INTO nm FROM core.feature WHERE id = fid;
+  SELECT count(*), count(*) FILTER (WHERE reviewed_by = 'smoke.rev' AND review_batch = bid AND changed_by = 'smoke.imp1')
+  INTO nlog, nrev FROM core.change_log WHERE table_name = 'core.feature' AND row_key ->> 'id' = fid::text;
+  SELECT status INTO st FROM core.review_batch WHERE id = bid;
+  INSERT INTO t_result VALUES (355, '審查流程：送審後不能再改；只有審查者能核可；核可以編輯者身分重做、記審查者',
+    COALESCE(sub ->> 'status' = 'submitted' AND more ->> 'error' LIKE '%已經送審%' AND other = '擋下' AND (ap ->> 'ok') = 'true'
+             AND nm = '冒煙審二' AND nlog >= 2 AND nrev = nlog AND st = 'approved', false),
+    format('送審 %s；送審後再改 %s；非審查者 %s；核可 %s；名稱 %s；異動紀錄 %s 筆（記審查者 %s）；狀態 %s',
+           sub ->> 'status', more ->> 'error', other, ap ->> 'ok', nm, nlog, nrev, st));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (355, '審查流程：送審與核可', false, SQLERRM);
+END $$;
+
+DO $$
+DECLARE fid bigint := NULLIF(current_setting('t.rv_fid', true), '')::bigint; bid bigint; v int; r jsonb; er text; ap jsonb; nm text; st text; why text;
+BEGIN
+  IF fid IS NULL THEN
+    INSERT INTO t_result VALUES (356, '審查流程：核可時資料不一樣', NULL, '第 354 項沒有建好'); RETURN;
+  END IF;
+  SELECT version INTO v FROM core.feature WHERE id = fid;
+  r := pg_temp.rec('smoke.imp1', '改名稱', ARRAY[format($q$UPDATE edit.feature SET name = '冒煙審四', base_version = %s WHERE id = %s$q$, v, fid)]);
+  bid := (pg_temp.imp('smoke.imp1', 'SELECT edit.review_mine()') ->> 'id')::bigint;
+  PERFORM pg_temp.imp('smoke.imp1', format($q$SELECT edit.review_submit(%s, NULL)$q$, bid));
+  -- 別人在核可前改了同一筆（開關先關掉、直接寫）
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  er := pg_temp.app(format($q$UPDATE edit.feature SET name = '冒煙別人改', base_version = %s WHERE id = %s$q$, v, fid), 'smoke.imp2');
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  ap := pg_temp.imp('smoke.rev', format('SELECT edit.review_approve(%s)', bid));
+  SELECT name INTO nm FROM core.feature WHERE id = fid;
+  SELECT status, return_reason INTO st, why FROM core.review_batch WHERE id = bid;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (356, '審查流程：核可前資料被別人改過 → 核可失敗、整批不寫、退回並寫原因',
+    COALESCE(r ->> 'error' IS NULL AND er IS NULL AND (ap ->> 'ok') = 'false' AND nm = '冒煙別人改' AND st = 'returned' AND why LIKE '核可時重做失敗%', false),
+    format('記操作 %s；別人改 %s；核可 %s；名稱 %s；狀態 %s；原因 %s', r ->> 'error', er, ap ->> 'error', nm, st, why));
+EXCEPTION WHEN OTHERS THEN
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (356, '審查流程：核可時資料不一樣', false, SQLERRM);
+END $$;
+
+-- 357 審查流程：記下的參數換回語句時一次掃過（參數值裡有「$1」不會被換第二次；陣列、NULL、引號照原樣）
+DO $$
+DECLARE got text; want text;
+BEGIN
+  IF to_regprocedure('core.review_inline(text, jsonb)') IS NULL THEN
+    INSERT INTO t_result VALUES (357, '審查流程：參數換回語句', NULL, '0137 還沒套用'); RETURN;
+  END IF;
+  got := core.review_inline('SELECT $1, $2, $3::bigint[], $10, $1', '["A$2''B", null, "{1,2}", "x", "y", "y", "y", "y", "y", "十"]'::jsonb);
+  want := $w$SELECT 'A$2''B', NULL, '{1,2}'::bigint[], '十', 'A$2''B'$w$;
+  INSERT INTO t_result VALUES (357, '審查流程：參數換回語句一次掃過（值裡的 $n 不再換、$10 不當成 $1）', got = want, format('得到 %s；應為 %s', got, want));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (357, '審查流程：參數換回語句', false, SQLERRM);
+END $$;
+
+-- 358 審查者能進編輯頁（0138；決策紀錄第 49 條第 7 節）：review、review_r 算出 edit，但不含任何寫入權限
+DO $$
+DECLARE a text[] := auth.expand_permissions(ARRAY['review']); b text[] := auth.expand_permissions(ARRAY['review_r']);
+BEGIN
+  INSERT INTO t_result VALUES (358, '審查者能進編輯頁（review、review_r → edit），不含 feat_edit、temp_edit',
+    'edit' = ANY (a) AND 'edit' = ANY (b) AND NOT a && ARRAY['feat_edit', 'temp_edit', 'feat_export', 'temp_export'] AND NOT b && ARRAY['feat_edit', 'temp_edit'],
+    format('review → %s；review_r → %s', a, b));
+END $$;
+
+-- 359～361 審查流程 R4（0139；決策紀錄第 49 條第 8 節）：開關打開時匯入的列先暫存不寫入、收尾自成一批送審、核可時寫入；
+--   送審／核可／退回寄信的收件人；前後對照以編輯者身分重做（只有 review 的帳號也能看）
+DO $$
+DECLARE bid bigint; st0 text; r jsonb; nfeat int; nstage int; fin jsonb; rid bigint; rk text; rst text; ap jsonb; st1 text; nfeat2 int; nstage2 int; nsrc int;
+BEGIN
+  IF to_regclass('core.import_stage') IS NULL THEN
+    INSERT INTO t_result VALUES (359, '審查流程：匯入走審查', NULL, '0139 還沒套用'); RETURN;
+  END IF;
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  bid := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙審.shp', '', NULL, 3826, NULL, '{}', 2))$q$))::text::bigint;
+  SELECT status INTO st0 FROM core.import_batch WHERE id = bid;
+  r := pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'name', '冒煙審匯一', 'g', pg_temp.sq3826(217000, 2675000)),
+    jsonb_build_object('row', 1, 'type', 'STR.BLD', 'name', '冒煙審匯點', 'g', ST_AsGeoJSON(ST_MakePoint(217100, 2675000))::jsonb))));
+  SELECT count(*) INTO nfeat FROM core.feature WHERE name = '冒煙審匯一';
+  SELECT count(*) INTO nstage FROM core.import_stage WHERE batch_id = bid;
+  fin := pg_temp.imp('smoke.imp1', format('SELECT edit.import_finish(%s)', bid));
+  rid := (fin -> 'review' ->> 'id')::bigint;
+  SELECT kind, status INTO rk, rst FROM core.review_batch WHERE id = rid;
+  ap := pg_temp.imp('smoke.rev', format('SELECT edit.review_approve(%s)', rid));
+  SELECT status INTO st1 FROM core.import_batch WHERE id = bid;
+  SELECT count(*) INTO nfeat2 FROM core.feature WHERE name = '冒煙審匯一';
+  SELECT count(*) INTO nstage2 FROM core.import_stage WHERE batch_id = bid;
+  SELECT count(*) INTO nsrc FROM core.change_log WHERE table_name = 'core.feature' AND op = 'I' AND source = 'import:' || bid
+    AND reviewed_by = 'smoke.rev' AND review_batch = rid;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (359, '審查流程：開關打開時匯入的列先暫存不寫入；收尾自成一批送審；核可時以匯入者身分寫入、記審查者',
+    COALESCE(st0 = 'staged' AND (r -> 0 ->> 'ok')::boolean AND (r -> 0 ->> 'staged')::boolean AND NOT (r -> 1 ->> 'ok')::boolean
+             AND nfeat = 0 AND nstage = 2 AND fin ->> 'status' = 'pending' AND rk = 'import' AND rst = 'submitted'
+             AND (ap ->> 'ok')::boolean AND st1 = 'done' AND nfeat2 = 1 AND nstage2 = 0 AND nsrc = 1, false),
+    format('開始 %s；逐列 %s；送審前 %s 筆、暫存 %s 列；收尾 %s（待審批次 %s %s %s）；核可 %s；之後 %s、%s 筆、暫存 %s 列；異動紀錄 %s',
+           st0, r, nfeat, nstage, fin ->> 'status', rid, rk, rst, ap, st1, nfeat2, nstage2, nsrc));
+EXCEPTION WHEN OTHERS THEN
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (359, '審查流程：匯入走審查', false, SQLERRM);
+END $$;
+
+DO $$
+DECLARE b1 bigint; b2 bigint; b3 bigint; sub text[]; subs text[]; apv text[]; self text[];
+BEGIN
+  IF to_regprocedure('edit.review_mail_to(bigint, text)') IS NULL THEN
+    INSERT INTO t_result VALUES (360, '審查流程：寄信的收件人', NULL, '0139 還沒套用'); RETURN;
+  END IF;
+  INSERT INTO auth.app_user (username, display_name) VALUES ('smoke.rev2', '冒煙審查乙'), ('smoke.revr', '冒煙機敏審查');
+  INSERT INTO auth.user_group (code, name_zh) VALUES ('smoke_revr', '冒煙機敏審查');
+  INSERT INTO auth.group_permission (group_id, permission) SELECT id, 'review_r' FROM auth.user_group WHERE code = 'smoke_revr';
+  INSERT INTO auth.user_group_member (user_id, group_id)
+  SELECT u.id, g.id FROM auth.app_user u, auth.user_group g
+  WHERE (u.username = 'smoke.rev2' AND g.code = 'smoke_rev') OR (u.username = 'smoke.revr' AND g.code = 'smoke_revr');
+  UPDATE auth.app_user SET email = replace(username, '.', '-') || '@smoke.test' WHERE username IN ('smoke.rev', 'smoke.rev2', 'smoke.revr', 'smoke.imp1');
+  -- 審查者 smoke.rev 自己送審的一批（一般、機敏）；smoke.imp1 送審、smoke.rev 核可的一批；smoke.rev 自己核可自己的一批
+  INSERT INTO core.review_batch (editor, kind, status, submitted_at) VALUES ('smoke.rev', 'import', 'submitted', now()) RETURNING id INTO b1;
+  INSERT INTO core.review_op (batch_id, seq, label, stmts) VALUES (b1, 1, '冒煙', '[{"sql":"SELECT 1","params":[]}]');
+  SELECT array_agg(username ORDER BY username) INTO sub FROM edit.review_mail_to(b1, 'submitted') WHERE username LIKE 'smoke.%';
+  UPDATE core.review_op SET sensitive = true WHERE batch_id = b1;
+  SELECT array_agg(username ORDER BY username) INTO subs FROM edit.review_mail_to(b1, 'submitted') WHERE username LIKE 'smoke.%';
+  INSERT INTO core.review_batch (editor, kind, status, reviewed_by) VALUES ('smoke.imp1', 'import', 'approved', 'smoke.rev') RETURNING id INTO b2;
+  SELECT array_agg(username) INTO apv FROM edit.review_mail_to(b2, 'approved');
+  INSERT INTO core.review_batch (editor, kind, status, reviewed_by) VALUES ('smoke.rev', 'import', 'returned', 'smoke.rev') RETURNING id INTO b3;
+  SELECT array_agg(username) INTO self FROM edit.review_mail_to(b3, 'returned');
+  INSERT INTO t_result VALUES (360, '審查流程：送審寄給審查者（不含自己；機敏的只寄 review_r）；核可、退回寄給編輯者（自己審自己的不寄）',
+    COALESCE(sub = ARRAY['smoke.rev2', 'smoke.revr'] AND subs = ARRAY['smoke.revr'] AND apv = ARRAY['smoke.imp1'] AND self IS NULL, false),
+    format('送審 %s；機敏送審 %s；核可 %s；自己退回自己 %s', sub, subs, apv, self));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (360, '審查流程：寄信的收件人', false, SQLERRM);
+END $$;
+
+DO $$
+DECLARE old jsonb; r jsonb; fid bigint; bid bigint; nm text; err text;
+BEGIN
+  IF to_regprocedure('edit.review_replay_as_editor(bigint)') IS NULL THEN
+    INSERT INTO t_result VALUES (361, '審查流程：前後對照的重做', NULL, '0139 還沒套用'); RETURN;
+  END IF;
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  old := pg_temp.imp('smoke.imp1', 'SELECT edit.review_mine()');
+  IF old IS NOT NULL THEN PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.review_discard(%s)', old ->> 'id')); END IF;
+  r := pg_temp.rec('smoke.imp1', '新增建物', ARRAY[
+    $q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙對照', 'STR.BLD', ST_Transform(ST_MakeEnvelope(222300, 2675000, 222320, 2675020, 3826), 4326), 'footprint')$q$]);
+  SELECT (x ->> 1)::bigint INTO fid FROM jsonb_array_elements(r -> 'ids') x WHERE x ->> 0 = 'feature';
+  bid := (pg_temp.imp('smoke.imp1', 'SELECT edit.review_mine()') ->> 'id')::bigint;
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.review_submit(%s, NULL)', bid));
+  -- 只有 review 的 smoke.rev：重做（以編輯者身分）後讀得到草稿，最後退回
+  BEGIN
+    SET LOCAL ROLE fgis_app;
+    PERFORM core.set_actor('smoke.rev');
+    PERFORM edit.review_replay_as_editor(bid);
+    SELECT name INTO nm FROM edit.feature WHERE id = fid;
+    err := current_setting('fgis.user', true);
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+            WHEN OTHERS THEN err := SQLERRM;
+  END;
+  RESET ROLE;
+  PERFORM set_config('fgis.user', '', true);
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (361, '審查流程：只有 review 的帳號看前後對照（以編輯者身分重做、做完換回自己）',
+    COALESCE(r ->> 'error' IS NULL AND nm = '冒煙對照' AND err = 'smoke.rev'
+             AND NOT EXISTS (SELECT 1 FROM core.feature WHERE id = fid), false),
+    format('記操作 %s；讀到 %s；之後的操作者 %s', r ->> 'error', nm, err));
+EXCEPTION WHEN OTHERS THEN
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (361, '審查流程：前後對照的重做', false, SQLERRM);
+END $$;
+
+DO $$
+DECLARE r jsonb; err text;
+BEGIN
+  IF to_regprocedure('edit.require_reader()') IS NULL THEN
+    INSERT INTO t_result VALUES (362, '審查流程：開關打開時讀匯入批次', NULL, '0140 還沒套用'); RETURN;
+  END IF;
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  BEGIN
+    r := pg_temp.imp('smoke.imp1', 'SELECT edit.import_batches(10)');
+  EXCEPTION WHEN OTHERS THEN err := SQLERRM; RESET ROLE; PERFORM set_config('fgis.user', '', true);
+  END;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (362, '審查流程：開關打開時，編輯者讀得到自己的匯入批次清單（0140）',
+    COALESCE(err IS NULL AND jsonb_typeof(r) = 'array', false), format('錯誤 %s；%s 批', err, jsonb_array_length(r)));
+EXCEPTION WHEN OTHERS THEN
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (362, '審查流程：開關打開時讀匯入批次', false, SQLERRM);
+END $$;
+
+DO $$
+DECLARE bid bigint; r jsonb; err text; other text;
+BEGIN
+  IF to_regprocedure('edit.import_batch_info(bigint)') IS NULL THEN
+    INSERT INTO t_result VALUES (363, '匯入撤銷：後端的寫法', NULL, '0140 還沒套用'); RETURN;
+  END IF;
+  bid := (pg_temp.imp('smoke.imp1', $q$SELECT to_jsonb(edit.import_begin('冒煙撤銷權.shp', '', NULL, 3826, NULL, '{}', 1))$q$))::text::bigint;
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_rows(%s, %L::jsonb)', bid, jsonb_build_array(
+    jsonb_build_object('row', 0, 'type', 'STR.BLD', 'g', pg_temp.sq3826(217300, 2675000)))));
+  PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.import_finish(%s)', bid));
+  -- 後端 featureImport.ts 的 undo 原文（開關關著）：以 fgis_app 執行
+  BEGIN
+    r := pg_temp.imp('smoke.imp1', format($q$SELECT CASE WHEN core.review_on()
+        THEN edit.import_batch_info(%1$s) || jsonb_build_object('deleted', 0, 'kept', '[]'::jsonb, 'review', edit.review_queue_call(%1$s, 'undo'))
+        ELSE edit.import_undo(%1$s) END$q$, bid));
+  EXCEPTION WHEN OTHERS THEN err := SQLERRM; RESET ROLE; PERFORM set_config('fgis.user', '', true);
+  END;
+  BEGIN
+    PERFORM pg_temp.imp('smoke.imp2', format('SELECT edit.import_batch_info(%s)', bid));
+    other := 'smoke.imp2 讀得到';
+  EXCEPTION WHEN OTHERS THEN RESET ROLE; PERFORM set_config('fgis.user', '', true);
+  END;
+  INSERT INTO t_result VALUES (363, '匯入撤銷：後端的寫法以 fgis_app 執行得了；批次資訊只有能管理的人看得到（0140）',
+    COALESCE(err IS NULL AND (r ->> 'deleted')::int = 1 AND other IS NULL, false), format('錯誤 %s；刪 %s；%s', err, r ->> 'deleted', other));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (363, '匯入撤銷：後端的寫法', false, SQLERRM);
+END $$;
+
+-- 364～367. 外部登入（Google；0141，決策紀錄第 50 條）。帳號 smoke-id-a（有密碼）、smoke-id-b（綁好後拿掉密碼）；
+-- 系統管理者 smoke-split-s、編輯者 smoke-split-e 是第 316 項前面建的
+CREATE FUNCTION pg_temp.id_ready() RETURNS boolean LANGUAGE sql AS $f$
+  SELECT to_regprocedure('auth.identity_link(bigint, text, text, text, text)') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM auth.app_user WHERE username = 'smoke-split-s')
+$f$;
+CREATE FUNCTION pg_temp.uid_of(n text) RETURNS bigint LANGUAGE sql AS $f$ SELECT id FROM auth.app_user WHERE username = n $f$;
+CREATE FUNCTION pg_temp.id_link(n text, sub text, mail text DEFAULT NULL, prov text DEFAULT 'google', pw text DEFAULT 'x') RETURNS text LANGUAGE sql AS $f$
+  SELECT pg_temp.app(format('SELECT auth.identity_link(%s, %L, %L, %L, %L)', pg_temp.uid_of(n), prov, sub, mail, pw), n)
+$f$;
+
+-- 364. 綁定與登入：依 provider＋subject 找到本人；同一個外部帳號不能綁兩個人；一個人同一種只能綁一個；停用、沒綁的找不到；
+--      email 和別人帳號的 email 一樣也只認 subject；清單只有自己的
+DO $$
+DECLARE a bigint; b bigint; e1 text; e_dup text; e_two text; e_b text; e_prov text; e_must text; e_stale text; u1 bigint; u_mail bigint; u_none bigint; u_off bigint; n_list int; mail text;
+BEGIN
+  IF NOT pg_temp.id_ready() THEN
+    INSERT INTO t_result VALUES (364, '外部登入的綁定', NULL, '0141 還沒套用');
+    RETURN;
+  END IF;
+  INSERT INTO auth.app_user (username, display_name, must_change_password) VALUES
+    ('smoke-id-a', '冒煙外甲', false), ('smoke-id-b', '冒煙外乙', false), ('smoke-id-c', '冒煙外丙', true);
+  a := pg_temp.uid_of('smoke-id-a'); b := pg_temp.uid_of('smoke-id-b');
+  UPDATE auth.app_user SET email = 'smoke-id-b@smoke.test' WHERE id = b;
+  INSERT INTO auth.password_credential (user_id, password_hash) VALUES (a, 'x'), (b, 'x'), (pg_temp.uid_of('smoke-id-c'), 'x');
+  e_stale := pg_temp.id_link('smoke-id-a', 'smoke-sub-1', NULL, 'google', 'old');
+  -- 甲綁的 Google email 剛好是乙的 email：照樣只找得到甲
+  e1 := pg_temp.id_link('smoke-id-a', 'smoke-sub-1', ' Smoke-ID-B@smoke.test ');
+  e_dup := pg_temp.id_link('smoke-id-b', 'smoke-sub-1');
+  e_two := pg_temp.id_link('smoke-id-a', 'smoke-sub-9');
+  e_prov := pg_temp.id_link('smoke-id-b', 'smoke-sub-2', NULL, 'unknown');
+  e_must := pg_temp.id_link('smoke-id-c', 'smoke-sub-3');
+  e_b := pg_temp.id_link('smoke-id-b', 'smoke-sub-2');
+  DELETE FROM auth.password_credential WHERE user_id = b;
+  SET LOCAL ROLE fgis_app;
+  u1 := auth.identity_user('google', 'smoke-sub-1');
+  u_mail := auth.identity_user('google', 'smoke-id-b@smoke.test');
+  u_none := auth.identity_user('google', 'smoke-sub-9');
+  SELECT count(*), min(l.email) INTO n_list, mail FROM auth.identity_list(a) l;
+  RESET ROLE;
+  UPDATE auth.app_user SET status = 'disabled' WHERE id = b;
+  SET LOCAL ROLE fgis_app;
+  u_off := auth.identity_user('google', 'smoke-sub-2');
+  RESET ROLE;
+  UPDATE auth.app_user SET status = 'active' WHERE id = b;
+  INSERT INTO t_result VALUES (364, '外部登入：只認識別碼；一個外部帳號只綁一人、一人一種只綁一個；停用、沒綁的找不到；清單只有自己的',
+    COALESCE(e_stale LIKE '%密碼剛剛換過%' AND e1 IS NULL AND e_b IS NULL AND e_dup LIKE '%已經綁定其他使用者%' AND e_two LIKE '%已經綁定過%' AND e_prov LIKE '%provider_ck%'
+             AND e_must LIKE '%先變更密碼%' AND u1 = a AND u_mail IS NULL AND u_none IS NULL AND u_off IS NULL AND n_list = 1 AND mail = 'smoke-id-b@smoke.test', false),
+    format('密碼換過「%s」；停用的找到 %s、清單 %s 筆；綁「%s」「%s」、別人再綁「%s」、綁第二個「%s」、不認得的種類「%s」、還沒改密碼「%s」；找到本人 %s、用 email 找 %s、沒綁的 %s',
+           COALESCE(left(e_stale, 7), '（沒擋）'), COALESCE(u_off::text, '（無）'), n_list, COALESCE(e1, '成功'), COALESCE(e_b, '成功'), COALESCE(left(e_dup, 16), '（沒擋）'), COALESCE(left(e_two, 10), '（沒擋）'),
+           COALESCE(left(e_prov, 12), '（沒擋）'), COALESCE(left(e_must, 8), '（沒擋）'), u1 = a, COALESCE(u_mail::text, '（無）'), COALESCE(u_none::text, '（無）')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (364, '外部登入的綁定', false, SQLERRM);
+END $$;
+
+-- 365. 解除：沒有密碼的（乙）不能拿掉唯一的登入方式；有密碼的（甲）可以，解除後找不到人；沒綁的再解除報錯
+DO $$
+DECLARE e_last text; e_ok text; e_again text; u bigint; left_b int;
+BEGIN
+  IF NOT pg_temp.id_ready() OR pg_temp.uid_of('smoke-id-b') IS NULL THEN
+    INSERT INTO t_result VALUES (365, '解除外部登入', NULL, '0141 還沒套用或第 364 項沒建好帳號');
+    RETURN;
+  END IF;
+  e_last := pg_temp.app(format($q$SELECT auth.identity_unlink(%s, 'google')$q$, pg_temp.uid_of('smoke-id-b')), 'smoke-id-b');
+  SELECT count(*) INTO left_b FROM auth.external_identity WHERE user_id = pg_temp.uid_of('smoke-id-b');
+  e_ok := pg_temp.app(format($q$SELECT auth.identity_unlink(%s, 'google')$q$, pg_temp.uid_of('smoke-id-a')), 'smoke-id-a');
+  e_again := pg_temp.app(format($q$SELECT auth.identity_unlink(%s, 'google')$q$, pg_temp.uid_of('smoke-id-a')), 'smoke-id-a');
+  u := auth.identity_user('google', 'smoke-sub-1');
+  INSERT INTO t_result VALUES (365, '解除外部登入：唯一的登入方式不能解除；有密碼的可以，之後不能再用它登入',
+    COALESCE(e_last LIKE '%唯一的登入方式%' AND left_b = 1 AND e_ok IS NULL AND e_again LIKE '%沒有綁定%' AND u IS NULL, false),
+    format('沒密碼的「%s」（剩 %s 筆）；有密碼的「%s」、再一次「%s」；解除後找到 %s',
+           COALESCE(left(e_last, 14), '（沒擋）'), left_b, COALESCE(e_ok, '成功'), COALESCE(left(e_again, 10), '（沒擋）'), COALESCE(u::text, '（無）')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (365, '解除外部登入', false, SQLERRM);
+END $$;
+
+-- 366. 後端不能直接讀寫外部帳號表；異動紀錄記得到綁定與解除（本人），但沒有識別碼與 email
+DO $$
+DECLARE e_sel text; e_ins text; n int; who text; leak int;
+BEGIN
+  IF NOT pg_temp.id_ready() OR pg_temp.uid_of('smoke-id-a') IS NULL THEN
+    INSERT INTO t_result VALUES (366, '外部帳號表的權限與異動紀錄', NULL, '0141 還沒套用或第 364 項沒建好帳號');
+    RETURN;
+  END IF;
+  e_sel := pg_temp.app('SELECT count(*) FROM auth.external_identity', 'smoke-id-a');
+  e_ins := pg_temp.app(format($q$INSERT INTO auth.external_identity (user_id, provider, subject) VALUES (%s, 'google', 'smoke-sub-x')$q$, pg_temp.uid_of('smoke-id-a')), 'smoke-id-a');
+  SELECT count(*), min(c.changed_by) INTO n, who FROM core.change_log c
+  WHERE c.table_name = 'auth.external_identity' AND (c.row_key ->> 'user_id')::bigint = pg_temp.uid_of('smoke-id-a') AND c.op IN ('I', 'D');
+  SELECT count(*) INTO leak FROM core.change_log c
+  WHERE c.table_name = 'auth.external_identity' AND (to_jsonb(c)::text LIKE '%smoke-sub-%' OR to_jsonb(c)::text ILIKE '%@smoke.test%');
+  INSERT INTO t_result VALUES (366, '後端不能直接讀寫外部帳號表；異動紀錄有綁定與解除，沒有識別碼與 email',
+    COALESCE(e_sel LIKE '%permission denied%' AND e_ins LIKE '%permission denied%' AND n = 2 AND who = 'smoke-id-a' AND leak = 0, false),
+    format('帶識別碼的紀錄 %s 筆；直接讀「%s」、直接寫「%s」；綁定與解除 %s 筆（%s）', leak, COALESCE(left(e_sel, 20), '（讀得到）'), COALESCE(left(e_ins, 20), '（寫得進）'), n, who));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (366, '外部帳號表的權限與異動紀錄', false, SQLERRM);
+END $$;
+
+-- 367. 忘記密碼重設後外部登入一併解除；管理者清掉：編輯者不能、系統管理者可以
+DO $$
+DECLARE a bigint; e1 text; e_rs text; n1 int; e_no text; n2 int; e_ok text; n3 int; b bigint;
+BEGIN
+  IF NOT pg_temp.id_ready() OR pg_temp.uid_of('smoke-id-b') IS NULL THEN
+    INSERT INTO t_result VALUES (367, '重設密碼解除外部登入', NULL, '0141 還沒套用或第 364 項沒建好帳號');
+    RETURN;
+  END IF;
+  a := pg_temp.uid_of('smoke-id-a'); b := pg_temp.uid_of('smoke-id-b');
+  e1 := pg_temp.id_link('smoke-id-a', 'smoke-sub-1');
+  INSERT INTO auth.email_token (purpose, token_hash, user_id, expires_at) VALUES ('reset', sha256(convert_to('smoke-id-rs', 'UTF8')), a, now() + interval '1 hour');
+  e_rs := pg_temp.app(format($q$SELECT auth.reset_confirm(%L::bytea, '$argon2id$smoke-id')$q$, sha256(convert_to('smoke-id-rs', 'UTF8'))), '');
+  SELECT count(*) INTO n1 FROM auth.external_identity WHERE user_id = a;
+  e_no := pg_temp.app(format('SELECT admin.identity_clear(%L, %s)', 'smoke-split-e', b), 'smoke-split-e');
+  SELECT count(*) INTO n2 FROM auth.external_identity WHERE user_id = b;
+  e_ok := pg_temp.app(format('SELECT admin.identity_clear(%L, %s)', 'smoke-split-s', b), 'smoke-split-s');
+  SELECT count(*) INTO n3 FROM auth.external_identity WHERE user_id = b;
+  INSERT INTO t_result VALUES (367, '重設密碼一併解除外部登入；管理者清掉要有管理帳號的權限',
+    COALESCE(e1 IS NULL AND e_rs IS NULL AND n1 = 0 AND e_no IS NOT NULL AND n2 = 1 AND e_ok IS NULL AND n3 = 0, false),
+    format('重設後剩 %s 筆；編輯者清「%s」剩 %s、管理者清「%s」剩 %s；綁「%s」、重設「%s」',
+           n1, COALESCE(left(e_no, 16), '（沒擋）'), n2, COALESCE(e_ok, '成功'), n3, COALESCE(e1, '成功'), COALESCE(e_rs, '成功')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (367, '重設密碼解除外部登入', false, SQLERRM);
+END $$;
+
+-- 368～370. 用 Google 建立檢視者帳號（0142，決策紀錄第 50 條第 5 節）
+CREATE FUNCTION pg_temp.gs_ready() RETURNS boolean LANGUAGE sql AS $f$
+  SELECT to_regprocedure('auth.identity_signup(text, text, text, boolean, text, text, text, bytea)') IS NOT NULL
+$f$;
+CREATE FUNCTION pg_temp.gs(n text, sub text, mail text, trusted boolean DEFAULT true) RETURNS text LANGUAGE sql AS $f$
+  SELECT pg_temp.app(format('SELECT auth.identity_signup(%L, %L, %L, %L, %L, %L, %L, %L::bytea)', 'google', sub, mail, trusted, n, '冒煙谷歌', 'en',
+                            sha256(convert_to('smoke-gs-' || n, 'UTF8'))), '')
+$f$;
+
+-- 368. 沒開放不能建；建好只有檢視、沒有密碼、記介面語言、用同一個 Google 找得到；名稱重複擋；24 小時上限
+DO $$
+DECLARE e_closed text; e1 text; e_name text; e_cap text; e_tab text; u auth.app_user; perms text[]; pw boolean; found bigint; base int; st0 text; st1 text;
+BEGIN
+  IF NOT pg_temp.gs_ready() THEN
+    INSERT INTO t_result VALUES (368, '用 Google 建立帳號', NULL, '0142 還沒套用');
+    RETURN;
+  END IF;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'auth.google_signup_open';
+  st0 := auth.identity_signup_state('google', 'smoke-gsub-1', NULL);
+  e_closed := pg_temp.gs('smoke-gs1', 'smoke-gsub-1', 'smoke-gs1@smoke.test');
+  DELETE FROM auth.external_signup WHERE user_id = pg_temp.uid_of('smoke-gs1');
+  UPDATE core.app_setting SET value = 1 WHERE key = 'auth.google_signup_open';
+  st1 := auth.identity_signup_state('google', 'smoke-gsub-1', 'smoke-gs1@smoke.test');
+  SELECT count(*) INTO base FROM auth.external_signup WHERE created_at > now() - interval '24 hours';
+  UPDATE core.app_setting SET max_value = GREATEST(max_value, base + 1), value = base + 1 WHERE key = 'auth.google_signup_daily_max';
+  e_name := pg_temp.gs('smoke-split-e', 'smoke-gsub-1', 'smoke-gs1@smoke.test');
+  e1 := pg_temp.gs('smoke-gs1', 'smoke-gsub-1', ' Smoke-GS1@smoke.test ');
+  e_cap := pg_temp.gs('smoke-gs2', 'smoke-gsub-2', 'smoke-gs2@smoke.test');
+  e_tab := pg_temp.app('SELECT count(*) FROM auth.external_signup', 'smoke-gs1');
+  UPDATE core.app_setting SET max_value = GREATEST(max_value, base + 20), value = base + 20 WHERE key = 'auth.google_signup_daily_max';
+  SELECT * INTO u FROM auth.app_user WHERE username = 'smoke-gs1';
+  perms := auth.user_permissions(u.id);
+  pw := EXISTS (SELECT 1 FROM auth.password_credential WHERE user_id = u.id);
+  found := auth.identity_user('google', 'smoke-gsub-1');
+  INSERT INTO t_result VALUES (368, '用 Google 建立帳號：沒開放、滿了不能建；只有檢視、沒有密碼；名稱重複擋',
+    COALESCE(st0 = 'closed' AND st1 = 'ok' AND e_closed LIKE '%沒有開放%' AND e_name LIKE '%已有人使用%' AND e1 IS NULL AND e_cap LIKE '%人數已滿%'
+             AND e_tab LIKE '%permission denied%' AND perms = ARRAY['view'] AND NOT pw AND found = u.id AND u.email = 'smoke-gs1@smoke.test'
+             AND u.locale = 'en' AND NOT u.must_change_password, false),
+    format('沒開放「%s」；滿了「%s」；權限 %s；重複「%s」；建立「%s」；密碼 %s；email %s；語言 %s；讀紀錄表「%s」',
+           COALESCE(left(e_closed, 8), '（沒擋）'), COALESCE(left(e_cap, 22), '（沒擋）'), perms, COALESCE(left(e_name, 10), '（沒擋）'), COALESCE(e1, '成功'),
+           pw, u.email, u.locale, COALESCE(left(e_tab, 17), '（讀得到）')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (368, '用 Google 建立帳號', false, SQLERRM);
+END $$;
+
+-- 369. email 有人用不建也不合併；不能擔保的 email 記成待確認（不用先填、確認前不算數）；停用後同一個 Google 不能再建
+DO $$
+DECLARE e_same text; n_id int; e_un text; s record; st_off text; e_off text;
+BEGIN
+  IF NOT pg_temp.gs_ready() OR pg_temp.uid_of('smoke-gs1') IS NULL THEN
+    INSERT INTO t_result VALUES (369, '用 Google 建立帳號的 email', NULL, '0142 還沒套用或第 368 項沒建好帳號');
+    RETURN;
+  END IF;
+  e_same := pg_temp.gs('smoke-gs3', 'smoke-gsub-3', 'Smoke-GS1@smoke.test', false);
+  SELECT count(*) INTO n_id FROM auth.external_identity WHERE subject = 'smoke-gsub-3';
+  e_un := pg_temp.gs('smoke-gs4', 'smoke-gsub-4', 'smoke-gs4@smoke.test', false);
+  SELECT * INTO s FROM auth.user_email_state(pg_temp.uid_of('smoke-gs4'));
+  UPDATE auth.app_user SET status = 'disabled' WHERE username = 'smoke-gs4';
+  st_off := auth.identity_signup_state('google', 'smoke-gsub-4', NULL);
+  e_off := pg_temp.gs('smoke-gs5', 'smoke-gsub-4', 'smoke-gs5@smoke.test');
+  INSERT INTO t_result VALUES (369, '用 Google 建立帳號：email 有人用不建不合併；不能擔保的要確認；停用的不能再建一個',
+    COALESCE(e_same LIKE '%已有帳號使用%' AND n_id = 0 AND e_un IS NULL AND s.email IS NULL AND s.pending = 'smoke-gs4@smoke.test' AND NOT s.must_set
+             AND st_off = 'bound' AND e_off LIKE '%已經綁定其他使用者%', false),
+    format('email 相同「%s」（綁了 %s）；不能擔保的：確認過 %s、待確認 %s；停用後 %s「%s」；建立「%s」',
+           COALESCE(left(e_same, 26), '（沒擋）'), n_id, COALESCE(s.email, '（無）'), COALESCE(s.pending, '（無）'), st_off, COALESCE(left(e_off, 16), '（沒擋）'), COALESCE(e_un, '成功')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (369, '用 Google 建立帳號的 email', false, SQLERRM);
+END $$;
+
+-- 370. 沒有密碼的第一次用忘記密碼設密碼：綁定保留；第二次重設（已有密碼）：解除
+DO $$
+DECLARE a bigint; e1 text; n1 int; e2 text; n2 int;
+BEGIN
+  IF NOT pg_temp.gs_ready() OR pg_temp.uid_of('smoke-gs1') IS NULL THEN
+    INSERT INTO t_result VALUES (370, '第一次設密碼保留 Google 綁定', NULL, '0142 還沒套用或第 368 項沒建好帳號');
+    RETURN;
+  END IF;
+  a := pg_temp.uid_of('smoke-gs1');
+  INSERT INTO auth.email_token (purpose, token_hash, user_id, expires_at) VALUES ('reset', sha256(convert_to('smoke-gs-r1', 'UTF8')), a, now() + interval '1 hour');
+  e1 := pg_temp.app(format($q$SELECT auth.reset_confirm(%L::bytea, '$argon2id$smoke-gs')$q$, sha256(convert_to('smoke-gs-r1', 'UTF8'))), '');
+  SELECT count(*) INTO n1 FROM auth.external_identity WHERE user_id = a;
+  INSERT INTO auth.email_token (purpose, token_hash, user_id, expires_at) VALUES ('reset', sha256(convert_to('smoke-gs-r2', 'UTF8')), a, now() + interval '1 hour');
+  e2 := pg_temp.app(format($q$SELECT auth.reset_confirm(%L::bytea, '$argon2id$smoke-gs2')$q$, sha256(convert_to('smoke-gs-r2', 'UTF8'))), '');
+  SELECT count(*) INTO n2 FROM auth.external_identity WHERE user_id = a;
+  INSERT INTO t_result VALUES (370, '沒有密碼的第一次設密碼保留 Google 綁定；之後重設照舊解除',
+    COALESCE(e1 IS NULL AND n1 = 1 AND e2 IS NULL AND n2 = 0, false),
+    format('第一次後剩 %s 筆「%s」；第二次後剩 %s 筆「%s」', n1, COALESCE(e1, '成功'), n2, COALESCE(e2, '成功')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  INSERT INTO t_result VALUES (370, '第一次設密碼保留 Google 綁定', false, SQLERRM);
+END $$;
+
+-- 371、372. 編輯頁讀圖層（0143）。範圍取臺中市中心（真實資料，約 500 m）；結果要和 edit.shape 逐列相同
+DO $$
+DECLARE
+  w float8 := 120.6800; s float8 := 24.1375; e float8 := 120.6850; n float8 := 24.1420;
+  ls text[] := ARRAY['building', 'water', 'transport', 'landmark_point', 'landmark_area'];
+  a_f bigint; m_f bigint; n_all int; bad1 int; bad2 int; lim int := 40; bad_near int; bad_tot int; n_bld int; n_got int; kx float8 := cos(radians(24.13975));
+BEGIN
+  IF to_regprocedure('edit.shapes_in_view(text[],float8,float8,float8,float8,boolean,integer)') IS NULL THEN
+    INSERT INTO t_result VALUES (371, '編輯頁讀圖層', NULL, '0143 還沒套用'); RETURN;
+  END IF;
+  -- 範圍裡各放一筆已歇業、已合併的（真實資料那裡不一定有）：直接改狀態，最後整個退回
+  SET LOCAL session_replication_role = replica;
+  SELECT v.feature_id INTO a_f FROM edit.shape v WHERE v.geom && ST_MakeEnvelope(w, s, e, n, 4326) AND v.layer = 'landmark_point' AND v.status = 'active' ORDER BY v.feature_id LIMIT 1;
+  SELECT v.feature_id INTO m_f FROM edit.shape v WHERE v.geom && ST_MakeEnvelope(w, s, e, n, 4326) AND v.layer = 'landmark_point' AND v.status = 'active' ORDER BY v.feature_id DESC LIMIT 1;
+  UPDATE core.feature SET status = 'inactive' WHERE id = a_f;
+  UPDATE core.feature SET status = 'merged' WHERE id = m_f;
+  SET LOCAL session_replication_role = origin;
+
+  SELECT count(*) INTO n_all FROM edit.shape v WHERE v.geom && ST_MakeEnvelope(w, s, e, n, 4326) AND v.layer = ANY (ls) AND v.status = 'active';
+  -- 沒超過上限：和 edit.shape 一樣（兩個方向都比）；勾了與沒勾歇業
+  SELECT count(*) INTO bad1 FROM (SELECT in_layer, shape_id, of_feature FROM edit.shapes_in_view(ls, w, s, e, n, false, 100000)) x
+    FULL JOIN (SELECT v.layer, v.id, v.feature_id FROM edit.shape v WHERE v.geom && ST_MakeEnvelope(w, s, e, n, 4326) AND v.layer = ANY (ls) AND v.status = 'active') y
+      ON y.layer = x.in_layer AND y.id = x.shape_id AND y.feature_id = x.of_feature WHERE x.shape_id IS NULL OR y.id IS NULL;
+  SELECT count(*) INTO bad2 FROM (SELECT in_layer, shape_id, of_feature FROM edit.shapes_in_view(ls, w, s, e, n, true, 100000)) x
+    FULL JOIN (SELECT v.layer, v.id, v.feature_id FROM edit.shape v WHERE v.geom && ST_MakeEnvelope(w, s, e, n, 4326) AND v.layer = ANY (ls)) y
+      ON y.layer = x.in_layer AND y.id = x.shape_id AND y.feature_id = x.of_feature WHERE x.shape_id IS NULL OR y.id IS NULL;
+  -- 超過上限：建物剛好留 lim 個、總數是全部、沒留的都不比留下來的近
+  CREATE TEMP TABLE t_siv ON COMMIT DROP AS
+    SELECT v.id, x.shape_id IS NOT NULL AS kept, x.layer_total,
+           GREATEST((ST_XMin(v.geom) - (w + e) / 2) * kx, ((w + e) / 2 - ST_XMax(v.geom)) * kx, ST_YMin(v.geom) - (s + n) / 2, (s + n) / 2 - ST_YMax(v.geom), 0) AS d
+    FROM edit.shape v LEFT JOIN edit.shapes_in_view(ARRAY['building'], w, s, e, n, false, lim) x ON x.shape_id = v.id AND x.of_feature = v.feature_id
+    WHERE v.geom && ST_MakeEnvelope(w, s, e, n, 4326) AND v.layer = 'building' AND v.status = 'active';
+  SELECT count(*), count(*) FILTER (WHERE kept), count(*) FILTER (WHERE kept AND layer_total <> (SELECT count(*) FROM t_siv)),
+         count(*) FILTER (WHERE NOT kept AND d < (SELECT max(d) FROM t_siv WHERE kept) - 1e-12)
+    INTO n_bld, n_got, bad_tot, bad_near FROM t_siv;
+  INSERT INTO t_result VALUES (371, '編輯頁讀圖層：和 edit.shape 逐列相同；超過上限留靠近中心的、回報總數（0143）',
+    CASE WHEN n_bld <= lim OR a_f IS NULL OR m_f IS NULL OR a_f = m_f THEN NULL
+         ELSE n_all > 0 AND bad1 = 0 AND bad2 = 0 AND n_got = lim AND bad_tot = 0 AND bad_near = 0 END,
+    format('範圍內 %s 個；不同 %s、含歇業不同 %s；建物 %s 棟留 %s（上限 %s）、總數不對 %s、該留沒留 %s', n_all, bad1, bad2, n_bld, n_got, lim, bad_tot, bad_near));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (371, '編輯頁讀圖層', false, SQLERRM);
+END $$;
+
+-- 372. 機敏的不算進總數；有進階檢視的才算；只有後端能執行
+DO $$
+DECLARE w float8 := 120.6800; s float8 := 24.1375; e float8 := 120.6850; n float8 := 24.1420;
+  f bigint; t0 int; t1 int; t2 int; seen int; perm text;
+BEGIN
+  IF to_regprocedure('edit.shapes_in_view(text[],float8,float8,float8,float8,boolean,integer)') IS NULL OR to_regprocedure('core.set_actor(text)') IS NULL THEN
+    INSERT INTO t_result VALUES (372, '編輯頁讀圖層：機敏', NULL, '0143 還沒套用'); RETURN;
+  END IF;
+  PERFORM core.set_actor('smoke-p4-ed');
+  SELECT max(of_feature), max(layer_total) INTO f, t0 FROM edit.shapes_in_view(ARRAY['building'], w, s, e, n, false);
+  INSERT INTO core.feature_sensitive (feature_id) VALUES (f);
+  SELECT max(layer_total), count(*) FILTER (WHERE of_feature = f) INTO t1, seen FROM edit.shapes_in_view(ARRAY['building'], w, s, e, n, false);
+  PERFORM core.set_actor('smoke-p4-vr');
+  SELECT max(layer_total) INTO t2 FROM edit.shapes_in_view(ARRAY['building'], w, s, e, n, false);
+  PERFORM set_config('fgis.user', '', true); PERFORM set_config('fgis.sens_scope', '', true);
+  SELECT string_agg(r, '、') INTO perm FROM unnest(ARRAY['public', 'fgis_app', 'martin_ro', 'geoserver_rw']) r
+    WHERE has_function_privilege(r, 'edit.shapes_in_view(text[],float8,float8,float8,float8,boolean,integer)', 'EXECUTE') <> (r = 'fgis_app');
+  INSERT INTO t_result VALUES (372, '編輯頁讀圖層：看不到的機敏圖徵不列、不算進總數；只有後端能執行（0143）',
+    COALESCE(f IS NOT NULL AND seen = 0 AND t1 < t0 AND t2 = t0 AND perm IS NULL, false),
+    format('原本 %s；標機敏後一般編輯者 %s（列出 %s）、進階檢視 %s；權限不對：%s', t0, t1, seen, t2, COALESCE(perm, '無')));
+EXCEPTION WHEN OTHERS THEN
+  PERFORM set_config('fgis.user', '', true); PERFORM set_config('fgis.sens_scope', '', true);
+  INSERT INTO t_result VALUES (372, '編輯頁讀圖層：機敏', false, SQLERRM);
+END $$;
+
+-- 373～379 審查流程的草稿快取（0144；決策紀錄第 49 條第 15 點）：每一種編輯操作，套上快取看到的要和整批重做的逐列相同；
+--   正式資料或設定改過就不用；衝突時知道是第幾次、可以移除；套上或重做過的交易不能提交；兩個分頁不會互相蓋掉
+CREATE FUNCTION pg_temp.has_0144(no int, nm text) RETURNS boolean LANGUAGE plpgsql AS $f$
+BEGIN
+  IF to_regprocedure('edit.review_load(bigint)') IS NOT NULL THEN RETURN true; END IF;
+  INSERT INTO t_result VALUES (no, nm, NULL, '0144 還沒套用'); RETURN false;
+END $f$;
+-- 存檔一次，照後端的順序：鎖 → 存檔點 → 套快取（要重建就重建）→ 執行 → 收集 → 退回 → 操作與快取一起記。失敗回 {error}
+CREATE FUNCTION pg_temp.rcs(actor text, label text, stmts text[]) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE mine jsonb; l jsonb; e jsonb; s text; r jsonb;
+BEGIN
+  SET LOCAL ROLE fgis_app;
+  PERFORM core.set_actor(actor);
+  BEGIN
+    mine := edit.review_lock();
+    BEGIN
+      IF mine IS NOT NULL THEN l := edit.review_load((mine ->> 'id')::bigint); END IF;
+      IF l ->> 'how' NOT IN ('cache', 'empty') THEN RAISE EXCEPTION '沒有套上快取：%', l; END IF;
+      PERFORM edit.review_begin_op();
+      FOREACH s IN ARRAY stmts LOOP EXECUTE s; END LOOP;
+      SET CONSTRAINTS core.t95_integrity IMMEDIATE;
+      SET CONSTRAINTS core.t95_integrity DEFERRED;
+      e := edit.review_end_op();
+      RAISE EXCEPTION USING ERRCODE = 'P0999';
+    EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+    END;
+    r := edit.review_save_op(label, (SELECT jsonb_agg(jsonb_build_object('sql', x, 'params', '[]'::jsonb)) FROM unnest(stmts) x), e);
+  EXCEPTION WHEN OTHERS THEN
+    RESET ROLE; PERFORM core.set_actor('');
+    RETURN jsonb_build_object('error', label || '：' || SQLERRM);
+  END;
+  RESET ROLE; PERFORM core.set_actor('');
+  RETURN (e - 'rows') || r || jsonb_build_object('how', l ->> 'how', 'n_rows', jsonb_array_length(e -> 'rows'));
+END $f$;
+-- 草稿的樣子（套快取或整批重做，讀完退回）：編輯檢視、分類屬性、快取登記的每一列（時間欄位不比）。{how, md5 們}
+CREATE FUNCTION pg_temp.rcsnap(actor text, bid bigint, fs bigint[], how text) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE o jsonb := '{}'; l jsonb; r record; s record; h text; n int;
+BEGIN
+  BEGIN
+    SET LOCAL ROLE fgis_app;
+    PERFORM core.set_actor(actor);
+    IF how = 'load' THEN l := edit.review_load(bid); ELSIF how = 'replay' THEN PERFORM edit.review_replay_as_editor(bid); END IF;
+    SELECT md5(string_agg((to_jsonb(v) - 'updated_at')::text, '|' ORDER BY v.id)), count(*) INTO h, n FROM edit.feature v WHERE v.id = ANY (fs);
+    o := o || jsonb_build_object('feature', h, 'n_feature', n);
+    SELECT md5(string_agg((to_jsonb(v) - 'updated_at')::text || md5(ST_AsEWKB(v.geom)), '|' ORDER BY v.feature_id, v.id, v.role)), count(*) INTO h, n FROM edit.shape v WHERE v.feature_id = ANY (fs);
+    o := o || jsonb_build_object('shape', h, 'n_shape', n);
+    SELECT md5(string_agg(edit.feature_attrs(x)::text, '|' ORDER BY x)) INTO h FROM unnest(fs) x;
+    o := o || jsonb_build_object('attrs', h);
+    RESET ROLE;
+    FOR r IN SELECT DISTINCT c.tbl FROM core.review_row c WHERE c.batch_id = bid ORDER BY 1 LOOP
+      SELECT * INTO s FROM core.review_table_sql(r.tbl);
+      EXECUTE format('SELECT md5(string_agg(x.key::text || jsonb_populate_record(t, $2)::text, ''|'' ORDER BY x.key)), count(t.ctid) '
+                     'FROM (SELECT key FROM core.review_row WHERE batch_id = $1 AND tbl = %1$L OFFSET 0) x LEFT JOIN core.%1$I t ON %2$s', r.tbl, s.on_sql)
+        INTO h, n USING bid, s.no_time;
+      o := o || jsonb_build_object('t_' || r.tbl, h || '/' || n);
+    END LOOP;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+            WHEN OTHERS THEN o := jsonb_build_object('error', SQLERRM);
+  END;
+  RESET ROLE; PERFORM core.set_actor('');
+  RETURN jsonb_build_object('l', COALESCE(l ->> 'how', ''), 'o', o);
+END $f$;
+-- 只讀一次快取的結果（讀完退回：套上的列、防護、這次的底都不留在測試的交易裡）
+CREATE FUNCTION pg_temp.rcload(actor text, bid bigint) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE l jsonb;
+BEGIN
+  BEGIN
+    SET LOCAL ROLE fgis_app; PERFORM core.set_actor(actor);
+    l := edit.review_load(bid);
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+  END;
+  RETURN l;
+END $f$;
+-- 新編號：這次操作取的第 k 個某表編號
+CREATE FUNCTION pg_temp.rcid(r jsonb, t text, k int DEFAULT 1) RETURNS bigint LANGUAGE sql AS $f$
+  SELECT (x ->> 1)::bigint FROM jsonb_array_elements(r -> 'ids') WITH ORDINALITY e (x, o) WHERE x ->> 0 = t ORDER BY o OFFSET k - 1 LIMIT 1
+$f$;
+
+DO $$
+DECLARE
+  me text := 'smoke-p4-er'; r jsonb; rs jsonb := '[]'; bid bigint; fs bigint[]; a jsonb; b jsonb; z jsonb; rb jsonb; k text; bad text[] := '{}';
+  sq text := 'ST_Transform(ST_MakeEnvelope(%s, %s, %s, %s, 3826), 4326)'; ln text := 'ST_Transform(ST_GeomFromText(%L, 3826), 4326)';
+  b1 bigint; b2 bigint; b3 bigint; b4 bigint; b5 bigint; b6 bigint; l1 bigint; l2 bigint; l3 bigint; w1 bigint; ra bigint; rc bigint; n1 bigint; nw bigint; g1 bigint; gw bigint; gn bigint; ge bigint;
+  lon float8; lat float8; fl text; info jsonb; tbls text; n_before text; n_after text; steps int; caches int;
+BEGIN
+  IF NOT pg_temp.has_0144(373, '草稿快取：每種操作') THEN RETURN; END IF;
+  -- 正式資料：建物六棟（b2、b3 相鄰；b4、b5 分開）、地標三筆、道路一條、交會的道路兩條
+  PERFORM set_config('fgis.source', 'test:smoke', true);
+  b1 := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快一', 'STR.BLD', %s, 'footprint')$q$, format(sq, 151000, 2441000, 151020, 2441020)));
+  b2 := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快二', 'STR.BLD', %s, 'footprint')$q$, format(sq, 151100, 2441000, 151120, 2441020)));
+  b3 := pg_temp.app_ins(format($q$INSERT INTO edit.feature (type_code, new_geom, new_role) VALUES ('STR.BLD', %s, 'footprint')$q$, format(sq, 151120, 2441000, 151140, 2441020)));
+  b4 := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快四', 'STR.BLD', %s, 'footprint')$q$, format(sq, 151200, 2441000, 151220, 2441020)));
+  b5 := pg_temp.app_ins(format($q$INSERT INTO edit.feature (type_code, new_geom, new_role) VALUES ('STR.BLD', %s, 'footprint')$q$, format(sq, 151240, 2441000, 151260, 2441020)));
+  b6 := pg_temp.app_ins(format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快六', 'STR.BLD', %s, 'footprint')$q$, format(sq, 151300, 2441000, 151320, 2441020)));
+  l1 := pg_temp.lm('冒煙快地一', 151010, 2441010);
+  l2 := pg_temp.lm('冒煙快地二', 151012, 2441012);
+  l3 := pg_temp.lm('冒煙快地三', 151400, 2441400);
+  ra := pg_temp.jx_road('冒煙快甲路', 'TRN.9420600.LV2', 'LINESTRING(151500 2442500, 152500 2442500)', pg_temp.box(151500, 2442490, 152500, 2442510));
+  rc := pg_temp.jx_road('冒煙快乙路', 'TRN.9420600.LV3', 'LINESTRING(152000 2442000, 152000 2443000)', pg_temp.box(151992, 2442000, 152008, 2443000));
+  SET CONSTRAINTS core.t95_integrity IMMEDIATE;
+  SET CONSTRAINTS core.t95_integrity DEFERRED;
+  SELECT ST_X(p), ST_Y(p) INTO lon, lat FROM ST_Transform(ST_SetSRID(ST_MakePoint(152000, 2442500), 3826), 4326) p;
+  SELECT id::text INTO fl FROM core.type_attr_def WHERE type_code = 'STR.BLD' AND code = 'floors_above';
+  g1 := pg_temp.wgeom(b1, 'footprint');
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  n_before := (SELECT md5(string_agg(t::text, '|' ORDER BY t.id)) FROM core.feature t WHERE t.id = ANY (ARRAY[b1, b2, b3, b4, b5, b6, l1, l2, l3, ra, rc]));
+
+  r := pg_temp.rcs(me, '改名、簡稱、英文名', ARRAY[format($q$UPDATE edit.feature SET name = '冒煙快一改', short_name = '快一', name_en = 'Fast 1', base_version = version WHERE id = %s$q$, b1)]); rs := rs || r;
+  r := pg_temp.rcs(me, '新增建物', ARRAY[format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快新', 'STR.BLD', %s, 'footprint')$q$, format(sq, 151600, 2441000, 151620, 2441020))]); rs := rs || r;
+  n1 := pg_temp.rcid(r, 'feature');
+  r := pg_temp.rcs(me, '移動形狀', ARRAY[format($q$UPDATE edit.shape SET geom = ST_Translate(geom, 0.000003, 0), base_version = version WHERE id = %s AND feature_id = %s$q$, g1, b1)]); rs := rs || r;
+  r := pg_temp.rcs(me, '改剛新增的', ARRAY[format($q$UPDATE edit.feature SET name = '冒煙快新改', base_version = version WHERE id = %s$q$, n1)]); rs := rs || r;
+  r := pg_temp.rcs(me, '屬性', ARRAY[format($q$SELECT set_config('fgis.reason', '編輯：修改屬性', true)$q$), format('SELECT edit.patch_class_attrs(%s, %L, %L::jsonb, %L::jsonb)', b1, 'STR.BLD', jsonb_build_object(fl, 7), '{}')]); rs := rs || r;
+  r := pg_temp.rcs(me, '換分類（固定版本號，第 375 項用）', ARRAY[format($q$UPDATE edit.feature SET type_code = 'STR.BLD.HIGHRISE', base_version = %s WHERE id = %s$q$, pg_temp.ver(b6), b6)]); rs := rs || r;
+  r := pg_temp.rcs(me, '坐落於', ARRAY[format($q$UPDATE edit.feature SET located_in = %s, base_version = version WHERE id = %s$q$, b1, l1)]); rs := rs || r;
+  r := pg_temp.rcs(me, '收進群組', ARRAY[format('SELECT edit.set_group(%s, %s, true, %s, (SELECT version FROM edit.feature WHERE id = %s))', l3, l1, l3, l3)]); rs := rs || r;
+  r := pg_temp.rcs(me, '標為重複', ARRAY[format('SELECT edit.mark_duplicate(%s, (SELECT version FROM edit.feature WHERE id = %s), %s)', l2, l2, l1)]); rs := rs || r;
+  r := pg_temp.rcs(me, '標成機敏', ARRAY[format('SELECT edit.set_feature_sensitive(%L, %s, true)', me, l3)]); rs := rs || r;
+  r := pg_temp.rcs(me, '加出入口', ARRAY[format($q$INSERT INTO edit.shape (feature_id, feature_base_version, role, geom) SELECT %1$s, version, 'entrance', ST_Transform(ST_SetSRID(ST_MakePoint(151005, 2441005), 3826), 4326) FROM edit.feature WHERE id = %1$s$q$, l1)]); rs := rs || r;
+  ge := pg_temp.rcid(r, 'geom');
+  r := pg_temp.rcs(me, '拿掉出入口', ARRAY[format('SELECT edit.remove_shape(%s, (SELECT version FROM edit.feature WHERE id = %s), %s, (SELECT version FROM edit.shape WHERE id = %s LIMIT 1))', l1, l1, ge, ge)]); rs := rs || r;
+  r := pg_temp.rcs(me, '合併面', ARRAY[format('SELECT edit.shape_merge_area(%s, x.id, x.version, %s, y.id, y.version) FROM edit.shape x, edit.shape y WHERE x.feature_id = %s AND y.feature_id = %s', b2, b3, b2, b3)]); rs := rs || r;
+  r := pg_temp.rcs(me, '併成多塊', ARRAY[format('SELECT edit.shape_collect(%s, x.id, x.version, %s, y.id, y.version) FROM edit.shape x, edit.shape y WHERE x.feature_id = %s AND y.feature_id = %s', b4, b5, b4, b5)]); rs := rs || r;
+  -- 建物不限面數（0079）：上一步是把 b5 的面整個搬過來，b4 有兩個面，這裡把後一個整個拆出去
+  r := pg_temp.rcs(me, '拆開', ARRAY[format($q$SELECT edit.shape_split(%s, (SELECT version FROM edit.feature WHERE id = %s), (SELECT jsonb_build_array(jsonb_build_object('geomId', x.id, 'version', x.version, 'parts', '[1]'::jsonb)) FROM edit.shape x WHERE x.feature_id = %s AND x.id = (SELECT max(y.id) FROM edit.shape y WHERE y.feature_id = %s)))$q$, b4, b4, b4, b4)]); rs := rs || r;
+  r := pg_temp.rcs(me, '新增道路線', ARRAY[format($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快線', 'TRN.9420600', %s, 'centerline')$q$, format(ln, 'MULTILINESTRING((153000 2441000, 153200 2441000))'))]); rs := rs || r;
+  w1 := pg_temp.rcid(r, 'feature'); gw := pg_temp.rcid(r, 'geom');
+  r := pg_temp.rcs(me, '截斷', ARRAY[format('SELECT edit.shape_cut(%s, %s, (SELECT version FROM edit.shape WHERE id = %s LIMIT 1), %s, %s)', w1, gw, gw,
+         format(ln, 'MULTILINESTRING((153000 2441000, 153100 2441000))'), format(ln, 'MULTILINESTRING((153100 2441000, 153200 2441000))'))]); rs := rs || r;
+  nw := pg_temp.rcid(r, 'feature'); gn := pg_temp.rcid(r, 'geom');
+  r := pg_temp.rcs(me, '接合', ARRAY[format('SELECT edit.shape_join(%s, %s, (SELECT version FROM edit.shape WHERE id = %s LIMIT 1), %s, %s, (SELECT version FROM edit.shape WHERE id = %s LIMIT 1), %s, (SELECT version FROM edit.feature WHERE id = %s), (SELECT version FROM edit.feature WHERE id = %s))',
+         w1, gw, gw, nw, gn, gn, format(ln, 'MULTILINESTRING((153000 2441000, 153100 2441000, 153200 2441000))'), w1, nw)]); rs := rs || r;
+  r := pg_temp.rcs(me, '切路口', ARRAY[format('SELECT edit.cut_junction(%s, %s)', lon, lat)]); rs := rs || r;
+  r := pg_temp.rcs(me, '刪剛新增的', ARRAY[format($q$UPDATE edit.feature SET status = 'demolished', base_version = version WHERE id = %s$q$, n1)]); rs := rs || r;
+
+  SELECT count(*), count(*) FILTER (WHERE x ->> 'how' = 'cache') INTO steps, caches FROM jsonb_array_elements(rs) x;
+  SELECT array_agg(COALESCE(x ->> 'error', '寫到沒登記的表 ' || (x ->> 'unsaved'))) INTO bad FROM jsonb_array_elements(rs) x WHERE x ? 'error' OR x -> 'unsaved' <> '[]';
+  SELECT id INTO bid FROM core.review_batch WHERE editor = me AND kind = 'edit' AND status = 'draft';
+  SELECT array_agg(DISTINCT f) INTO fs FROM core.review_op o, unnest(o.features) f WHERE o.batch_id = bid;
+  SELECT string_agg(tbl || ' ' || n, '、' ORDER BY tbl) INTO tbls FROM (SELECT tbl, count(*) AS n FROM core.review_row WHERE batch_id = bid GROUP BY tbl) t;
+  a := pg_temp.rcsnap(me, bid, fs, 'load');
+  b := pg_temp.rcsnap(me, bid, fs, 'replay');
+  z := pg_temp.rcsnap(me, bid, fs, 'none');   -- 對照：正式資料的樣子要和草稿不同（否則上面兩個相同沒有意義）
+  rb := pg_temp.imp(me, format('SELECT edit.review_rebuild(%s)', bid));
+  n_after := (SELECT md5(string_agg(t::text, '|' ORDER BY t.id)) FROM core.feature t WHERE t.id = ANY (ARRAY[b1, b2, b3, b4, b5, b6, l1, l2, l3, ra, rc]));
+  PERFORM set_config('t.rc_b6', b6::text, true);
+  PERFORM set_config('t.rc_bid', bid::text, true);
+  INSERT INTO t_result VALUES (373, '草稿快取：20 種操作，套上快取看到的和整批重做的逐列相同；正式資料不變（0144）',
+    COALESCE(bad IS NULL AND steps = 20 AND caches = 19 AND a ->> 'l' = 'cache' AND NOT a -> 'o' ? 'error' AND a -> 'o' = b -> 'o' AND a -> 'o' -> 'shape' <> z -> 'o' -> 'shape'
+             AND a -> 'o' -> 'feature' <> z -> 'o' -> 'feature' AND rb ->> 'how' = 'cache' AND rb ->> 'differs' = '0' AND n_before = n_after, false),
+    format('%s 次操作（%s 次建立在快取上）；問題 %s；不同的 %s；讀取 %s %s；重做比對 %s；正式資料%s；存了 %s', steps, caches, COALESCE(array_to_string(bad, '｜'), '無'),
+           COALESCE((SELECT string_agg(x.key, '、') FROM jsonb_each(a -> 'o') x WHERE x.value IS DISTINCT FROM b -> 'o' -> x.key), '無'), a ->> 'l', a -> 'o' ->> 'error',
+           rb, CASE WHEN n_before = n_after THEN '沒變' ELSE '變了' END, tbls));
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (373, '草稿快取：每種操作', false, SQLERRM);
+END $$;
+
+-- 374. 套上或重做過的交易不能提交；核可照舊寫得進去（第 355 項）
+DO $$
+DECLARE bid bigint := NULLIF(current_setting('t.rc_bid', true), '')::bigint; e_load text; e_replay text; h jsonb; g0 int; g1 int;
+BEGIN
+  IF NOT pg_temp.has_0144(374, '草稿快取：不能誤提交') THEN RETURN; END IF;
+  IF bid IS NULL THEN INSERT INTO t_result VALUES (374, '草稿快取：不能誤提交', NULL, '第 373 項沒有建好'); RETURN; END IF;
+  PERFORM pg_temp.imp('smoke-p4-er', format('SELECT edit.review_rebuild(%s)', bid));   -- 第 373 項最後改了系統參數，快取要重建
+  BEGIN
+    SET LOCAL ROLE fgis_app; PERFORM core.set_actor('smoke-p4-er');
+    h := edit.review_load(bid);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN e_load := '（提交得了）'; WHEN OTHERS THEN e_load := SQLERRM;
+  END;
+  RESET ROLE;
+  BEGIN
+    SET LOCAL ROLE fgis_app; PERFORM core.set_actor('smoke-p4-er');
+    PERFORM edit.review_replay(bid);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN e_replay := '（提交得了）'; WHEN OTHERS THEN e_replay := SQLERRM;
+  END;
+  RESET ROLE;
+  -- 重建要提交得了（重做的部分已經退回，防護也一起退）
+  SELECT count(*) INTO g0 FROM core.review_guard;
+  PERFORM pg_temp.imp('smoke-p4-er', format('SELECT edit.review_rebuild(%s)', bid));
+  SELECT count(*) INTO g1 FROM core.review_guard;
+  PERFORM core.set_actor('');
+  INSERT INTO t_result VALUES (374, '草稿快取：套上快取或整批重做過的交易不能提交；重建可以（0144）',
+    COALESCE(h ->> 'how' = 'cache' AND e_load LIKE '草稿的內容不能直接寫進正式資料%' AND e_replay LIKE '草稿的內容不能直接寫進正式資料%' AND g1 = g0, false),
+    format('套快取 %s「%s」；重做「%s」；重建留下的防護 %s 列', h, e_load, e_replay, g1 - g0));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE; PERFORM core.set_actor('');
+  INSERT INTO t_result VALUES (374, '草稿快取：不能誤提交', false, SQLERRM);
+END $$;
+
+-- 375. 設定改過 → 要重建；別人改了草稿動到的那一筆 → 要重建，重建後是衝突（第幾次）、不能送審；移除那一次起的修改後又能用；別人改無關的不影響
+DO $$
+DECLARE bid bigint := NULLIF(current_setting('t.rc_bid', true), '')::bigint; b6 bigint := NULLIF(current_setting('t.rc_b6', true), '')::bigint; me text := 'smoke-p4-er';
+        h_set text; h_ok text; h_other text; h_chg jsonb; rb jsonb; h_conf jsonb; e_sub text; js jsonb; dr jsonb; h_end text; e_big text; e_oth text; n int; first_seq int; oth bigint;
+BEGIN
+  IF NOT pg_temp.has_0144(375, '草稿快取：過期與衝突') THEN RETURN; END IF;
+  IF bid IS NULL THEN INSERT INTO t_result VALUES (375, '草稿快取：過期與衝突', NULL, '第 373 項沒有建好'); RETURN; END IF;
+  oth := pg_temp.lm('冒煙快無關', 151800, 2441800);
+  UPDATE core.type_role_rule SET role = role WHERE false;   -- 沒改到列也算改過（陳述式觸發器）：多重建一次無妨
+  h_set := pg_temp.rcsnap(me, bid, '{}', 'load') ->> 'l';
+  PERFORM pg_temp.imp(me, format('SELECT edit.review_rebuild(%s)', bid));
+  h_ok := pg_temp.rcsnap(me, bid, '{}', 'load') ->> 'l';
+  UPDATE core.feature SET name_en = 'Someone else' WHERE id = oth;
+  h_other := pg_temp.rcsnap(me, bid, '{}', 'load') ->> 'l';
+  -- 別人（開關關著時直接寫）改了 b6：草稿第 6 次操作動到它
+  PERFORM pg_temp.app(format($q$UPDATE edit.feature SET name = '冒煙快別人改', base_version = version WHERE id = %s$q$, b6), 'smoke.imp2');
+  h_chg := pg_temp.rcload(me, bid);
+  rb := pg_temp.imp(me, format('SELECT edit.review_rebuild(%s)', bid));
+  h_conf := pg_temp.rcload(me, bid);
+  js := pg_temp.imp(me, 'SELECT edit.review_mine()');
+  BEGIN
+    PERFORM pg_temp.imp(me, format('SELECT edit.review_submit(%s, NULL)', bid)); e_sub := '（送出了）';
+  EXCEPTION WHEN OTHERS THEN e_sub := SQLERRM;
+  END;
+  BEGIN PERFORM pg_temp.imp(me, format('SELECT edit.review_drop_from(%s, 999)', bid)); e_big := '（沒擋）'; EXCEPTION WHEN OTHERS THEN e_big := SQLERRM; END;
+  BEGIN PERFORM pg_temp.imp('smoke.imp1', format('SELECT edit.review_drop_from(%s, 1)', bid)); e_oth := '（沒擋）'; EXCEPTION WHEN OTHERS THEN e_oth := SQLERRM; END;
+  first_seq := (rb ->> 'seq')::int;
+  dr := pg_temp.imp(me, format('SELECT edit.review_drop_from(%s, %s)', bid, first_seq));
+  SELECT count(*) INTO n FROM core.review_op WHERE batch_id = bid;
+  PERFORM pg_temp.imp(me, format('SELECT edit.review_rebuild(%s)', bid));
+  h_end := pg_temp.rcsnap(me, bid, '{}', 'load') ->> 'l';
+  INSERT INTO t_result VALUES (375, '草稿快取：設定或那一筆改過就重建；衝突指出第幾次、擋送審、可以移除；無關的修改不影響（0144）',
+    COALESCE(h_set = 'stale' AND h_ok = 'cache' AND h_other = 'cache' AND h_chg ->> 'how' = 'stale' AND (h_chg ->> 'changed')::int > 0 AND rb ->> 'how' = 'conflict' AND first_seq = 6
+             AND h_conf ->> 'how' = 'conflict' AND (js -> 'conflict' ->> 'seq')::int = first_seq AND e_sub LIKE '第 % 次修改和目前的資料衝突%' AND e_big LIKE '沒有第 999 次%'
+             AND e_oth LIKE '沒有這個待審批次%' AND n = first_seq - 1 AND h_end = 'cache', false),
+    format('改設定 %s → 重建 %s；無關的 %s；別人改 %s；重建 %s；再讀 %s；送審「%s」；移除不存在的「%s」、別人移除「%s」；剩 %s 次 → %s', h_set, h_ok, h_other, h_chg, rb, h_conf, e_sub, e_big, e_oth, n, h_end));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE; PERFORM core.set_actor('');
+  INSERT INTO t_result VALUES (375, '草稿快取：過期與衝突', false, SQLERRM);
+END $$;
+
+-- 376. 兩個分頁：都以同一份草稿為底存檔，後一個擋下；同一列改兩次，正式資料的樣子（base）留第一次的；寫到沒登記的表就不存快取
+DO $$
+DECLARE me text := 'smoke.imp2'; b bigint; e1 jsonb; r2 jsonb; e_tab text; b_real text; b_kept text; un jsonb; bid bigint; r3 jsonb; h_un jsonb; stm jsonb := '[{"sql": "SELECT 1", "params": []}]'; old jsonb;
+BEGIN
+  IF NOT pg_temp.has_0144(376, '草稿快取：兩個分頁') THEN RETURN; END IF;
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快分頁', 'STR.BLD', ST_Transform(ST_MakeEnvelope(151900, 2441000, 151920, 2441020, 3826), 4326), 'footprint')$q$);
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  old := pg_temp.imp(me, 'SELECT edit.review_mine()');
+  IF old IS NOT NULL THEN PERFORM pg_temp.imp(me, format('SELECT edit.review_discard(%s)', old ->> 'id')); END IF;
+  -- 甲分頁：開始存（底是空的），還沒記；乙分頁先存完
+  BEGIN
+    SET LOCAL ROLE fgis_app; PERFORM core.set_actor(me);
+    PERFORM edit.review_begin_op();
+    EXECUTE format($q$UPDATE edit.feature SET name = '甲', base_version = version WHERE id = %s$q$, b);
+    e1 := edit.review_end_op();
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+  END;
+  RESET ROLE;
+  r2 := pg_temp.rcs(me, '乙分頁', ARRAY[format($q$UPDATE edit.feature SET name = '乙', base_version = version WHERE id = %s$q$, b)]);
+  BEGIN
+    PERFORM pg_temp.imp(me, format('SELECT edit.review_save_op(%L, %L::jsonb, %L::jsonb)', '甲分頁', stm, e1)); e_tab := '（沒擋）';
+  EXCEPTION WHEN OTHERS THEN e_tab := SQLERRM;
+  END;
+  r3 := pg_temp.rcs(me, '再改一次', ARRAY[format($q$UPDATE edit.feature SET name = '乙二', base_version = version WHERE id = %s$q$, b)]);
+  bid := (r2 ->> 'batch')::bigint;
+  SET LOCAL "TimeZone" = 'UTC';
+  SELECT md5(t::text) INTO b_real FROM core.feature t WHERE t.id = b;
+  SELECT base INTO b_kept FROM core.review_row WHERE batch_id = bid AND tbl = 'feature' AND key = ARRAY[b::text];
+  -- 寫到沒登記的表（用擁有者身分改一個設定表）
+  BEGIN
+    PERFORM core.set_actor(me);
+    PERFORM edit.review_load(bid);
+    PERFORM edit.review_begin_op();
+    UPDATE core.data_source SET title = title WHERE code = (SELECT min(code) FROM core.data_source);
+    un := edit.review_end_op();
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+  END;
+  PERFORM pg_temp.imp(me, format('SELECT edit.review_save_op(%L, %L::jsonb, %L::jsonb)', '沒登記', stm, un));
+  h_un := pg_temp.rcload(me, bid);
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (376, '草稿快取：兩個分頁同時存，後一個擋下；同一列改兩次仍記正式資料的樣子；寫到沒登記的表就不存快取（0144）',
+    COALESCE(r2 ->> 'seq' = '1' AND e_tab LIKE '你的草稿在別的分頁改過了%' AND r3 ->> 'how' = 'cache' AND r3 ->> 'seq' = '2' AND b_kept = b_real
+             AND un -> 'unsaved' = '["core.data_source"]' AND h_un ->> 'how' = 'replay', false),
+    format('乙 %s；甲「%s」；再改 %s；base %s；沒登記 %s → %s', COALESCE(r2 ->> 'error', r2 ->> 'seq'), e_tab, COALESCE(r3 ->> 'error', r3 ->> 'how'), CASE WHEN b_kept = b_real THEN '相同' ELSE '不同' END, un -> 'unsaved', h_un));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE; PERFORM core.set_actor('');
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (376, '草稿快取：兩個分頁', false, SQLERRM);
+END $$;
+
+-- 377. 送審後核可：照操作重做寫入、快取清掉；快取漏了東西時送審的重做比得出來（故意改掉快取裡的一列）
+DO $$
+DECLARE me text := 'smoke.imp2'; b bigint; r jsonb; bid bigint; s1 jsonb; s2 jsonb; ap jsonb; nm text; left_n int; old jsonb; moved int;
+BEGIN
+  IF NOT pg_temp.has_0144(377, '草稿快取：送審與核可') THEN RETURN; END IF;
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快送審', 'STR.BLD', ST_Transform(ST_MakeEnvelope(151950, 2441000, 151970, 2441020, 3826), 4326), 'footprint')$q$);
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  old := pg_temp.imp(me, 'SELECT edit.review_mine()');
+  IF old IS NOT NULL THEN PERFORM pg_temp.imp(me, format('SELECT edit.review_discard(%s)', old ->> 'id')); END IF;
+  r := pg_temp.rcs(me, '改名', ARRAY[format($q$UPDATE edit.feature SET name = '冒煙快核可', base_version = version WHERE id = %s$q$, b)]);
+  bid := (r ->> 'batch')::bigint;
+  -- 線上存檔與送審是不同的交易，時間不同；這裡整個是同一個交易，所以把存檔的時間（含欄位來源裡的 at）改早，比對仍要是 0
+  UPDATE core.review_row SET val = regexp_replace(val, '20\d\d(-\d\d-\d\d[T ]\d\d:)', '2001\1', 'g')
+  WHERE batch_id = bid AND tbl = 'feature' AND val ~ '""at"": ""20\d\d-';
+  GET DIAGNOSTICS moved = ROW_COUNT;
+  s1 := pg_temp.imp(me, format('SELECT edit.review_submit(%s, NULL)', bid));
+  PERFORM pg_temp.imp(me, format('SELECT edit.review_withdraw(%s)', bid));
+  UPDATE core.review_row SET val = replace(val, '冒煙快核可', '冒煙快漏掉') WHERE batch_id = bid AND tbl = 'feature';
+  s2 := pg_temp.imp(me, format('SELECT edit.review_submit(%s, NULL)', bid));
+  ap := pg_temp.imp('smoke.rev', format('SELECT edit.review_approve(%s)', bid));
+  SELECT name INTO nm FROM core.feature WHERE id = b;
+  SELECT count(*) INTO left_n FROM core.review_row WHERE batch_id = bid;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (377, '草稿快取：送審時完整重做比對（一樣＝0、改壞＝1）；核可照操作寫入、快取清掉（0144）',
+    COALESCE(s1 ->> 'status' = 'submitted' AND s1 ->> 'cacheDiffers' = '0' AND s2 ->> 'cacheDiffers' = '1' AND ap ->> 'ok' = 'true' AND moved = 1 AND nm = '冒煙快核可' AND left_n = 0, false),
+    format('存檔 %s；時間改早 %s 列；送審 %s、不同 %s；快取改壞後不同 %s；核可 %s；名稱 %s；剩 %s 列', COALESCE(r ->> 'error', '成功'), moved, s1 ->> 'status', s1 ->> 'cacheDiffers', s2 ->> 'cacheDiffers', ap ->> 'ok', nm, left_n));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE; PERFORM core.set_actor('');
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (377, '草稿快取：送審與核可', false, SQLERRM);
+END $$;
+
+-- 378. 權限：別的編輯者讀不到、審查者可以；內部函式後端不能直接執行；表不能直接讀寫；登記的表都掛了收集觸發器
+DO $$
+DECLARE r jsonb; bid bigint; e_oth text; h_rev text; fn text; tb text; tg text; b bigint; old jsonb;
+BEGIN
+  IF NOT pg_temp.has_0144(378, '草稿快取：權限') THEN RETURN; END IF;
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快權限', 'STR.BLD', ST_Transform(ST_MakeEnvelope(151980, 2441000, 152000, 2441020, 3826), 4326), 'footprint')$q$);
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  old := pg_temp.imp('smoke.imp2', 'SELECT edit.review_mine()');
+  IF old IS NOT NULL THEN PERFORM pg_temp.imp('smoke.imp2', format('SELECT edit.review_discard(%s)', old ->> 'id')); END IF;
+  r := pg_temp.rcs('smoke.imp2', '改名', ARRAY[format($q$UPDATE edit.feature SET name = '冒煙快權限改', base_version = version WHERE id = %s$q$, b)]);
+  bid := (r ->> 'batch')::bigint;
+  BEGIN PERFORM pg_temp.rcload('smoke.imp1', bid); e_oth := '（沒擋）'; EXCEPTION WHEN OTHERS THEN e_oth := SQLERRM; END;
+  h_rev := pg_temp.rcsnap('smoke.rev', bid, ARRAY[b], 'load') ->> 'l';
+  SELECT string_agg(p.oid::regprocedure::text, '、') INTO fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'core' AND (p.proname LIKE 'review\_%' OR p.proname LIKE '\_review\_%') AND p.proname NOT IN ('review_on', 'review_inline') AND has_function_privilege('fgis_app', p.oid, 'EXECUTE');
+  SELECT string_agg(t, '、') INTO tb FROM unnest(ARRAY['review_row', 'review_touch', 'review_guard', 'review_epoch']) t
+  WHERE has_table_privilege('fgis_app', 'core.' || t, 'SELECT') OR has_table_privilege('fgis_app', 'core.' || t, 'INSERT') OR has_table_privilege('martin_ro', 'core.' || t, 'SELECT');
+  SELECT string_agg(x.tbl, '、') INTO tg FROM core.review_tables() x
+  WHERE NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = ('core.' || x.tbl)::regclass AND t.tgname = 'zz_review_touch' AND t.tgenabled = 'O');
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (378, '草稿快取：別的編輯者讀不到、審查者可以；內部函式與表後端不能直接用（0144）',
+    COALESCE(r ->> 'error' IS NULL AND e_oth LIKE '沒有這個待審批次%' AND h_rev = 'cache' AND fn IS NULL AND tb IS NULL AND tg IS NULL, false),
+    format('存檔 %s；別人「%s」；審查者 %s；多給權限的函式 %s、表 %s；沒掛觸發器 %s', COALESCE(r ->> 'error', '成功'), e_oth, h_rev, COALESCE(fn, '無'), COALESCE(tb, '無'), COALESCE(tg, '無')));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE; PERFORM core.set_actor('');
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (378, '草稿快取：權限', false, SQLERRM);
+END $$;
+
+-- 379. 結束的批次、匯入的批次、核可的鎖：核可前先拿編輯者的草稿鎖（否則和編輯者的讀取互鎖）；已核可的讀起來就是沒有草稿、
+--      不重建也不記成衝突；匯入的批次讀對照時不佔編輯者的鎖。鎖看 pg_locks：這個測試專用的帳號，前面的項目沒有拿過
+CREATE FUNCTION pg_temp.rc_locked(ed text) RETURNS boolean LANGUAGE sql AS $f$
+  SELECT EXISTS (SELECT 1 FROM pg_locks l, (SELECT hashtextextended('fgis.review:' || ed, 0) AS h) k WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid()
+    AND l.granted AND l.objsubid = 1 AND ((l.classid::bigint << 32) | l.objid::bigint) = k.h)
+$f$;
+DO $$
+DECLARE me text := 'smoke.rclock'; b bigint; bid bigint; ib bigint; ap jsonb; l0 boolean; l2 boolean; h_imp jsonb; h_end jsonb; rb jsonb; e_sub text; ce text; al boolean;
+BEGIN
+  IF NOT pg_temp.has_0144(379, '草稿快取：結束的批次與鎖') THEN RETURN; END IF;
+  INSERT INTO auth.app_user (username, display_name) VALUES (me, '冒煙快取鎖');
+  PERFORM pg_temp.as_editor(ARRAY[me]);
+  b := pg_temp.app_ins($q$INSERT INTO edit.feature (name, type_code, new_geom, new_role) VALUES ('冒煙快鎖', 'STR.BLD', ST_Transform(ST_MakeEnvelope(152050, 2441000, 152070, 2441020, 3826), 4326), 'footprint')$q$);
+  UPDATE core.app_setting SET value = 1 WHERE key = 'review.required';
+  -- 批次與操作直接建（不經存檔：存檔本身會拿鎖）；改英文名稱：只動 core.feature，沒有新編號要記
+  INSERT INTO core.review_batch (editor, status, submitted_at) VALUES (me, 'submitted', now()) RETURNING id INTO bid;
+  INSERT INTO core.review_op (batch_id, seq, label, stmts, ids, features) VALUES (bid, 1, '改名',
+    jsonb_build_array(jsonb_build_object('sql', format($q$UPDATE edit.feature SET name_en = 'Lock', base_version = version WHERE id = %s$q$, b), 'params', '[]'::jsonb)), '[]', ARRAY[b]);
+  INSERT INTO core.review_batch (editor, kind, status, submitted_at) VALUES (me, 'import', 'submitted', now()) RETURNING id INTO ib;
+  l0 := pg_temp.rc_locked(me);
+  BEGIN   -- 匯入：回 replay、沒有拿鎖（在同一個子交易裡看，退回後鎖也會放開）
+    SET LOCAL ROLE fgis_app; PERFORM core.set_actor('smoke.rev');
+    h_imp := edit.review_load(ib);
+    al := pg_temp.rc_locked(me);
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+  END;
+  RESET ROLE;
+  ap := pg_temp.imp('smoke.rev', format('SELECT edit.review_approve(%s)', bid));
+  l2 := pg_temp.rc_locked(me);
+  h_end := pg_temp.rcload(me, bid);
+  rb := pg_temp.imp(me, format('SELECT edit.review_rebuild(%s)', bid));
+  SELECT cache_error INTO ce FROM core.review_batch WHERE id = bid;
+  BEGIN PERFORM pg_temp.imp(me, format('SELECT edit.review_submit(%s, NULL)', bid)); e_sub := '（送出了）'; EXCEPTION WHEN OTHERS THEN e_sub := SQLERRM; END;
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (379, '草稿快取：核可先拿草稿的鎖；已核可的當成沒有草稿、不重建；匯入的批次不佔編輯者的鎖（0144）',
+    COALESCE(NOT l0 AND h_imp ->> 'how' = 'replay' AND NOT al AND ap ->> 'ok' = 'true' AND l2 AND h_end ->> 'how' = 'closed' AND rb ->> 'how' = 'closed' AND ce IS NULL
+             AND e_sub LIKE '這一批現在不能這樣處理%', false),
+    format('一開始有鎖 %s；匯入 %s、有鎖 %s；核可 %s、有鎖 %s；核可後讀 %s、重建 %s、衝突 %s；再送審「%s」', l0, h_imp ->> 'how', al, COALESCE(ap ->> 'error', ap ->> 'ok'), l2, h_end, rb, COALESCE(ce, '無'), e_sub));
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE; PERFORM core.set_actor('');
+  UPDATE core.app_setting SET value = 0 WHERE key = 'review.required';
+  INSERT INTO t_result VALUES (379, '草稿快取：結束的批次與鎖', false, SQLERRM);
+END $$;
+
+-- 380. 還原備份不會漏東西（0145）：pg_restore 還原時 search_path 是空的，定義裡沒帶 schema 的運算子（幾何的 IS DISTINCT FROM、
+--      NULLIF、CASE x WHEN）會找不到而被略過。這裡同樣用空的 search_path，把觸發器的 WHEN、view、CHECK、有條件或算式的索引
+--      照匯出的定義重建一遍（建在暫存表上，不鎖原本的表）；另外確認 t76_shape_width 還在、有啟用
+DO $$
+DECLARE r record; bad text; n_t int := 0; n_v int := 0; n_c int := 0; n_i int := 0; has_t boolean; path text := current_setting('search_path');
+BEGIN
+  SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'core.geom'::regclass AND tgname = 't76_shape_width' AND tgenabled = 'O') INTO has_t;
+  PERFORM set_config('search_path', '', true);
+  FOR r IN
+    WITH ours AS (
+      SELECT c.oid, c.relkind, c.oid::regclass::text AS tbl FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'information_schema'
+        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'))
+    SELECT 't' AS k, o.tbl, format('觸發器 %s.%s', o.tbl, t.tgname) AS nm, pg_get_triggerdef(t.oid) AS def
+    FROM pg_trigger t JOIN ours o ON o.oid = t.tgrelid WHERE NOT t.tgisinternal AND t.tgqual IS NOT NULL
+    UNION ALL
+    SELECT 'v', o.tbl, 'view ' || o.tbl, pg_get_viewdef(o.oid) FROM ours o WHERE o.relkind IN ('v', 'm')
+    UNION ALL
+    SELECT 'c', o.tbl, format('CHECK %s.%s', o.tbl, x.conname), pg_get_constraintdef(x.oid)
+    FROM pg_constraint x JOIN ours o ON o.oid = x.conrelid WHERE x.contype = 'c'
+    UNION ALL
+    SELECT 'i', o.tbl, '索引 ' || i.indexrelid::regclass::text, pg_get_indexdef(i.indexrelid)
+    FROM pg_index i JOIN ours o ON o.oid = i.indrelid WHERE i.indexprs IS NOT NULL OR i.indpred IS NOT NULL
+  LOOP
+    BEGIN
+      IF r.k = 'v' THEN
+        n_v := n_v + 1;
+        EXECUTE 'CREATE TEMP VIEW t_rp AS ' || r.def;
+        EXECUTE 'DROP VIEW pg_temp.t_rp';
+      ELSE
+        EXECUTE format('CREATE TEMP TABLE t_rp (LIKE %s)', r.tbl);
+        IF r.k = 'c' THEN
+          n_c := n_c + 1;
+          EXECUTE 'ALTER TABLE pg_temp.t_rp ADD ' || r.def;
+        ELSE
+          IF r.k = 't' THEN n_t := n_t + 1; ELSE n_i := n_i + 1; END IF;
+          IF pg_temp.count_in(r.def, ' ON ' || r.tbl || ' ') <> 1 THEN RAISE EXCEPTION '定義的樣子和預期不同，沒檢查到'; END IF;
+          EXECUTE replace(r.def, ' ON ' || r.tbl || ' ', ' ON pg_temp.t_rp ');
+        END IF;
+        EXECUTE 'DROP TABLE pg_temp.t_rp';
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      bad := concat_ws('；', bad, r.nm || '：' || SQLERRM);
+    END;
+  END LOOP;
+  PERFORM set_config('search_path', path, true);
+  INSERT INTO t_result VALUES (380, '還原備份不會漏東西：觸發器的 WHEN、view、CHECK、索引在空的 search_path 也建得起來（0145）',
+    has_t AND bad IS NULL AND n_t > 0 AND n_v > 0 AND n_c > 0 AND n_i > 0,
+    format('觸發器 %s、view %s、CHECK %s、索引 %s；t76_shape_width %s；建不起來：%s', n_t, n_v, n_c, n_i,
+           CASE WHEN has_t THEN '在' ELSE '不見了或沒啟用' END, COALESCE(bad, '無')));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (380, '還原備份不會漏東西', false, SQLERRM);
+END $$;
+
+-- 381. 形狀沒變就不重算寬度（0145 換了比較的寫法，時機要和原本一樣）：先把存的寬度改成記號值，
+--      存回同樣的形狀（含另外組出來的相同幾何）記號還在；真的改形狀才重算。300 × 20 m → 300 × 60 m：寬 50 m
+DO $$
+DECLARE f bigint; gs bigint; w_same float8; w_new float8;
+BEGIN
+  IF NOT pg_temp.has_0051(381, '形狀沒變就不重算寬度') THEN RETURN; END IF;
+  f := pg_temp.mkwater('LINESTRING(156000 2451000, 156300 2451000)',
+                       'POLYGON((156000 2450990, 156300 2450990, 156300 2451010, 156000 2451010, 156000 2450990))');
+  SELECT fg.geom_id INTO gs FROM core.feature_geom fg WHERE fg.feature_id = f AND fg.role = 'surface';
+  UPDATE core.feature_shape_width SET width_m = 999 WHERE feature_id = f;
+  UPDATE core.geom SET geom = geom WHERE id = gs;
+  UPDATE core.geom SET geom = ST_GeomFromEWKB(ST_AsEWKB(geom)) WHERE id = gs;
+  SELECT width_m INTO w_same FROM core.feature_shape_width WHERE feature_id = f;
+  UPDATE core.geom SET geom = pg_temp.w(ST_Multi(ST_GeomFromText(
+    'POLYGON((156000 2450970, 156300 2450970, 156300 2451030, 156000 2451030, 156000 2450970))', 3826))) WHERE id = gs;
+  SELECT width_m INTO w_new FROM core.feature_shape_width WHERE feature_id = f;
+  INSERT INTO t_result VALUES (381, '形狀沒變就不重算寬度，改了才算（0145）',
+    COALESCE(w_same = 999 AND abs(w_new - 50) < 0.01, false),
+    format('存回同樣的形狀後 %s（記號 999）；改形狀後 %s m（要 50）', w_same, round(w_new::numeric, 2)));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (381, '形狀沒變就不重算寬度', false, SQLERRM);
+END $$;
+
+-- 382. 草稿不標記圖磚（0146）：記操作中、套上或重做草稿的交易一定會退回；一般的修改（核可也是）照樣標記
+DO $$
+DECLARE a bigint; n_normal int; n_rec int; n_guard int; n_after int;
+BEGIN
+  IF to_regclass('core.review_guard') IS NULL OR position('0146' IN pg_get_functiondef('tile.trg_dirty()'::regprocedure)) = 0 THEN
+    INSERT INTO t_result VALUES (382, '草稿不標記圖磚', NULL, '0146 還沒套用');
+    RETURN;
+  END IF;
+  a := pg_temp.lm('冒煙草稿圖磚', 152000, 2612000);
+  DELETE FROM core.review_guard;   -- 前面的項目在同一個交易裡留下的
+  DELETE FROM tile.queue;
+  UPDATE core.feature SET status = status WHERE id = a;
+  SELECT count(*) INTO n_normal FROM tile.queue; DELETE FROM tile.queue;
+  PERFORM set_config('fgis.replay_mode', 'record', true);
+  UPDATE core.feature SET status = status WHERE id = a;
+  PERFORM set_config('fgis.replay_mode', '', true);
+  SELECT count(*) INTO n_rec FROM tile.queue; DELETE FROM tile.queue;
+  INSERT INTO core.review_guard (batch_id) VALUES (-1);
+  UPDATE core.feature SET status = status WHERE id = a;
+  DELETE FROM core.review_guard;
+  SELECT count(*) INTO n_guard FROM tile.queue; DELETE FROM tile.queue;
+  UPDATE core.feature SET status = status WHERE id = a;
+  SELECT count(*) INTO n_after FROM tile.queue; DELETE FROM tile.queue;
+  INSERT INTO t_result VALUES (382, '草稿的修改不標記圖磚，正式的修改照樣標記（0146）',
+    n_normal >= 7 AND n_after = n_normal AND n_rec = 0 AND n_guard = 0,
+    format('正式 %s 格；記操作中 %s 格；套上草稿 %s 格；之後的正式修改 %s 格', n_normal, n_rec, n_guard, n_after));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (382, '草稿不標記圖磚', false, SQLERRM);
+END $$;
+
+-- 383. 補做時不擋存檔（0146）：計算時佇列那一列沒有上鎖；計算途中又被標記過，做好的不存、留在佇列，下一次再做。
+--      把其中一層的函式換成「量鎖、必要時再標記一次」的假函式，量完整段退回。兩條連線真的同時跑另外實測（決策紀錄）
+DO $$
+DECLARE r1 text; r2 text; c1 int; c2 int; q1 int; q2 int; locked text; lv int;
+BEGIN
+  IF position('0146' IN COALESCE(obj_description('tile.build_next()'::regprocedure, 'pg_proc'), '')) = 0 THEN
+    INSERT INTO t_result VALUES (383, '補做時不擋存檔', NULL, '0146 還沒套用');
+    RETURN;
+  END IF;
+  BEGIN
+    EXECUTE $f$CREATE OR REPLACE FUNCTION tile.tile_building(z integer, x integer, y integer) RETURNS bytea LANGUAGE plpgsql VOLATILE AS $x$
+      BEGIN
+        PERFORM set_config('t.q_lock', (SELECT (q.xmax::text <> '0')::text FROM tile.queue q WHERE (q.z, q.x, q.y) = ($1, $2, $3)), true);
+        IF current_setting('t.q_touch', true) = '1' THEN
+          UPDATE tile.queue q SET queued_at = clock_timestamp() WHERE (q.z, q.x, q.y) = ($1, $2, $3);
+        END IF;
+        RETURN '\x02'::bytea;
+      END $x$ $f$;
+    DELETE FROM tile.queue; UPDATE tile.state SET all_requested_at = NULL;
+    DELETE FROM tile.cache WHERE (z, x, y) = (15, 27369, 14118);
+    INSERT INTO tile.queue (z, x, y) VALUES (15, 27369, 14118);
+    PERFORM set_config('t.q_touch', '1', true);
+    r1 := tile.build_next();
+    locked := current_setting('t.q_lock', true);
+    SELECT count(*) INTO c1 FROM tile.cache WHERE (z, x, y) = (15, 27369, 14118);
+    SELECT count(*) INTO q1 FROM tile.queue;
+    PERFORM set_config('t.q_touch', '0', true);
+    r2 := tile.build_next();
+    SELECT count(*), count(*) FILTER (WHERE mvt = '\x02'::bytea AND source = 'building') INTO c2, lv FROM tile.cache WHERE (z, x, y) = (15, 27369, 14118);
+    SELECT count(*) INTO q2 FROM tile.queue;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN NULL;
+  END;
+  INSERT INTO t_result VALUES (383, '補做時不鎖佇列；做到一半又被改的不存、留著重做（0146）',
+    COALESCE(locked = 'false' AND r1 LIKE '%留著重做' AND c1 = 0 AND q1 = 1 AND r2 = '15/27369/14118' AND c2 = 10 AND lv = 1 AND q2 = 0, false),
+    format('計算時上鎖 %s；第一次「%s」存 %s 層、佇列 %s；第二次「%s」存 %s 層（各層對得上 %s）、佇列 %s', locked, r1, c1, q1, r2, c2, lv, q2));
+EXCEPTION WHEN OTHERS THEN
+  INSERT INTO t_result VALUES (383, '補做時不擋存檔', false, SQLERRM);
+END $$;
+
 -- ok 為 NULL＝無法驗證（不算通過）
 SELECT no AS "#", CASE WHEN ok THEN 'PASS' WHEN NOT ok THEN 'FAIL' ELSE '無法驗證' END AS "結果",
-       item AS "項目", left(detail, 90) AS "說明"
+       item AS "項目", CASE WHEN ok THEN left(detail, 90) ELSE detail END AS "說明"
 FROM t_result ORDER BY no;
 SELECT count(*) FILTER (WHERE ok) AS "通過", count(*) FILTER (WHERE NOT ok) AS "失敗",
        count(*) FILTER (WHERE ok IS NULL) AS "無法驗證" FROM t_result;

@@ -2,6 +2,7 @@
 // 選取只有一份：TempLayer.selected（地圖的樣式也讀它），這裡改了就 layer.changed() 讓地圖重畫。
 // 畫面靠 state.tick 知道內容變了（Work 是一般物件，不放進 Vue 的響應式）。
 import { reactive } from 'vue'
+import { diffToPlane } from './tempGeom'
 import type { TempLayer } from './vectorImport'
 import { fieldOf, inferFields, Work, type FieldDef, type GeomChange, type PlaneFeature, type Value, type WorkDiff } from './vectorWork'
 import { deleteWork, saveWork, workKey } from './workStore'
@@ -125,7 +126,7 @@ export function createAttrCtl(o: {
     const at = now().toISOString()
     const ok = e.work.pristine()
       ? await remove(e.key)
-      : await save({ ...e.work.diff(), key: e.key, fileName: t.fileName, title: t.title, savedAt: at, count: e.work.origCount })
+      : await save({ ...e.work.diff(), srid: t.planeSrid, key: e.key, fileName: t.fileName, title: t.title, savedAt: at, count: e.work.origCount })
     state.saved[id] = { at: ok ? at : null, ok }
   }
 
@@ -201,7 +202,7 @@ export function createAttrCtl(o: {
   function restore(id: string, d: WorkDiff, savedAt: string) {
     const w = workOf(id)
     if (!w) return
-    w.applyDiff(d)
+    w.applyDiff(diffToPlane(d, o.getTemp(id)?.planeSrid ?? null))
     if (d.geoms?.length || d.added || d.deleted?.length) o.onGeom?.(id, w.rows.map((_, i) => i))
     state.saved[id] = { at: savedAt, ok: true }
     state.tick++

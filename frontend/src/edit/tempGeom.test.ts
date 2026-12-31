@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { fromTwd97 } from '@/shared/map/twd97'
+import { fromLonLat } from 'ol/proj'
+import { convertPlane, localToMap } from '@/shared/map/localCoord'
 import type { Pt } from './georef'
 import {
-  anchorsOf, closeGap, isCadFile, lineToPolygon, mapToPlane, mergeGeoms, partsOf, planeToMap, reverseLine, sizeOf, splitGeom, translate,
+  anchorsOf, closeGap, coversGeom, diffToPlane, isCadFile, lineToPolygon, localAxes, mapToPlane, mergeGeoms, partsOf, planeToMap, reverseLine, sizeOf, splitGeom, translate,
 } from './tempGeom'
 import { visibleRows, Work, type FieldDef, type Geom, type PlaneFeature } from './vectorWork'
 
@@ -14,20 +16,20 @@ const sq = (x: number, y: number, s = 10): Geom => ({ type: 'Polygon', coordinat
 describe('平面坐標 ↔ 地圖（決策紀錄第 43 條 V2）', () => {
   it('換到地圖再換回來：吸附到已有的頂點後一模一樣（沒吸附時差在 1e-6 內，不會剛好相等）', () => {
     const g = sq(X, Y)
-    const og = planeToMap(g, null)
-    const back = mapToPlane(og, null, anchorsOf([g]))
+    const og = planeToMap(g, null, 3826)
+    const back = mapToPlane(og, null, 3826, anchorsOf([g]))
     expect(back).toEqual(g)
-    const raw = mapToPlane(og, null) as { coordinates: Pt[][] }
+    const raw = mapToPlane(og, null, 3826) as { coordinates: Pt[][] }
     const d = Math.hypot(raw.coordinates[0][0][0] - X, raw.coordinates[0][0][1] - Y)
     expect(d).toBeLessThan(1e-6)
   })
   it('拖過的頂點不吸到別處：離已有頂點超過 1e-6 的照換算的值', () => {
     const g = sq(X, Y)
-    const og = planeToMap(g, null) as unknown as { getCoordinates(): number[][][]; setCoordinates(c: number[][][]): void }
+    const og = planeToMap(g, null, 3826) as unknown as { getCoordinates(): number[][][]; setCoordinates(c: number[][][]): void }
     const c = og.getCoordinates()
     c[0][1] = fromTwd97([X + 12.5, Y + 0.25])
     og.setCoordinates(c)
-    const back = mapToPlane(og as never, null, anchorsOf([g])) as { coordinates: Pt[][] }
+    const back = mapToPlane(og as never, null, 3826, anchorsOf([g])) as { coordinates: Pt[][] }
     expect(back.coordinates[0][0]).toEqual([X, Y])
     expect(back.coordinates[0][1][0]).toBeCloseTo(X + 12.5, 6)
     expect(back.coordinates[0][1][0]).not.toBe(X + 10)
@@ -36,8 +38,47 @@ describe('平面坐標 ↔ 地圖（決策紀錄第 43 條 V2）', () => {
     const fwd = (p: Pt): Pt => [p[0] * 2 + X, p[1] * 2 + Y]
     const inv = (p: Pt): Pt => [(p[0] - X) / 2, (p[1] - Y) / 2]
     const g: Geom = { type: 'LineString', coordinates: [[0.125, 0.5], [30.75, 2.25]] }
-    const back = mapToPlane(planeToMap(g, fwd), inv, anchorsOf([g]))
+    const back = mapToPlane(planeToMap(g, fwd, 3826), inv, 3826, anchorsOf([g]))
     expect(back).toEqual(g)
+  })
+})
+
+describe('臺灣以外的平面坐標（決策紀錄第 1 條 F2）', () => {
+  it.each([['東京', 388012.345678, 3949876.54321, 32654], ['奈洛比', 257400.123456, 9857300.654321, 32737], ['跨太寬', 4098790.123456, -143636.654321, 3857]])('%s：換到地圖再換回來一模一樣', (_n, x, y, srid) => {
+    const g = sq(x as number, y as number)
+    const og = planeToMap(g, null, srid as number)
+    const want = localToMap([x as number, y as number], srid as number)
+    const c = (og as unknown as { getCoordinates(): number[][][] }).getCoordinates()[0][0]
+    expect(Math.hypot(c[0] - want[0], c[1] - want[1])).toBeLessThan(1e-9)
+    expect(mapToPlane(og, null, srid as number, anchorsOf([g]))).toEqual(g)
+  })
+  it('位移的軸：UTM 圖層在同一個 UTM 直接加；TWD97 TM2 圖層選 UTM 以外的要換', () => {
+    const a = localAxes(32654, null, null, 32654)
+    expect([a.forward, a.inverse]).toEqual([null, null])
+    // 圖層是 UTM 51N、當地坐標系統是 TWD97 TM2：照 TM2 的軸移 1000 公尺
+    const p0 = convertPlane([X, Y], 3826, 32651)
+    const b = localAxes(3826, null, null, 32651)
+    const q = translate({ type: 'Point', coordinates: p0 }, [1000, 0], b.forward, b.inverse).coordinates as Pt
+    const back = convertPlane(q, 32651, 3826)
+    expect(Math.hypot(back[0] - X - 1000, back[1] - Y)).toBeLessThan(1e-5)
+  })
+  it('離中央經線 9 度以內才收；3857 哪裡都可以', () => {
+    const at = (lon: number) => planeToMap({ type: 'Point', coordinates: fromLonLat([lon, 10]) }, null, 3857)
+    expect([129.9, 130.1, 112.1, 111.9].map((l) => coversGeom(at(l), 3826))).toEqual([true, false, true, false])
+    expect(coversGeom(at(36.8), 3857)).toBe(true)
+    // 一條線只要有一點在外面就不收（最後一點）
+    const line = planeToMap({ type: 'LineString', coordinates: [fromLonLat([121, 24]), fromLonLat([140, 24])] }, null, 3857)
+    expect(coversGeom(line, 3826)).toBe(false)
+  })
+  it('工作檔：沒記坐標系統的是 TWD97 TM2；圖層是別的就換過去，相同、本地坐標的原樣', () => {
+    const d = { fields: [], cells: [], nextKey: 0, geoms: [[0, { type: 'Point', coordinates: [X, Y] }], [1, null]] as [number, Geom | null][] }
+    expect(diffToPlane(d, 3826)).toBe(d)
+    expect(diffToPlane(d, null)).toBe(d)
+    expect(diffToPlane({ ...d, srid: null }, 32651).geoms![0][1]!.coordinates).toEqual([X, Y])
+    const u = diffToPlane(d, 32651)
+    expect(u.geoms![0][1]!.coordinates).toEqual(convertPlane([X, Y], 3826, 32651))
+    expect([u.geoms![1][1], u.srid]).toEqual([null, 32651])
+    expect(diffToPlane({ ...u }, 32651).geoms).toEqual(u.geoms)
   })
 })
 
@@ -75,6 +116,25 @@ describe('拆開、合併、反轉、平移', () => {
     const fwd = (p: Pt): Pt => [p[0] * 2, p[1] * 2]
     const inv = (p: Pt): Pt => [p[0] / 2, p[1] / 2]
     expect(translate({ type: 'Point', coordinates: [10, 10] }, [4, 2], fwd, inv).coordinates).toEqual([12, 11])
+  })
+  it('位移照當地坐標系統的軸：TWD67 同 TM2、UTM 差一點角度，對位過的也對', () => {
+    const p: Geom = { type: 'Point', coordinates: [X, Y] }
+    const go = (srid: number) => { const a = localAxes(srid, null, null, 3826); return translate(p, [1000, 0], a.forward, a.inverse).coordinates as Pt }
+    expect(go(3826)).toEqual([X + 1000, Y])
+    expect(go(3828)).toEqual([X + 1000, Y])
+    for (const srid of [32650, 32651]) {
+      const q = go(srid)
+      const [a, b] = [convertPlane([X, Y], 3826, srid), convertPlane(q, 3826, srid)]
+      expect(b[0] - a[0]).toBeCloseTo(1000, 5)
+      expect(b[1] - a[1]).toBeCloseTo(0, 5)
+      expect(Math.abs(q[1] - Y)).toBeGreaterThan(5) // 直接照 TM2 的軸會差這麼多
+    }
+    const fwd = (c: Pt): Pt => [c[0] + X, c[1] + Y]
+    const inv = (c: Pt): Pt => [c[0] - X, c[1] - Y]
+    const ax = localAxes(32651, fwd, inv, 3826)
+    const r = translate({ type: 'Point', coordinates: [0, 0] }, [1000, 0], ax.forward, ax.inverse).coordinates as Pt
+    const want = go(32651)
+    expect(Math.hypot(r[0] + X - want[0], r[1] + Y - want[1])).toBeLessThan(1e-6)
   })
   it('大小：面是外環減洞（公尺²），線是長度', () => {
     expect(sizeOf(sq(0, 0, 10))).toBe(100)

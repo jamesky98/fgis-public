@@ -56,9 +56,11 @@ describe('isDimmed：要不要淡化', () => {
 })
 
 describe('範圍與小圓點', () => {
-  it('四周各多半個畫面、夾在臺灣附近；包含的判斷', () => {
+  it('四周各多半個畫面、夾在合理的經緯度（全世界都可以）；包含的判斷', () => {
     expect(fetchExtent([120, 24, 121, 25])).toEqual([119.5, 23.5, 121.5, 25.5])
-    expect(fetchExtent([118.2, 21.1, 123.9, 26.9])).toEqual([118, 21, 124, 27])
+    expect(fetchExtent([-0.2, 51.4, 0.2, 51.8])).toEqual([-0.4, 51.2, 0.4, 52])
+    expect(fetchExtent([170, 80, 180, 88])).toEqual([165, 76, 180, 90])
+    expect(fetchExtent([-179, -89, -170, -80])).toEqual([-180, -90, -165.5, -75.5])
     expect(containsBbox([119.5, 23.5, 121.5, 25.5], [120.2, 24.2, 121.2, 25.2])).toBe(true)
     expect(containsBbox([119.5, 23.5, 121.5, 25.5], [121, 24, 122, 25])).toBe(false)
   })

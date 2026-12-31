@@ -7,10 +7,10 @@
 // 轉換一改就換一個投影代碼（OpenLayers 的投影登記是全域的，同一個代碼不能換轉換）。
 import { t } from '@/shared/i18n'
 import Projection from 'ol/proj/Projection'
-import { addCoordinateTransforms, get as getProjection, getTransform } from 'ol/proj'
+import { addCoordinateTransforms, get as getProjection, getTransform, toLonLat } from 'ol/proj'
 import ImageLayer from 'ol/layer/Image'
 import ImageStatic from 'ol/source/ImageStatic'
-import '@/shared/map/twd97'
+import { ensureUtmProjection, localToMap, mapToLocal, planeSridFor } from '@/shared/map/localCoord'
 import type { GeoTransform } from './refImage'
 import type { Pt, Transform } from './georef'
 
@@ -26,18 +26,15 @@ function tf(from: string, to: string): (c: number[]) => number[] {
   if (!f) throw new Error(t('edit.georef.thereNoCoordinateTransformation', { from, to }))
   return (c) => f(c)
 }
-const to3857 = tf('EPSG:3826', 'EPSG:3857')
-const from3857 = tf('EPSG:3857', 'EPSG:3826')
 
-/** 轉換（像素平面 ↔ 3826）登記成新的像素投影 ↔ 3857；回傳投影 */
-export function registerWarp(prefix: string, width: number, height: number, t: Pick<Transform, 'forward' | 'inverse'>): Projection {
+/** 轉換（像素平面 ↔ 平面坐標 srid）登記成新的像素投影 ↔ 3857；回傳投影 */
+export function registerWarp(prefix: string, width: number, height: number, t: Pick<Transform, 'forward' | 'inverse'>, srid: number): Projection {
   const proj = pixelProjection(`georef:${prefix}:${++seq}`, width, height)
   addCoordinateTransforms(
     proj, getProjection('EPSG:3857')!,
-    (c) => to3857(t.forward([c[0], c[1]])),
+    (c) => localToMap(t.forward([c[0], c[1]]), srid),
     (c) => {
-      const p = from3857(c)
-      return t.inverse([p[0], p[1]])
+      return t.inverse(mapToLocal(c, srid))
     },
   )
   return proj
@@ -49,25 +46,27 @@ export function warpedLayer(url: string, width: number, height: number, proj: Pr
 }
 
 /** 影像四邊（每邊取 n 點）轉換後的 EPSG:3857 範圍 */
-export function warpedExtent3857(forward: (p: Pt) => Pt, width: number, height: number, n = 16): number[] {
+export function warpedExtent3857(forward: (p: Pt) => Pt, width: number, height: number, srid: number, n = 16): number[] {
   const pts: Pt[] = []
   for (let i = 0; i <= n; i++) {
     const s = i / n
     pts.push([s * width, 0], [s * width, -height], [0, -s * height], [width, -s * height])
   }
-  const ms = pts.map((p) => to3857(forward(p)))
+  const ms = pts.map((p) => localToMap(forward(p), srid))
   return [Math.min(...ms.map((p) => p[0])), Math.min(...ms.map((p) => p[1])), Math.max(...ms.map((p) => p[0])), Math.max(...ms.map((p) => p[1]))]
 }
 
 /**
- * 影像帶的坐標（GeoTIFF 內含或世界檔；可以有旋轉）當成一組轉換：像素平面 → 檔案的坐標系統 → 3826。
+ * 影像帶的坐標（GeoTIFF 內含或世界檔；可以有旋轉）當成一組轉換：像素平面 → 檔案的坐標系統 → 平面坐標 srid（planeSridOfFile）。
  * 「檔案坐標」這個方法、以及已有坐標的影像點不到 2 個控制點時用它
  */
-export function fileTransform(gt: GeoTransform, epsg: number): Pick<Transform, 'forward' | 'inverse'> | null {
+export function fileTransform(gt: GeoTransform, epsg: number, srid: number): Pick<Transform, 'forward' | 'inverse'> | null {
   const src = `EPSG:${epsg}`
+  ensureUtmProjection(epsg)
+  ensureUtmProjection(srid)
   if (!getProjection(src)) return null
-  const toT = tf(src, 'EPSG:3826')
-  const fromT = tf('EPSG:3826', src)
+  const toT = tf(src, `EPSG:${srid}`)
+  const fromT = tf(`EPSG:${srid}`, src)
   const det = gt[1] * gt[5] - gt[2] * gt[4]
   if (det === 0) return null
   return {
@@ -87,6 +86,15 @@ export function fileTransform(gt: GeoTransform, epsg: number): Pick<Transform, '
   }
 }
 
-/** EPSG:3857 ↔ 3826（地圖上點的控制點換成 3826 存） */
-export const mapTo3826 = (c: number[]): Pt => from3857(c) as Pt
-export const from3826 = (p: Pt): number[] => to3857(p)
+/**
+ * 影像帶的坐標落在哪裡 → 平面坐標系統：TWD97、TWD67 的檔一律 3826（同向量檔讀入）；其他照四個角的範圍自動選
+ * （臺灣 3826、其他 UTM、跨得太寬 3857）。檔案的坐標系統不認得回 null
+ */
+export function planeSridOfFile(gt: GeoTransform, epsg: number, width: number, height: number): number | null {
+  if (epsg === 3826 || epsg === 3828) return 3826
+  ensureUtmProjection(epsg)
+  if (!getProjection(`EPSG:${epsg}`)) return null
+  const to = tf(`EPSG:${epsg}`, 'EPSG:3857')
+  const ps = [[0, 0], [width, 0], [width, height], [0, height]].map(([c, r]) => toLonLat(to([gt[0] + c * gt[1] + r * gt[2], gt[3] + c * gt[4] + r * gt[5]])))
+  return planeSridFor([Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))])
+}

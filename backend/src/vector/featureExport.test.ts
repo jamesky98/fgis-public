@@ -1,6 +1,7 @@
 // 系統圖徵匯出（0112；開發期程第 12 項）：輸入檢查、資料庫的列組成輸出的圖層與欄位。選圖徵的規則在資料庫（冒煙測試第 291～294 項）
 import { describe, expect, it } from 'vitest'
-import { BASE_FIELDS, buildExportRequest, parseFeatureExport, type ExportRow } from './featureExport'
+import type pg from 'pg'
+import { BASE_FIELDS, buildExportRequest, parseFeatureExport, PgFeatureExportRepo, type ExportRow } from './featureExport'
 
 const BBOX = [120.6, 24.1, 120.7, 24.2]
 const OUT = { format: 'gpkg', srs: 3826, encoding: 'utf8', name: '匯出' }
@@ -78,6 +79,22 @@ describe('資料庫的列組成輸出的圖層與欄位', () => {
     const r = buildExportRequest([row({ attrs: { 5: 'abc', 6: 3 } })], out)
     if ('error' in r) throw new Error(r.error)
     expect(r.layers[0].features[0].p.slice(BASE_FIELDS.length)).toEqual([null, '3'])
+  })
+  it('坐標系統可以選 UTM，不在清單的擋下', () => {
+    const body = { mode: 'export', scope: 'filter', format: 'gpkg', encoding: 'utf8', name: 'x' }
+    expect(parseFeatureExport({ ...body, srs: 32651 })).toMatchObject({ out: { srs: 32651 } })
+    for (const srs of [32661, 3857]) expect(parseFeatureExport({ ...body, srs })).toEqual({ error: expect.stringContaining('坐標系統') })
+  })
+  it('輸出的坐標來源（0131）：輸出經緯度、UTM 時是 4326，TM2、TWD67 由資料庫先轉 3826', async () => {
+    const from = ([4326, 3826, 3828, 32737] as const).map((srs) => { const r = buildExportRequest(rows, { ...out, srs }); return 'error' in r ? r.error : r.from })
+    expect(from).toEqual([4326, 3826, 3826, 4326])
+    const sqls: string[] = []
+    const query = async (sql: string) => { sqls.push(sql); return { rows: sql.includes('export_features') ? [{ feature_id: 1, geojson: 'LL', ...(sql.includes('geojson_tm2') ? { geojson_tm2: 'TM' } : {}) }] : [] } }
+    const repo = new PgFeatureExportRepo({ connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool)
+    const q = { scope: 'filter' as const, cond: {}, bbox: null, layers: null } as never
+    expect(await repo.rows(q, 5, 'a', 4326)).toEqual([{ feature_id: 1, geojson: 'LL' }])
+    expect(await repo.rows(q, 5, 'a', 3826)).toEqual([{ feature_id: 1, geojson: 'TM' }])
+    expect(sqls.filter((x) => x.includes('3826'))).toHaveLength(1)
   })
   it('輸出的檢查照向量檔輸出（parseExportRequest）：Shapefile 欄位寬度、名稱重複都擋', () => {
     expect(buildExportRequest(rows, { ...out, fieldNames: { name: 'id' } })).toHaveProperty('error')

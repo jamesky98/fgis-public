@@ -68,7 +68,7 @@ describe('parseFilterQuery', () => {
       parseFilterQuery({ types: ['lmk'] }, 'guest'),
       parseFilterQuery({ towns: ['6600'] }, 'guest'),
       parseFilterQuery({ levels: ['sky'] }, 'viewer'),
-      parseFilterQuery({ view: { bbox: [0, 0, 1, 1], center: [0, 0] } }, 'guest'),
+      parseFilterQuery({ view: { bbox: [0, 0, 181, 1], center: [0, 0] } }, 'guest'),
       parseFilterQuery({ page: 0 }, 'guest'),
       parseFilterQuery({ attrType: 'STR.BLD', attrs: [{ id: 6, min: 'x' }] }, 'viewer'),
       parseFilterQuery({ attrType: 'STR.BLD', attrs: [{ id: 6, from: '2026/1/1' }] }, 'viewer'),
@@ -93,10 +93,11 @@ describe('parseFilterInView（第二期）', () => {
     expect(parseFilterInView({ types: ['LMK', 'LMK'], bbox: BB, view: VIEW, page: 3 }, 'guest')).toEqual({
       types: ['LMK'], towns: [], villages: [], statuses: [], levels: [], attrType: null, attrs: [], bbox: BB,
     })
+    expect(parseFilterInView({ bbox: [-0.2, 51.4, 0.1, 51.6] }, 'guest')).toMatchObject({ bbox: [-0.2, 51.4, 0.1, 51.6] })   // 國外也可以
     const bad = [
       parseFilterInView({ types: ['LMK'] }, 'guest'),
       parseFilterInView({ bbox: [120.69, 24.13, 120.68, 24.14] }, 'guest'),
-      parseFilterInView({ bbox: [0, 0, 1, 1] }, 'guest'),
+      parseFilterInView({ bbox: [0, 0, 1, 91] }, 'guest'),
       parseFilterInView({ bbox: [120.68, 24.13, 120.69] }, 'guest'),
       parseFilterInView({ towns: ['6600'], bbox: BB }, 'guest'),
     ]

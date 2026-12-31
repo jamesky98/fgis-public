@@ -1,7 +1,7 @@
 // 輸出對位好的影像：在瀏覽器裡讀原圖、分段重新取樣、編碼、下載（決策紀錄第 35 條「輸出對位好的影像」）。
 // 規則（範圍、解析度、取樣、世界檔）在 georefExport.ts；TIFF 編碼在 tiffWriter.ts。影像不上傳。
 import { t } from '@/shared/i18n'
-import { auxXmlText, formatInfo, outputNames, PRJ_TWD97_TM2, resampleRows, worldFileText, type ExportFormat, type ResampleMethod, type OutGrid, type SourceImage } from './georefExport'
+import { auxXmlText, formatInfo, outputNames, prjText, resampleRows, worldFileText, type ExportFormat, type ResampleMethod, type OutGrid, type SourceImage } from './georefExport'
 import { encodeTiff } from './tiffWriter'
 import type { Pt } from './georef'
 
@@ -11,6 +11,8 @@ export type ExportJob = {
   /** 原圖的像素（從原檔解碼，refImageLoad.ts 的 decodePixels；不要用主地圖上顯示的那張） */
   getSource: () => Promise<SourceImage>
   inverse: (p: Pt) => Pt
+  /** 格網的平面坐標系統（寫進 GeoTIFF、.prj、.aux.xml） */
+  srid: number
   grid: OutGrid
   format: ExportFormat
   /** 重新取樣的方法（使用者選，預設雙線性） */
@@ -66,14 +68,14 @@ export async function runExport(j: ExportJob): Promise<OutFile[]> {
         return px
       },
       onProgress: (done, total) => j.onProgress('resample', done / total),
-      geo: format === 'geotiff' ? { minX: g.minX, maxY: g.maxY, res: g.res, epsg: 3826 } : undefined,
+      geo: format === 'geotiff' ? { minX: g.minX, maxY: g.maxY, res: g.res, epsg: j.srid } : undefined,
     })
     files.push({ name: names[0], blob })
   }
   if (formatInfo(format).world) {
     files.push({ name: names[1], blob: new Blob([worldFileText(g)], { type: 'text/plain' }) })
-    files.push({ name: names[2], blob: new Blob([PRJ_TWD97_TM2], { type: 'text/plain' }) })
-    if (j.aux) files.push({ name: names[3], blob: new Blob([auxXmlText(3826)], { type: 'application/xml' }) })
+    files.push({ name: names[2], blob: new Blob([prjText(j.srid)], { type: 'text/plain' }) })
+    if (j.aux) files.push({ name: names[3], blob: new Blob([auxXmlText(j.srid)], { type: 'application/xml' }) })
   }
   j.onProgress('encode', 1)
   return files

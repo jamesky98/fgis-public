@@ -116,6 +116,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_LINK_ORIGIN: ${MAIL_LINK_ORIGIN:-}
+      # 用 Google 帳號登入（0141，決策紀錄第 50 條）：OAuth 用戶端 ID；沒填就沒有 Google 登入。不需要用戶端密鑰
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # 「關於」頁（0128，決策紀錄第 47 條）：隱私權政策的蒐集者與聯絡信箱、程式的原始碼網址（AGPL 第 13 條）。沒填時頁面寫「尚未設定」
       SITE_OPERATOR: ${SITE_OPERATOR:-}
       SITE_CONTACT_EMAIL: ${SITE_CONTACT_EMAIL:-}

@@ -5,7 +5,7 @@
 #   環境變數 FGIS_EXPORT_WEB=1：一併建置前端、放進 deploy/web/html（sync-public.sh 會設）。
 #   1. 用 git archive 取出指定 commit 的檔案（只有已提交的；工作目錄裡沒提交的改動不會帶出去），放到 <輸出目錄>（必須不存在或是空的）。
 #   2. 拿掉不公開的：docs/designs/（論文材料，含 NAS、網域等內部細節）、db/seed/（試作資料，圖徵 id 是這個資料庫專屬的）、
-#      CLAUDE.md、.claude/（開發助手的設定與內部環境說明）、deploy-nas.cmd（NAS 專用）。
+#      CLAUDE.md、.claude/（開發助手的設定與內部環境說明）、EXTRACT.md（抽取套件的內部筆記）、deploy-nas.cmd（NAS 專用）。
 #   3. 掃描剩下的檔案有沒有內部資訊：NAS 的實際位址、測試站網域、個人帳號與 email（從 git config 取，不寫在這裡）、測試帳號名稱、金鑰與權杖的樣式。
 #      有找到就列出「檔案:行號: 符合的樣式」並以結束碼 1 結束——要逐一看過、改掉或確認沒問題，再重新產生。
 #   4. 沒有歷史紀錄：輸出目錄不是 git repo，公開時在那裡 git init、第一個 commit，推到新的 repo（不要推現在這個 repo 的歷史，
@@ -28,7 +28,7 @@ echo "==> 取出 $commit 的檔案到 $out"
 git -C "$root" archive --format=tar "$rev" | tar -x -C "$out"
 
 echo "==> 拿掉不公開的檔案"
-for p in docs/designs db/seed CLAUDE.md .claude deploy-nas.cmd; do
+for p in docs/designs db/seed CLAUDE.md EXTRACT.md .claude deploy-nas.cmd; do
   if [ -e "$out/$p" ]; then
     rm -rf "${out:?}/$p"
     echo "    - $p"
@@ -78,11 +78,21 @@ allow=()
 [ -n "$me_name" ] && allow+=("github.com/$me_name/fgis-public")
 # 示範網址（使用者 2026-12-02 決定公開）：同樣只在這三個檔放行，程式與其他文件裡出現照樣列出
 allow+=("https://map.fgis.win/")
+# 自己做的 Google 登入套件（使用者 2026-12-31 決定公開）：套件名稱帶帳號名稱，每個檔都放行，但只放行這兩個套件的完整名稱與壓縮檔名；
+# 帳號名稱單獨出現（含同一行的其他位置）照樣列出。壓縮檔（vendor/*.tgz）掃描看不進去，換版本時要自己解開看過
+pkgs=()
+if [ -n "$me_name" ]; then
+  for p in google-login-server google-login-vue; do pkgs+=("@$me_name/$p" "$me_name-$p-"); done
+fi
 strip_allowed() {   # 讀「檔案:行號:內容」，公開檔裡拿掉放行字串後還符合樣式的才留下
-  local re=$1 line file rest a
+  local re=$1 line file rest a had
   while IFS= read -r line; do
     rest=${line#"$out"/}            # 先拿掉輸出目錄（Windows 路徑本身帶冒號），再切「檔案:」
     file=${rest%%:*}; rest=${rest#*:}
+    had=$rest
+    for a in ${pkgs[@]+"${pkgs[@]}"}; do rest=${rest//"$a"/}; done
+    # 有拿掉套件名稱的才重新比對；沒有的照原本的判斷
+    if [ "$rest" != "$had" ]; then printf '%s\n' "$rest" | grep -qE -- "$re" || continue; fi
     case "$file" in
       README.md|NOTICE.md|SECURITY.md)
         for a in "${allow[@]}"; do rest=${rest//"$a"/}; done

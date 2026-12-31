@@ -2,26 +2,30 @@ import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type OlMap from 'ol/Map'
 import { createGeorefSession, focusCenter, type GeorefDraft, type GeorefStore, type SnapAt } from './georefSession'
-import { from3826, mapTo3826 } from './georefLayer'
+import { fromLonLat } from 'ol/proj'
+import { convertPlane, localToMap, mapToLocal } from '@/shared/map/localCoord'
 import type { Gcp } from './georefTable'
 import type { RefImage } from './refImageLoad'
 import type { ParsedExchange } from './georefFile'
+
+const from3826 = (p: number[]) => localToMap(p, 3826) as number[]
+const mapTo3826 = (c: number[]) => mapToLocal(c, 3826)
 
 const gcp = (no: number, x: number | null, y: number | null): Gcp => ({ no, col: no * 100, row: no * 50, x, y, enabled: true, srcFrom: 'image', dstFrom: 'map' })
 const PTS = [gcp(1, 217000, 2672000), gcp(2, 217500.25, 2671800.5), gcp(3, 216900, 2672300)]
 
 /** 假的主地圖：只記錄平移 */
-function fakeMap() {
+function fakeMap(center = fromLonLat([120.68, 24.14])) {
   const moves: { center?: number[] }[] = []
   const map = {
     addLayer() {}, removeLayer() {}, getTargetElement: () => null, addInteraction() {}, removeInteraction() {}, on() {}, un() {},
-    getView: () => ({ animate: (o: { center?: number[] }) => { moves.push(o) } }),
+    getView: () => ({ getCenter: () => center, animate: (o: { center?: number[] }) => { moves.push(o) } }),
   }
   return { map: map as unknown as OlMap, moves }
 }
 const image = (points: Gcp[] | null) => ({
   id: 'img1', title: 't', width: 4000, height: 3000, epsg: null, geoTransform: null, layer: null, transparency: 0, show: true,
-  georef: points ? { method: 'tps', points, savedAt: '2026/11/19 10:00' } : null,
+  georef: points ? { method: 'tps', srid: 3826, points, savedAt: '2026/11/19 10:00' } : null,
 }) as unknown as RefImage
 
 /** 假的存檔：記錄送出的內容；fail 設了就丟出 */
@@ -32,7 +36,7 @@ function fakeStore() {
     sent.push(JSON.parse(JSON.stringify(d)) as GeorefDraft)
     if (st.gate) await st.gate
     if (st.fail) throw st.fail
-    return { method: d.method, points: d.points, savedAt: `2026/11/19 12:0${sent.length}` }
+    return { method: d.method, srid: d.srid, points: d.points, savedAt: `2026/11/19 12:0${sent.length}` }
   }
   return { store, sent, st }
 }
@@ -42,21 +46,21 @@ const session = (points: Gcp[] | null = PTS, snapAt?: SnapAt) => {
   const s = createGeorefSession({ image: image(points), map, outlierLimit: 1, zIndex: 0.5, url: ref(null), store: f.store, snapAt })
   return { s, moves, ...f }
 }
-const exchange = (points: Gcp[], method: ParsedExchange['method'] = 'affine'): ParsedExchange => ({
-  kind: 'image', vector: null,
+const exchange = (points: Gcp[], method: ParsedExchange['method'] = 'affine', srid = 3826): ParsedExchange => ({
+  kind: 'image', vector: null, srid,
   file: { name: 'scan.tif', size: 1, sha256: 'ab'.repeat(32), width: 4000, height: 3000 }, method, points, createdBy: 'editor2', updatedAt: '2026-11-18T09:00:00+08:00',
 })
 
 describe('focusCenter', () => {
   it('回傳那一點目標點的 EPSG:3857；點的順序反過來也找對那一點', () => {
     for (const pts of [PTS, [...PTS].reverse()]) {
-      expect(focusCenter(pts, 2)).toEqual(from3826([217500.25, 2671800.5]))
-      expect(focusCenter(pts, 3)).toEqual(from3826([216900, 2672300]))
+      expect(focusCenter(pts, 2, 3826)).toEqual(from3826([217500.25, 2671800.5]))
+      expect(focusCenter(pts, 3, 3826)).toEqual(from3826([216900, 2672300]))
     }
   })
   it('沒有這一點、或還沒有目標點：null（地圖不動）', () => {
-    expect(focusCenter(PTS, 9)).toBeNull()
-    expect(focusCenter([gcp(1, null, null)], 1)).toBeNull()
+    expect(focusCenter(PTS, 9, 3826)).toBeNull()
+    expect(focusCenter([gcp(1, null, null)], 1, 3826)).toBeNull()
   })
 })
 
@@ -87,7 +91,7 @@ describe('createGeorefSession：存進系統（3b2）', () => {
     expect(s.dirty.value).toBe(true)
     const r = await s.save()
     expect(r?.savedAt).toBe('2026/11/19 12:01')
-    expect(sent[0]).toEqual({ method: 'tps', points: PTS.slice(0, 2) })
+    expect(sent[0]).toEqual({ method: 'tps', srid: 3826, points: PTS.slice(0, 2) })
     expect(s.dirty.value).toBe(false)
     expect(s.savedAt.value).toBe('2026/11/19 12:01')
     s.dispose()
@@ -332,12 +336,85 @@ describe('預覽圖層實際加到主地圖（2026-11-22）', () => {
 describe('存檔時自動刪掉舊的（0106）', () => {
   it('存檔回來帶 evicted：側邊欄說刪了哪幾份；沒有就照舊', async () => {
     const { map } = fakeMap()
-    const store: GeorefStore = async (d) => ({ method: d.method, points: d.points, savedAt: '2026/11/22 19:00', evicted: [{ kind: 'image', fileName: 'old.jpg' }] })
+    const store: GeorefStore = async (d) => ({ method: d.method, srid: d.srid, points: d.points, savedAt: '2026/11/22 19:00', evicted: [{ kind: 'image', fileName: 'old.jpg' }] })
     const s = createGeorefSession({ image: image(PTS), map, outlierLimit: 1, zIndex: 0.5, url: ref(null), store })
     await s.save()
     expect(s.fileMessage.value).toEqual({ text: '已儲存；超過每人保留的份數，自動刪掉最久沒儲存的 1 份定位檔：old.jpg', error: false })
     const { s: s2 } = session()
     await s2.save()
     expect(s2.fileMessage.value).toBeNull()
+  })
+})
+
+describe('目標點的坐標系統（決策紀錄第 1 條 F2）', () => {
+  // 三處：東京（UTM 54N）、奈洛比（UTM 37S；離 121°E 84 度，存 TWD97 TM2 算不回來）、倫敦（UTM 30N）
+  const CITIES: [string, number, number, number][] = [['東京', 139.767, 35.681, 32654], ['奈洛比', 36.82, -1.29, 32737], ['倫敦', -0.1276, 51.507, 32630]]
+  it.each(CITIES)('%s：地圖開在臺灣，第一個目標點決定坐標系統；點回地圖同一個位置', (_n, lon, lat, want) => {
+    const { s, sent } = session([])
+    expect(s.srid.value).toBe(3826)
+    const at = [fromLonLat([lon, lat]), fromLonLat([lon + 0.001, lat]), fromLonLat([lon, lat + 0.001])]
+    at.forEach((c, i) => { s.addSource(100 + i * 1000, i * 900); expect(s.addTargetAt(c)).toBe(true) })
+    expect(s.srid.value).toBe(want)
+    s.points.value.forEach((q, i) => {
+      const m = localToMap([q.x!, q.y!], s.srid.value)
+      expect(Math.hypot(m[0] - at[i][0], m[1] - at[i][1])).toBeLessThan(0.002)   // 存到 mm
+    })
+    void s.save()
+    expect(sent[0].srid).toBe(want)
+    s.dispose()
+  })
+  it('有了目標點就不換；離得太遠的點、拖得太遠都不收，說明原因', () => {
+    const { s } = session()
+    const tokyo = fromLonLat([139.767, 35.681])
+    s.addSource(10, 10)
+    expect(s.addTargetAt(tokyo)).toBe(false)
+    expect([s.srid.value, s.points.value.length]).toEqual([3826, 3])
+    expect(s.message.value).toEqual({ text: expect.stringContaining('太遠'), error: true })
+    s.moveTarget(1, tokyo)
+    expect(s.points.value[0]).toMatchObject({ x: 217000, y: 2672000 })
+    s.dispose()
+  })
+  it('手動輸入第一點：照地圖中心的坐標系統', () => {
+    const { map } = fakeMap(fromLonLat([36.82, -1.29]))
+    const s = createGeorefSession({ image: image([]), map, outlierLimit: 1, zIndex: 0.5, url: ref(null), store: fakeStore().store })
+    s.pickSrid()
+    expect(s.srid.value).toBe(32737)
+    s.dispose()
+  })
+  it('接回存過的：照紀錄的坐標系統，不是地圖中心的', () => {
+    const { map } = fakeMap()
+    const img = image([gcp(1, 388000, 3949000)])
+    img.georef!.srid = 32654
+    const s = createGeorefSession({ image: img, map, outlierLimit: 1, zIndex: 0.5, url: ref(null), store: fakeStore().store })
+    expect([s.srid.value, s.dirty.value]).toEqual([32654, false])
+    s.dispose()
+  })
+  it('影像帶坐標（UTM 檔在東京）：照檔案的位置，檔案坐標轉換和地圖對得上', () => {
+    const { map } = fakeMap()
+    const img = { ...image(null), epsg: 32654, geoTransform: [388000, 0.5, 0, 3950000, 0, -0.5] } as unknown as RefImage
+    const s = createGeorefSession({ image: img, map, outlierLimit: 1, zIndex: 0.5, url: ref(null), store: fakeStore().store })
+    expect(s.srid.value).toBe(32654)
+    expect(s.fileT!.forward([100, -200])).toEqual([388050, 3949900])
+    s.pickSrid()
+    expect(s.srid.value).toBe(32654)   // 檔案的轉換已經照它做好，不能換
+    s.dispose()
+  })
+  it('匯入交換檔：取代時照檔案的坐標系統；合併到別的坐標系統時換過來，同一個位置', () => {
+    const utm = PTS.map((q) => { const [x, y] = convertPlane([q.x!, q.y!], 3826, 32651); return { ...q, x, y } })
+    const a = session().s
+    a.importFrom(exchange(utm, 'affine', 32651), 'replace')
+    expect([a.srid.value, a.points.value[0].x, a.dirty.value]).toEqual([32651, utm[0].x, true])
+    a.dispose()
+    const b = session().s
+    b.importFrom(exchange(utm, 'affine', 32651), 'merge')
+    expect(b.srid.value).toBe(3826)
+    expect(b.points.value).toHaveLength(6)
+    expect(b.points.value[3]).toMatchObject({ x: 217000, y: 2672000 })
+    b.dispose()
+    const c = session().s
+    c.importFrom(exchange([gcp(1, 388000, 3949000)], 'affine', 32654), 'merge')   // 東京的點合併到臺灣的
+    expect(c.points.value).toHaveLength(3)
+    expect(c.fileMessage.value).toMatchObject({ error: true })
+    c.dispose()
   })
 })

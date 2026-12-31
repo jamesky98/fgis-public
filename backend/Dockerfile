@@ -1,8 +1,10 @@
 # 應用程式後端（決策紀錄第 15 條）。compose 服務，只在內部網路，經 nginx 的 /api/ 對外。
 # 建置：node:22-alpine 編譯 TypeScript；執行：只裝 production 相依（@node-rs/argon2 有 musl 預編譯版，不需編譯工具）
+# vendor/：個人套件庫的打包檔（package.json 以 file: 引用），npm ci 之前要先複製
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY vendor ./vendor
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
 COPY src ./src
@@ -15,6 +17,7 @@ RUN apk add --no-cache gdal-tools
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
+COPY vendor ./vendor
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY --from=build /app/dist ./dist
 USER node

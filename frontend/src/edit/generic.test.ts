@@ -126,7 +126,7 @@ describe('API', () => {
       calls.push({ url, init })
       return new Response(JSON.stringify({ features: [], properties: { version: 1 } }), { status: 200 })
     }) as typeof fetch)
-    await api.listShapes('boundary', [120.1, 24.1, 120.2, 24.2], true)
+    await api.listShapes(['boundary'], [120.1, 24.1, 120.2, 24.2], true)
     await api.removeShape(70, 9, 3, 1)
     await api.updateShape(70, { featureId: 9, baseVersion: 1, geometry: { type: 'Point', coordinates: [120.1, 24.1] }, linked: [] })
     expect(calls[0].url).toBe('/api/edit/shapes?layer=boundary&bbox=120.100000%2C24.100000%2C120.200000%2C24.200000&inactive=1')

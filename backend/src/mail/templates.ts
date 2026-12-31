@@ -6,6 +6,8 @@
 export type MailKind =
   | 'email_verify' | 'application_verify' | 'application_new' | 'application_approved'
   | 'application_rejected' | 'invite' | 'password_reset' | 'test'
+  | 'review_submitted' | 'review_approved' | 'review_returned'
+  | 'identity_linked' | 'identity_unlinked'
 
 export type MailParams = {
   email_verify: { name: string; email: string; link: string }
@@ -16,6 +18,13 @@ export type MailParams = {
   invite: { inviter: string; groups: string; until: string; link: string }
   password_reset: { name: string; username: string; link: string }
   test: { name: string; at: string }
+  // 審查流程（0139；決策紀錄第 49 條第 8 節）：summary＝送審說明或匯入的說明（沒有時空字串）
+  review_submitted: { name: string; editor: string; batch: number; summary: string; nOps: number; link: string }
+  review_approved: { name: string; batch: number; reviewer: string; link: string }
+  review_returned: { name: string; batch: number; reviewer: string; reason: string; link: string }
+  // 外部登入的綁定與解除（0141；決策紀錄第 50 條）：provider＝Google
+  identity_linked: { name: string; username: string; provider: string; at: string; link: string }
+  identity_unlinked: { name: string; username: string; provider: string; at: string; link: string }
 }
 
 export type MailLang = 'zh-TW' | 'en'
@@ -65,6 +74,30 @@ const ZH: Templates = {
     subject: '[fGIS] 測試信',
     text: `${p.name} 你好：\n\n這是從 fGIS 後台寄出的測試信（${p.at}）。收到就表示系統寄信的設定沒有問題。` + SIGN_ZH,
   }),
+  review_submitted: (p) => ({
+    subject: `[fGIS] 待審：第 ${p.batch} 批（${p.editor}）`,
+    text: `${p.name} 你好：\n\n${p.editor} 送審了第 ${p.batch} 批修改（${p.nOps} 次存檔）。`
+      + (p.summary ? `\n說明：${p.summary}` : '') + `\n\n到編輯頁的「審查」頁籤看前後對照、核可或退回：\n${p.link}` + SIGN_ZH,
+  }),
+  review_approved: (p) => ({
+    subject: `[fGIS] 第 ${p.batch} 批已核可`,
+    text: `${p.name} 你好：\n\n你送審的第 ${p.batch} 批修改已由 ${p.reviewer} 核可，現在已經生效。\n\n${p.link}` + SIGN_ZH,
+  }),
+  review_returned: (p) => ({
+    subject: `[fGIS] 第 ${p.batch} 批被退回`,
+    text: `${p.name} 你好：\n\n你送審的第 ${p.batch} 批修改被 ${p.reviewer} 退回，原因：\n\n${p.reason}\n\n`
+      + `到編輯頁的「審查」頁籤看原因，修改後再送審，或放棄這一批：\n${p.link}` + SIGN_ZH,
+  }),
+  identity_linked: (p) => ({
+    subject: `[fGIS] 你的帳號綁定了 ${p.provider} 登入`,
+    text: `${p.name} 你好：\n\n你的 fGIS 帳號「${p.username}」在 ${p.at} 綁定了一個 ${p.provider} 帳號，之後可以用它登入。\n\n`
+      + `如果不是你做的，請馬上用登入畫面的「忘記密碼」重設密碼：重設後所有裝置都會登出，這個綁定也會解除。\n${p.link}` + SIGN_ZH,
+  }),
+  identity_unlinked: (p) => ({
+    subject: `[fGIS] 你的帳號解除了 ${p.provider} 登入`,
+    text: `${p.name} 你好：\n\n你的 fGIS 帳號「${p.username}」在 ${p.at} 解除了 ${p.provider} 登入，之後請用帳號密碼登入。\n\n`
+      + `如果不是你做的，請馬上用登入畫面的「忘記密碼」重設密碼。\n${p.link}` + SIGN_ZH,
+  }),
 }
 
 const EN: Templates = {
@@ -104,6 +137,30 @@ const EN: Templates = {
   test: (p) => ({
     subject: '[fGIS] Test message',
     text: `Hello ${p.name},\n\nThis is a test message sent from the fGIS administration page (${p.at}). Receiving it means the mail settings work.` + SIGN_EN,
+  }),
+  review_submitted: (p) => ({
+    subject: `[fGIS] Waiting for review: batch ${p.batch} (${p.editor})`,
+    text: `Hello ${p.name},\n\n${p.editor} submitted batch ${p.batch} for review (${p.nOps} saves).`
+      + (p.summary ? `\nNote: ${p.summary}` : '') + `\n\nCompare the changes, then approve or return them on the Review tab of the editing page:\n${p.link}` + SIGN_EN,
+  }),
+  review_approved: (p) => ({
+    subject: `[fGIS] Batch ${p.batch} was approved`,
+    text: `Hello ${p.name},\n\nBatch ${p.batch} that you submitted was approved by ${p.reviewer} and is now in effect.\n\n${p.link}` + SIGN_EN,
+  }),
+  review_returned: (p) => ({
+    subject: `[fGIS] Batch ${p.batch} was returned`,
+    text: `Hello ${p.name},\n\nBatch ${p.batch} that you submitted was returned by ${p.reviewer}. Reason:\n\n${p.reason}\n\n`
+      + `See the reason on the Review tab of the editing page, then change and submit it again, or discard the batch:\n${p.link}` + SIGN_EN,
+  }),
+  identity_linked: (p) => ({
+    subject: `[fGIS] ${p.provider} sign-in was linked to your account`,
+    text: `Hello ${p.name},\n\nA ${p.provider} account was linked to your fGIS account "${p.username}" at ${p.at}. You can now sign in with it.\n\n`
+      + `If this was not you, reset your password right away with "Forgot password" in the sign-in window: this signs out every device and removes the link.\n${p.link}` + SIGN_EN,
+  }),
+  identity_unlinked: (p) => ({
+    subject: `[fGIS] ${p.provider} sign-in was removed from your account`,
+    text: `Hello ${p.name},\n\n${p.provider} sign-in was removed from your fGIS account "${p.username}" at ${p.at}. Please sign in with your username and password from now on.\n\n`
+      + `If this was not you, reset your password right away with "Forgot password" in the sign-in window.\n${p.link}` + SIGN_EN,
   }),
 }
 

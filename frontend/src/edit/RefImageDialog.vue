@@ -6,13 +6,14 @@
 import { t } from '@/shared/i18n'
 import { computed, ref } from 'vue'
 import {
-  expectedWorldNames, IMAGE_ACCEPT, IMAGE_SRS_OPTIONS, isTiffName, isTopLevel, pairFiles, PRJ_ACCEPT, sideMatches, STEP_NAMES, WORLD_ACCEPT,
+  expectedWorldNames, IMAGE_ACCEPT, isTiffName, isTopLevel, pairFiles, PRJ_ACCEPT, sideMatches, STEP_NAMES, WORLD_ACCEPT,
   checkSideFile, type ImageSrs, type LoadStep,
 } from './refImage'
+import { fileSrsOptions, type CrsChoices } from './crsOptions'
 import { isFailure, loadRefImage, type GeorefRecord, type LoadFailure, type RefImage } from './refImageLoad'
 
 /** lookup：查自己存過的定位檔（3b2；依 SHA-256，查到就照它放上主地圖） */
-const props = defineProps<{ lookup?: (sha256: string) => Promise<GeorefRecord | null> }>()
+const props = defineProps<{ crs: CrsChoices; lookup?: (sha256: string) => Promise<GeorefRecord | null> }>()
 const emit = defineEmits<{ close: []; loaded: [img: RefImage] }>()
 
 const ALL_ACCEPT = [IMAGE_ACCEPT, WORLD_ACCEPT, PRJ_ACCEPT].join(',')
@@ -26,7 +27,8 @@ const checked = ref<Record<string, boolean>>({})
 const overrides = ref<Record<string, { world?: File | null; prj?: File | null }>>({})
 type RowRun = { status: 'run' | 'ok' | 'fail'; step: LoadStep | null; progress: number | null; startedAt: number; failure?: LoadFailure }
 const runs = ref<Record<string, RowRun>>({})
-const srs = ref<ImageSrs>(3826)
+const srs = ref<ImageSrs>(props.crs.local)
+const SRS_OPTIONS = fileSrsOptions(props.crs)
 const folderName = ref<string | null>(null)
 const dragging = ref(false)
 const running = ref(false)
@@ -339,7 +341,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <label class="flex items-center gap-1">{{ t('edit.refImage.coordinateSystemWhenThereNo') }}
             <select v-model.number="srs" class="rounded border border-base-content/30 bg-base-100 px-1" :disabled="running" data-testid="ref-srs">
-              <option v-for="o in IMAGE_SRS_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+              <option v-for="o in SRS_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </label>
           <label class="flex items-center gap-1 text-base-content/50" :title="t('edit.refImage.buildTimeCacheSizeNeed')">

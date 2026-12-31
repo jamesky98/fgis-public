@@ -15,6 +15,7 @@ type Row = {
   failed_count: number | null
   locked_until: Date | null
   locale: string | null
+  local_srid: number | null
   email: string | null
   email_pending: string | null
   must_set_email: boolean | null
@@ -30,7 +31,7 @@ const EMAIL_COLS = `e.email, e.pending AS email_pending, e.must_set AS must_set_
 const EMAIL_JOIN = `CROSS JOIN LATERAL auth.user_email_state(u.id) e`
 
 const USER_SQL = `
-  SELECT u.id, u.username, u.display_name, ${PERM_COLS}, u.status, u.must_change_password, u.locale, ${EMAIL_COLS},
+  SELECT u.id, u.username, u.display_name, ${PERM_COLS}, u.status, u.must_change_password, u.locale, u.local_srid, ${EMAIL_COLS},
          c.password_hash, l.failed_count, l.locked_until
   FROM auth.app_user u
   ${EMAIL_JOIN}
@@ -49,6 +50,7 @@ const toUser = (r: Row): UserRecord => ({
   failedCount: r.failed_count ?? 0,
   lockedUntil: r.locked_until,
   locale: r.locale,
+  localSrid: r.local_srid,
   email: r.email,
   emailPending: r.email_pending,
   mustSetEmail: r.must_set_email === true,
@@ -97,6 +99,14 @@ export class PgAuthRepo implements AuthRepo {
     )
   }
 
+  async recordExternalLogin(userId: number, at: Date) {
+    await this.pool.query(
+      `INSERT INTO auth.login_state (user_id, last_login_at) VALUES ($1, $2)
+       ON CONFLICT (user_id) DO UPDATE SET last_login_at = $2`,
+      [userId, at],
+    )
+  }
+
   async createSession(s: { userId: number; tokenHash: Buffer; expiresAt: Date; userAgent?: string; ip?: string }) {
     await this.pool.query(
       `INSERT INTO auth.session (token_hash, user_id, expires_at, user_agent, ip) VALUES ($1, $2, $3, $4, $5::inet)`,
@@ -108,7 +118,7 @@ export class PgAuthRepo implements AuthRepo {
   async findSession(tokenHash: Buffer, now: Date): Promise<SessionUser | null> {
     // 每個 /auth/check（地圖的每個 WFS 請求）都會走這裡：只讀需要的欄位，不讀密碼雜湊與登入狀態（審查 L7）
     const { rows } = await this.pool.query<Row>(
-      `SELECT u.id, u.username, u.display_name, ${PERM_COLS}, u.status, u.must_change_password, u.locale, ${EMAIL_COLS},
+      `SELECT u.id, u.username, u.display_name, ${PERM_COLS}, u.status, u.must_change_password, u.locale, u.local_srid, ${EMAIL_COLS},
               NULL AS password_hash, NULL AS failed_count, NULL AS locked_until
        FROM auth.session s JOIN auth.app_user u ON u.id = s.user_id
        ${EMAIL_JOIN}
@@ -124,7 +134,7 @@ export class PgAuthRepo implements AuthRepo {
     const u = toUser(rows[0])
     return {
       id: u.id, username: u.username, displayName: u.displayName, permissions: u.permissions, groups: u.groups, status: u.status,
-      mustChangePassword: u.mustChangePassword, locale: u.locale, email: u.email, emailPending: u.emailPending, mustSetEmail: u.mustSetEmail,
+      mustChangePassword: u.mustChangePassword, locale: u.locale, localSrid: u.localSrid, email: u.email, emailPending: u.emailPending, mustSetEmail: u.mustSetEmail,
     }
   }
 
@@ -134,6 +144,21 @@ export class PgAuthRepo implements AuthRepo {
 
   async deleteUserSessions(userId: number, keep?: Buffer) {
     await this.pool.query(`DELETE FROM auth.session WHERE user_id = $1 AND ($2::bytea IS NULL OR token_hash <> $2)`, [userId, keep ?? null])
+  }
+
+  async setLocalSrid(username: string, srid: number | null) {
+    const client = await this.pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query(`SELECT set_config('fgis.user', $1, true), set_config('fgis.reason', '設定當地坐標系統', true)`, [username])
+      await client.query('UPDATE auth.app_user SET local_srid = $2 WHERE username = $1', [username, srid])
+      await client.query('COMMIT')
+    } catch (e) {
+      await client.query('ROLLBACK')
+      throw e
+    } finally {
+      client.release()
+    }
   }
 
   async setPassword(userId: number, passwordHash: string, actor: string, keep?: Buffer) {

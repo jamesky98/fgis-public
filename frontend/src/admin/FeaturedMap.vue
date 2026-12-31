@@ -16,7 +16,8 @@ import type OlMap from 'ol/Map'
 import type { MapBrowserEvent } from 'ol'
 import MapView from '@/shared/components/MapView.vue'
 import { loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
-import { probeCrossOrigin } from '@/shared/map/basemap'
+import { basemapDef, probeCrossOrigin, type BasemapKey } from '@/shared/map/basemap'
+import { clampBbox } from '@/shared/map/filterMap'
 import { layerVisibility, type LayerKey } from '@/shared/map/layers'
 import { ISSUE_NAMES, type AdminApi, type Featured, type LandmarkBrief } from './api'
 
@@ -35,7 +36,7 @@ const PICKABLE = new Set<unknown>([
 ] satisfies LayerKey[])
 
 const mapStyle = shallowRef<MapStyleConfig | null>(null)
-const basemap = reactive<{ crossOrigin: 'anonymous' | undefined; visible: boolean }>({ crossOrigin: undefined, visible: true })
+const basemap = reactive<{ crossOrigin: 'anonymous' | undefined; visible: boolean; crossOrigins: Partial<Record<BasemapKey, 'anonymous' | undefined>> }>({ crossOrigin: undefined, visible: true, crossOrigins: {} })
 const visible = reactive<Record<LayerKey, boolean>>(layerVisibility({}))
 const mapView = ref<InstanceType<typeof MapView>>()
 const zoom = ref(0)
@@ -71,9 +72,8 @@ let seq = 0
 
 async function load() {
   if (!map) return
-  const ext = transformExtent(map.getView().calculateExtent(map.getSize()), 'EPSG:3857', 'EPSG:4326') as [number, number, number, number]
-  // 服務範圍外夾回；畫面太大（一邊超過 2 度）不查，請使用者放大
-  const box: [number, number, number, number] = [Math.max(ext[0], 118), Math.max(ext[1], 21), Math.min(ext[2], 124), Math.min(ext[3], 27)]
+  const box = clampBbox(transformExtent(map.getView().calculateExtent(map.getSize()), 'EPSG:3857', 'EPSG:4326') as [number, number, number, number])
+  // 畫面太大（一邊超過 2 度）不查，請使用者放大
   tooWide.value = box[2] - box[0] > 2 || box[3] - box[1] > 2
   if (tooWide.value || box[0] >= box[2] || box[1] >= box[3]) {
     overlaySource.clear()
@@ -138,8 +138,10 @@ async function onClick(evt: MapBrowserEvent<PointerEvent>) {
 
 onMounted(async () => {
   try {
-    const [style, cors] = await Promise.all([loadMapStyle(), probeCrossOrigin()])
+    // 臺灣以外自動用 OSM（MapView），是另一台主機，也探測一次
+    const [style, cors, osm] = await Promise.all([loadMapStyle(), probeCrossOrigin(), probeCrossOrigin(basemapDef('osm').probeUrl)])
     basemap.crossOrigin = cors
+    basemap.crossOrigins = { osm }
     mapStyle.value = style
   } catch (e) {
     emit('notice', t('browse.loadError', { message: (e as Error).message }), true)

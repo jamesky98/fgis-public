@@ -2,6 +2,7 @@
 // 一人一檔（SHA-256）一份，存方法、控制點、檔案資訊；不存轉換係數與殘差。編輯者以上只讀寫自己的（擁有者＝登入者，不從請求帶）。
 // 這裡只擋形狀不對的請求（型別、大小）；控制點的格式（點號、範圍、來源）在資料庫 core.georef_points_problem 檢查，訊息照轉給編輯者。
 import type pg from 'pg'
+import { isPlaneSrid } from '../crs.js'
 
 export type GeorefKind = 'image' | 'vector'
 export const GEOREF_METHODS = ['tps', 'affine', 'helmert', 'projective', 'file'] as const
@@ -23,6 +24,8 @@ export type GeorefInput = {
   vector?: VectorInfo
   method: GeorefMethod
   points: unknown[]
+  /** 目標點的平面坐標系統（0134）：3826、UTM、3857；沒帶是 3826 */
+  srid: number
   /** 沒帶＝不動（一般的儲存）；null＝清掉；物件＝匯入後存檔時記出處 */
   origin?: Record<string, unknown> | null
 }
@@ -69,9 +72,11 @@ export function parseGeorefInput(sha256: string, b: Record<string, unknown> | nu
   if (typeof b.method !== 'string' || !methods.includes(b.method)) return { error: `${kind === 'vector' ? '向量檔的' : ''}演算方法要是 ${methods.join('、')} 其中之一` }
   if (!Array.isArray(b.points)) return { error: '控制點要是陣列' }
   if (b.points.length > MAX_POINTS) return { error: `控制點最多 ${MAX_POINTS} 點` }
+  const srid = b.srid === undefined ? 3826 : b.srid
+  if (!isPlaneSrid(srid)) return { error: '目標坐標系統要是 3826、UTM（326xx、327xx）、3857 其中之一' }
   // 向量檔：沒有像素寬高（帶了也不用），要有檔案資訊（形狀不對先擋；細的格式交給資料庫）
   const out: GeorefInput = { kind, sha256: sha, fileName: b.fileName, fileSize: b.fileSize, width: kind === 'vector' ? null : width, height: kind === 'vector' ? null : height,
-    method: b.method as GeorefMethod, points: b.points }
+    method: b.method as GeorefMethod, points: b.points, srid }
   if (kind === 'vector') {
     const v = b.vector as Record<string, unknown> | null | undefined
     if (!v || typeof v !== 'object' || Array.isArray(v) || typeof v.srs !== 'string' || typeof v.encoding !== 'string' || !Array.isArray(v.layers) || v.layers.length > 20) {
