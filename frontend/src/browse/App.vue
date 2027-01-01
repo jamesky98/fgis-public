@@ -18,7 +18,7 @@ import SearchBox from '@/shared/components/SearchBox.vue'
 import { DEFAULT_HOME, loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
 import { LAYER_GROUPS, LAYER_TITLES, defaultGroupOn, extraLayerDefs, layerVisibility, pickRank, type LayerGroupKey, type QueryLayer } from '@/shared/map/layers'
 import { accountLabel, can, canQuery, safeNext, splitHashToken, useAuth, type HashTokenKey } from '@/shared/auth'
-import { BASEMAPS, BROWSE_BASEMAP_STORE, basemapDef, probeBasemaps, readBasemapKey, type BasemapKey } from '@/shared/map/basemap'
+import { BASEMAPS, BROWSE_BASEMAP_STORE, basemapDef, basemapNote, probeBasemaps, readBasemapKey, type BasemapKey, type ShownBasemap } from '@/shared/map/basemap'
 import { parseViewHash } from '@/shared/map/viewState'
 import BasemapGallery from './BasemapGallery.vue'
 import { displayRows, loadPlaceNames, queryFeature, type QueryResult } from '@/shared/map/featureQuery'
@@ -80,8 +80,8 @@ const viewHash = ref(window.location.hash)
 const basemap = reactive<{ crossOrigin: 'anonymous' | undefined; visible: boolean; key: BasemapKey; crossOrigins: Partial<Record<BasemapKey, 'anonymous' | undefined>> }>({
   crossOrigin: undefined, visible: true, key: readBasemapKey(() => window.localStorage.getItem(BROWSE_BASEMAP_STORE)), crossOrigins: {},
 })
-/** 實際顯示的底圖：臺灣以外自動換成 OSM（MapView） */
-const shownBasemap = ref<BasemapKey>(basemap.key)
+/** 實際顯示的底圖：臺灣以外、底圖服務連不上時自動換成 OSM（MapView） */
+const shownBasemap = ref<ShownBasemap>({ key: basemap.key, failed: false })
 watch(() => basemap.key, (k) => {
   try {
     window.localStorage.setItem(BROWSE_BASEMAP_STORE, k)
@@ -601,10 +601,11 @@ async function showFeature(target: PickedFeature) {
         <div class="flex items-center gap-2 py-0.5">
           <label for="layer-basemap" class="flex min-w-0 cursor-pointer items-center gap-2">
             <input id="layer-basemap" v-model="basemap.visible" type="checkbox" class="checkbox checkbox-sm" data-testid="layer-basemap" />
-            <span>{{ t('basemap.title') }} <span class="text-xs text-base-content/70" data-testid="basemap-current" :title="shownBasemap !== basemap.key ? t('basemap.autoOsm') : undefined">{{ basemapDef(shownBasemap).title }}</span></span>
+            <span>{{ t('basemap.title') }} <span class="text-xs text-base-content/70" data-testid="basemap-current" :title="basemapNote(basemap.key, shownBasemap) || undefined">{{ basemapDef(shownBasemap.key).title }}</span></span>
           </label>
           <BasemapGallery v-model="basemap.key" :center="thumbView.center" :zoom="thumbView.zoom" @choose="basemap.visible = true" />
         </div>
+        <p v-if="shownBasemap.failed && basemap.visible" class="w-0 min-w-full text-xs text-base-content/70" data-testid="basemap-failed">{{ basemapNote(basemap.key, shownBasemap) }}</p>
       </section>
       </div>
 

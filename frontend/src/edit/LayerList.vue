@@ -28,8 +28,8 @@ const showInactive = defineModel<boolean>('showInactive', { required: true })
 // labelFields：選到的向量檔可以拿來標註的欄位（屬性表目前的欄位，含新增、改名的）
 /** 0122 一般編輯拆成四種：tempUse＝讀入（temp_edit 或 temp_export）、tempEdit＝新增空圖層、對位、改圖層、tempExport＝輸出、featExport＝匯出系統圖徵 */
 export type LayerPerms = { tempUse: boolean; tempEdit: boolean; tempExport: boolean; featExport: boolean; featEdit?: boolean }
-const props = withDefaults(defineProps<{ perms?: LayerPerms; temps?: TempRow[]; extraGroups?: LayerGroup[]; images?: ImageRow[]; selectedTemp?: string | null; tableOpen?: string[]; editingTemp?: string | null; tracing?: boolean; traceTransparency?: number; editOverlay?: boolean; basemapAuto?: boolean; labelFields?: { key: string; name: string }[]; mapMode?: 'pan' | 'select' }>(),
-  { perms: () => ({ tempUse: true, tempEdit: true, tempExport: true, featExport: true }), temps: () => [], extraGroups: () => [], images: () => [], selectedTemp: null, tableOpen: () => [], editingTemp: null, tracing: false, traceTransparency: 80, editOverlay: true, basemapAuto: false, labelFields: () => [], mapMode: 'pan' })
+const props = withDefaults(defineProps<{ perms?: LayerPerms; temps?: TempRow[]; extraGroups?: LayerGroup[]; images?: ImageRow[]; selectedTemp?: string | null; tableOpen?: string[]; editingTemp?: string | null; tracing?: boolean; traceTransparency?: number; editOverlay?: boolean; basemapNote?: string; labelFields?: { key: string; name: string }[]; mapMode?: 'pan' | 'select' }>(),
+  { perms: () => ({ tempUse: true, tempEdit: true, tempExport: true, featExport: true }), temps: () => [], extraGroups: () => [], images: () => [], selectedTemp: null, tableOpen: () => [], editingTemp: null, tracing: false, traceTransparency: 80, editOverlay: true, basemapNote: '', labelFields: () => [], mapMode: 'pan' })
 const mainGroups = computed(() => [...MAIN_GROUPS, ...props.extraGroups])
 const emit = defineEmits<{
   close: []
@@ -615,7 +615,7 @@ const toggleBlock = (k: BlockKey) => (prefs.value.layerOpen = { ...prefs.value.l
           <input v-model="prefs.basemapKey" type="radio" name="fgis-basemap" class="radio radio-xs" :value="b.key" :data-testid="`basemap-${b.key}`" />{{ b.title }}
         </label>
       </div>
-      <p v-if="basemapAuto && prefs.layerShow.basemap" class="text-xs text-base-content/70" data-testid="basemap-auto">{{ t('basemap.autoOsm') }}</p>
+      <p v-if="basemapNote && prefs.layerShow.basemap" class="text-xs text-base-content/70" data-testid="basemap-auto">{{ basemapNote }}</p>
       </div>
     </section>
     </div>

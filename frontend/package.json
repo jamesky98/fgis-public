@@ -12,7 +12,7 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@jamesky98/basemaps": "file:vendor/jamesky98-basemaps-0.1.0.tgz",
+    "@jamesky98/basemaps": "file:vendor/jamesky98-basemaps-0.2.1.tgz",
     "@jamesky98/gdal-vector": "file:vendor/jamesky98-gdal-vector-0.1.0.tgz",
     "@jamesky98/google-login-vue": "file:vendor/jamesky98-google-login-vue-0.1.1.tgz",
     "@jamesky98/taiwan-crs": "file:vendor/jamesky98-taiwan-crs-0.1.0.tgz",

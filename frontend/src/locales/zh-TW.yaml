@@ -277,6 +277,9 @@ basemap.title:
 basemap.autoOsm:
   en: "Outside Taiwan: OpenStreetMap is used automatically"
   text: "畫面在臺灣以外，自動改用 OpenStreetMap"
+basemap.failedOsm:
+  en: "Basemap service unavailable: OpenStreetMap is used for now"
+  text: "底圖服務連不上，暫時改用 OpenStreetMap"
 basemap.noThumb:
   en: "No preview"
   text: "沒有縮圖"

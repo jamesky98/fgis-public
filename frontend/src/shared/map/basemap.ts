@@ -5,7 +5,7 @@
 // crossOrigin（CLAUDE.md 第七節）：外部圖磚沒設 crossOrigin，canvas 會被污染，地圖匯出圖片、取像素全部失效且不報錯；
 // 污染不可逆，所以要在建立地圖前探測決定。也不能寫死——對方哪天拿掉 CORS 標頭，整張底圖會空白。
 import {
-  NLSC_EMAP, NLSC_EMAP_GRAY, NLSC_PHOTO, OSM, effectiveBasemap as pickBasemap, findBasemap, probeCrossOrigin as probe,
+  NLSC_EMAP, NLSC_EMAP_GRAY, NLSC_PHOTO, OSM, effectiveBasemap as pickBasemap, findBasemap, probeCrossOrigin as probe, watchTiles,
   readBasemapKey as readKey, thumbUrl, type Basemap, type CrossOrigin,
 } from '@jamesky98/basemaps'
 import { t } from '@/shared/i18n'
@@ -52,4 +52,64 @@ export function createBasemapLayer(crossOrigin: CrossOrigin, key: BasemapKey = '
     opacity: basemapDef(key).opacity,
     source: createBasemapSource(key, crossOrigin),
   })
+}
+
+/** 實際顯示的底圖。failed：本來該用的那一種連不上，暫時用 OSM */
+export type ShownBasemap = { key: BasemapKey; failed: boolean }
+
+/** 顯示的和使用者選的不同時，要告訴使用者的原因；相同是空字串 */
+export function basemapNote(chosen: BasemapKey, shown: ShownBasemap): string {
+  if (shown.key === chosen) return ''
+  return shown.failed ? t('basemap.failedOsm') : t('basemap.autoOsm')
+}
+
+/**
+ * 底圖圖層，以及實際要用哪一種：臺灣以外、底圖服務連不上時用 OSM。onShown 在換掉之後呼叫。
+ * 連不上的那一種這次開頁不再用，使用者重新選它時（retry）才再試；OSM 沒有備援，不監看。
+ */
+export function createBasemapSwitch(
+  cors: (key: BasemapKey) => CrossOrigin,
+  onShown: (shown: ShownBasemap) => void,
+  ...first: Parameters<typeof effectiveBasemap>
+) {
+  const failed = new Set<BasemapKey>()
+  let wanted = first
+  const pick = (): ShownBasemap => {
+    const key = effectiveBasemap(...wanted)
+    return failed.has(key) ? { key: 'osm', failed: true } : { key, failed: false }
+  }
+  let shown = pick()
+  const layer = createBasemapLayer(cors(shown.key), shown.key)
+  let stop = () => {}
+  const watch = () => {
+    stop()
+    const { key } = shown
+    stop = key === 'osm' ? () => {} : watchTiles(layer.getSource()!, basemapDef(key), () => {
+      failed.add(key)
+      apply()
+    })
+  }
+  const apply = () => {
+    const next = pick()
+    if (next.key === shown.key && next.failed === shown.failed) return
+    const changed = next.key !== shown.key
+    shown = next
+    if (changed) {
+      layer.setSource(createBasemapSource(next.key, cors(next.key)))
+      watch()
+    }
+    onShown(next)
+  }
+  watch()
+  return {
+    layer,
+    get shown() { return shown },
+    /** 使用者選的、畫面中心、縮放有變時呼叫 */
+    update(...args: Parameters<typeof effectiveBasemap>) {
+      wanted = args
+      apply()
+    },
+    retry: (key: BasemapKey) => void failed.delete(key),
+    dispose: () => stop(),
+  }
 }

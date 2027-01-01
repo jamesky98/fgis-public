@@ -1,0 +1,1 @@
+export{n as alignedNote,r as checkAlign,i as fileTransformOf,o as imageSrid}from"./georefApply-CHb51XTZ.js";

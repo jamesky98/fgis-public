@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import XYZ from 'ol/source/XYZ'
-import { BASEMAPS, basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, probeBasemaps, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
+import { BASEMAPS, basemapDef, basemapNote, createBasemapLayer, createBasemapSource, createBasemapSwitch, effectiveBasemap, probeBasemaps, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
 
 // 探測的規則（逾時、失敗、先設 crossOrigin）在套件 @jamesky98/basemaps 測；這裡只測本站接得對
 class FakeImage {
@@ -107,5 +107,100 @@ describe('effectiveBasemap：臺灣以外自動用 OSM（0133）', () => {
     expect(effectiveBasemap('emap_gray', [120.68, 24.14], 5.9)).toBe('osm')
     expect(effectiveBasemap('osm', [120.68, 24.14], 15)).toBe('osm')
     expect(effectiveBasemap('emap', undefined, 3)).toBe('emap')
+  })
+})
+
+describe('createBasemapSwitch：臺灣以外、底圖服務連不上時用 OSM', () => {
+  const TAICHUNG = [120.68, 24.14], TOKYO = [139.767, 35.681]
+  /** 確認用的那張圖磚（套件的 watchTiles）成不成功 */
+  let serviceUp = false
+  const start = (key: 'emap_gray' | 'photo' | 'osm' = 'emap_gray', center = TAICHUNG) => {
+    vi.stubGlobal('Image', class {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      set src(_: string) { queueMicrotask(() => (serviceUp ? this.onload : this.onerror)?.()) }
+    })
+    const onShown = vi.fn()
+    const s = createBasemapSwitch((k) => (k === 'osm' ? undefined : 'anonymous'), onShown, key, center, 15)
+    const source = () => s.layer.getSource() as XYZ
+    const tilesFail = async () => {
+      const src = source()
+      for (let i = 0; i < 2; i++) src.dispatchEvent('tileloaderror')
+      await new Promise((r) => setTimeout(r))
+    }
+    return { s, onShown, tilesFail, source, url: () => source().getUrls()![0], cors: () => (source() as unknown as { crossOrigin: unknown }).crossOrigin }
+  }
+
+  it('連不上：換成 OSM（用 OSM 主機的探測結果），通知一次；移動地圖不換回來', async () => {
+    serviceUp = false
+    const m = start()
+    expect([m.s.shown, m.cors()]).toEqual([{ key: 'emap_gray', failed: false }, 'anonymous'])
+    await m.tilesFail()
+    expect(m.onShown.mock.calls).toEqual([[{ key: 'osm', failed: true }]])
+    expect([m.url(), m.cors()]).toEqual([basemapDef('osm').url, null])
+    m.s.update('emap_gray', [121, 24], 12)
+    expect(m.s.shown).toEqual({ key: 'osm', failed: true })
+    expect(m.onShown).toHaveBeenCalledTimes(1)
+  })
+  it('服務正常、只是這裡沒有圖（灰階在海上）：不換', async () => {
+    serviceUp = true
+    const m = start()
+    await m.tilesFail()
+    expect(m.s.shown).toEqual({ key: 'emap_gray', failed: false })
+    expect(m.onShown).not.toHaveBeenCalled()
+  })
+  it('換選別種：那一種照樣試；重新選連不上的那一種（retry）才再試', async () => {
+    serviceUp = false
+    const m = start()
+    await m.tilesFail()
+    m.s.update('photo', TAICHUNG, 15)
+    expect(m.s.shown).toEqual({ key: 'photo', failed: false })
+    m.s.update('emap_gray', TAICHUNG, 15)
+    expect(m.s.shown).toEqual({ key: 'osm', failed: true })
+    m.s.retry('emap_gray')
+    m.s.update('emap_gray', TAICHUNG, 15)
+    expect(m.s.shown).toEqual({ key: 'emap_gray', failed: false })
+    // 換過來源之後也有監看
+    await m.tilesFail()
+    expect(m.s.shown).toEqual({ key: 'osm', failed: true })
+  })
+  it('連不上之後移到國外再回來：都是 OSM，不重建來源，但原因跟著變', async () => {
+    serviceUp = false
+    const m = start()
+    await m.tilesFail()
+    const src = m.source()
+    m.s.update('emap_gray', TOKYO, 15)
+    m.s.update('emap_gray', TAICHUNG, 15)
+    expect(m.onShown.mock.calls.slice(1)).toEqual([[{ key: 'osm', failed: false }], [{ key: 'osm', failed: true }]])
+    expect(m.source()).toBe(src)
+  })
+  it('國外開頁就是 OSM；OSM 沒有備援，失敗也不變；移回臺灣換成選的', async () => {
+    serviceUp = false
+    const m = start('photo', TOKYO)
+    expect([m.s.shown, m.url()]).toEqual([{ key: 'osm', failed: false }, basemapDef('osm').url])
+    await m.tilesFail()
+    expect(m.onShown).not.toHaveBeenCalled()
+    m.s.update('photo', TAICHUNG, 15)
+    expect([m.s.shown, m.url()]).toEqual([{ key: 'photo', failed: false }, basemapDef('photo').url])
+  })
+  it('離開頁面、換掉來源之後才失敗：不理會', async () => {
+    serviceUp = false
+    const gone = start()
+    gone.s.dispose()
+    await gone.tilesFail()
+    const moved = start()
+    const old = moved.source()
+    moved.s.update('photo', TAICHUNG, 15)
+    for (let i = 0; i < 2; i++) old.dispatchEvent('tileloaderror')
+    await new Promise((r) => setTimeout(r))
+    expect([gone.s.shown.key, moved.s.shown.key]).toEqual(['emap_gray', 'photo'])
+    moved.s.update('emap_gray', TAICHUNG, 15)
+    expect(moved.s.shown).toEqual({ key: 'emap_gray', failed: false })
+  })
+  it('提示：和選的相同就沒有；連不上與臺灣以外是不同的說明', () => {
+    expect(basemapNote('photo', { key: 'photo', failed: false })).toBe('')
+    expect(basemapNote('osm', { key: 'osm', failed: false })).toBe('')
+    expect(basemapNote('photo', { key: 'osm', failed: true })).toContain('連不上')
+    expect(basemapNote('photo', { key: 'osm', failed: false })).toContain('臺灣以外')
   })
 })

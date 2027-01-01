@@ -27,7 +27,7 @@ import AppLogo from '@/shared/components/AppLogo.vue'
 import SiteLinks from '@/shared/components/SiteLinks.vue'
 import SearchBox from '@/shared/components/SearchBox.vue'
 import { loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
-import { basemapDef, BASEMAPS, probeBasemaps, type BasemapKey } from '@/shared/map/basemap'
+import { basemapDef, basemapNote, BASEMAPS, probeBasemaps, type BasemapKey, type ShownBasemap } from '@/shared/map/basemap'
 import { accountLabel, can, useAuth } from '@/shared/auth'
 import { fetchOutline, geometryOutline } from '@/shared/map/outline'
 import { outlineCache, overlapItems, withSharers, type OverlapItem, type OverlapRules } from '@/shared/map/overlap'
@@ -187,8 +187,8 @@ const loadError = ref('')
 const basemap = reactive<{
   crossOrigin: 'anonymous' | undefined; visible: boolean; key: BasemapKey; opacity: number; crossOrigins: Partial<Record<BasemapKey, 'anonymous' | undefined>>
 }>({ crossOrigin: undefined, visible: true, key: 'emap_gray', opacity: 0.6, crossOrigins: {} })
-/** 實際顯示的底圖：臺灣以外自動換成 OSM（MapView） */
-const shownBasemap = ref<BasemapKey>('emap_gray')
+/** 實際顯示的底圖：臺灣以外、底圖服務連不上時自動換成 OSM（MapView） */
+const shownBasemap = ref<ShownBasemap>({ key: 'emap_gray', failed: false })
 const visible = reactive(layerVisibility({}))
 const mapView = ref<InstanceType<typeof MapView>>()
 const zoom = ref(0)
@@ -4465,7 +4465,7 @@ watch(
            清單一律留捲軸的位置（scrollbar-gutter）。實測 17rem 時「範圍與區塊」會折成兩行、16.5rem 以下「主要圖層」標題那一行會折。原本 23rem 是因為表頭「勾選框＋顯示／選取／吸附」排在同一行（2026-11-22） -->
       <!-- 2026-11-23：aside 不捲，捲動在 LayerList 裡的圖層清單（上方功能按鈕固定） -->
       <aside v-if="leftOpen" v-show="!georef" class="flex w-[17.5rem] shrink-0 flex-col overflow-hidden border-e border-base-content/15 bg-base-100" :aria-label="t('browse.layers')">
-        <LayerList :perms="layerPerms" :basemap-auto="shownBasemap !== prefs.basemapKey" v-model="prefs" v-model:show-inactive="showInactive" :temps="tempRows"
+        <LayerList :perms="layerPerms" :basemap-note="basemapNote(prefs.basemapKey, shownBasemap)" v-model="prefs" v-model:show-inactive="showInactive" :temps="tempRows"
                    :extra-groups="extraGroups" :images="imageRows" :selected-temp="selectedTemp"
                    @close="leftOpen = false" @temp-update="updateTemp" @temp-remove="removeTemp" @temp-zoom="zoomToTemp"
                    @load-image="imageDialogOpen = true" @image-update="updateImage" @image-remove="removeImage" @image-zoom="zoomToImage"

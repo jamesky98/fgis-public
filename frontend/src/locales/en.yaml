@@ -186,6 +186,8 @@ basemap.title:
   text: "Basemap"
 basemap.autoOsm:
   text: "Outside Taiwan: OpenStreetMap is used automatically"
+basemap.failedOsm:
+  text: "Basemap service unavailable: OpenStreetMap is used for now"
 basemap.noThumb:
   text: "No preview"
 basemap.attr.emapGray:

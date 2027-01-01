@@ -15,9 +15,8 @@ import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import { createExtraLayers, createTileLayers, setSensitiveTiles, type LayerKey, type QueryLayer, type TileLayers } from '../map/layers'
 import type VectorTileLayer from 'ol/layer/VectorTile'
 import { DEFAULT_HOME, type MapStyleConfig } from '../map/mapStyle'
-import { basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, shownOpacity, type BasemapKey } from '../map/basemap'
+import { basemapDef, createBasemapSwitch, shownOpacity, type BasemapKey, type ShownBasemap } from '../map/basemap'
 import { formatViewHash, parseViewHash } from '../map/viewState'
-import type TileLayer from 'ol/layer/Tile'
 import { createOutlineStyle, outlineFeatures, type Outline } from '../map/outline'
 import { clampBbox, isDimmed, MATCH_DOT_STYLE, type MapMatch } from '../map/filterMap'
 import { applyAttribution, loadAttribution } from '../map/attribution'
@@ -85,16 +84,15 @@ const emit = defineEmits<{
   view: [hash: string]
   /** 點到篩選的小圓點（0092），而且那裡沒有點到同一筆的圖磚圖徵（還沒到出現級）：上層定位到那一筆 */
   matchPick: [id: number]
-  /** 實際用的底圖（0133）：畫面在臺灣以外時自動換成 OpenStreetMap，和使用者選的不同 */
-  basemapShown: [key: BasemapKey]
+  /** 實際用的底圖：畫面在臺灣以外（0133）、底圖服務連不上時自動換成 OpenStreetMap，和使用者選的不同 */
+  basemapShown: [shown: ShownBasemap]
 }>()
 
 const target = ref<HTMLDivElement>()
 let map: OlMap | undefined
 let layers: TileLayers | undefined
 let extraLayers: Record<string, VectorTileLayer> = {}
-let basemapLayer: TileLayer | undefined
-let shownBasemap: BasemapKey = 'emap_gray'
+let basemapSwitch: ReturnType<typeof createBasemapSwitch> | undefined
 let resizeObserver: ResizeObserver | undefined
 
 // 搜尋定位的標記與選到的圖徵外框（0066）：自己一個圖層、在最上面、不參與標註避讓（不會擠掉地標名稱，也不會被擠掉）。
@@ -131,13 +129,15 @@ onMounted(() => {
   const center = initial?.center ?? props.center ?? home.center
   const startZoom = Math.max(initial?.zoom ?? props.zoom ?? home.zoom, props.minInitialZoom ?? 0)
   if (props.basemap) {
-    shownBasemap = effectiveBasemap(props.basemap.key, center, startZoom)
-    basemapLayer = createBasemapLayer(basemapCors(shownBasemap), shownBasemap)
-    emit('basemapShown', shownBasemap)
+    basemapSwitch = createBasemapSwitch(basemapCors, (shown) => {
+      applyVisibility()
+      emit('basemapShown', shown)
+    }, props.basemap.key, center, startZoom)
+    emit('basemapShown', basemapSwitch.shown)
   }
   map = new OlMap({
     target: target.value!,
-    layers: [...(basemapLayer ? [basemapLayer] : []), ...Object.values(layers), ...Object.values(extraLayers), matchLayer, filterLayer, markerLayer],
+    layers: [...(basemapSwitch ? [basemapSwitch.layer] : []), ...Object.values(layers), ...Object.values(extraLayers), matchLayer, filterLayer, markerLayer],
     // 右下角：底圖與自家圖層的來源（自家圖層依資料算、只列顯示中的，0128）；左下角：比例尺（fGIS 標示與原始碼連結 2026-12-01 移到標題列，SiteLinks.vue）
     controls: defaultControls({ attribution: true, attributionOptions: { collapsible: false } }).extend([new ScaleLine()]),
     view: new View({
@@ -223,10 +223,10 @@ function applyVisibility() {
     layers[key].setOpacity(props.opacity?.[key] ?? 1)
   }
   for (const [code, l] of Object.entries(extraLayers)) l.setVisible(props.extraVisible?.[code] ?? false)
-  if (basemapLayer && props.basemap) {
-    basemapLayer.setVisible(props.basemap.visible)
+  if (basemapSwitch && props.basemap) {
+    basemapSwitch.layer.setVisible(props.basemap.visible)
     // 自動換成 OSM 時最多用 OSM 的預設（正射影像設 100% 不透明，換成 OSM 會蓋過圖徵）
-    basemapLayer.setOpacity(shownOpacity(basemapDef(props.basemap.key), basemapDef(shownBasemap), props.basemap.opacity))
+    basemapSwitch.layer.setOpacity(shownOpacity(basemapDef(props.basemap.key), basemapDef(basemapSwitch.shown.key), props.basemap.opacity))
   }
 }
 watch(() => ({ ...props.visible, ...Object.fromEntries(Object.entries(props.opacity ?? {}).map(([k, v]) => [`o_${k}`, v])),
@@ -237,23 +237,23 @@ watch(() => props.sensitive, (on) => {
   if (layers) setSensitiveTiles([...Object.values(layers), ...Object.values(extraLayers)], on)
 })
 // 換底圖：換圖磚來源（crossOrigin 照那一台主機的探測結果，探測在建立地圖前做完）
-// 換了選擇、或地圖停下來時看實際要用哪一種（臺灣以外自動用 OSM，effectiveBasemap）
+// 換了選擇、或地圖停下來時看實際要用哪一種（臺灣以外、連不上時用 OSM，createBasemapSwitch）
 function updateBasemap() {
-  if (!basemapLayer || !props.basemap || !map) return
+  if (!basemapSwitch || !props.basemap || !map) return
   const v = map.getView()
   const c = v.getCenter()
-  const k = effectiveBasemap(props.basemap.key, c && toLonLat(c), v.getZoom() ?? 0)
-  if (k !== shownBasemap) {
-    shownBasemap = k
-    basemapLayer.setSource(createBasemapSource(k, basemapCors(k)))
-    emit('basemapShown', k)
-  }
+  basemapSwitch.update(props.basemap.key, c && toLonLat(c), v.getZoom() ?? 0)
   applyVisibility()
 }
-watch(() => (props.basemap ? props.basemap.key : undefined), updateBasemap)
+watch(() => (props.basemap ? props.basemap.key : undefined), (key) => {
+  // 重新選到連不上的那一種：再試一次
+  if (key) basemapSwitch?.retry(key)
+  updateBasemap()
+})
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
+  basemapSwitch?.dispose()
   map?.setTarget(undefined)
   map = undefined
 })

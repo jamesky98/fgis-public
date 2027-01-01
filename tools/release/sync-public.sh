@@ -67,7 +67,8 @@ fi
 echo "==> 這次改了這些檔："
 git -C "$pub" diff --cached --stat | tail -40
 
-msg=${FGIS_PUBLIC_MSG:-"同步 $(TZ=Asia/Taipei date +%Y-%m-%d)"}
+# 用 CST-8 不用 Asia/Taipei：Windows 的 Git Bash 沒有時區資料，不認得的名稱會當成 UTC，臺灣早上 8 點前日期少一天
+msg=${FGIS_PUBLIC_MSG:-"同步 $(TZ=CST-8 date +%Y-%m-%d)"}
 git -C "$pub" -c user.name="$author_name" -c user.email="$author_mail" commit -q -m "$msg"
 echo "==> 已 commit（還沒推送）：$(git -C "$pub" log -1 --format='%h %s')"
 echo "    看過上面的檔案清單，沒問題再推：git -C \"$pub\" push"
