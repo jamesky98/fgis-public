@@ -69,13 +69,16 @@ describe('資料庫的列組成輸出的圖層與欄位', () => {
     expect(b.features[0].g).toEqual({ type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] })
     expect(r.layers.every((x) => x.located)).toBe(true)
   })
-  it('文字寬度（位元組；GDAL 的 character(n) 以位元組截）：UTF-8 中文算 3（GeoPackage、Shapefile UTF-8），Shapefile Big5 中文算 2；型別不合的值當成沒有值', () => {
+  it('文字寬度（位元組；GDAL 的 character(n) 照 UTF-8 的位元組截）：中文一律算 3，選 Big5 也是；型別不合的值當成沒有值', () => {
     const nameW = (fmt: 'gpkg' | 'shp', enc: 'utf8' | 'big5') => {
       const r = buildExportRequest(rows, { ...out, format: fmt, encoding: enc, layerNames: { 'landmark_point:point': '地標', 'building:area': '建物' } })
       if ('error' in r) throw new Error(r.error)
       return r.layers[1].fields[1].width
     }
-    expect([nameW('gpkg', 'utf8'), nameW('shp', 'utf8'), nameW('shp', 'big5')]).toEqual([12, 12, 8])
+    expect([nameW('gpkg', 'utf8'), nameW('shp', 'utf8'), nameW('shp', 'big5')]).toEqual([12, 12, 12])
+    const long = buildExportRequest([row({ name: '字'.repeat(100) })], { ...out, format: 'shp' })
+    if ('error' in long) throw new Error(long.error)
+    expect(long.layers[0].fields[1].width).toBe(254)   // DBF 的上限
     const r = buildExportRequest([row({ attrs: { 5: 'abc', 6: 3 } })], out)
     if ('error' in r) throw new Error(r.error)
     expect(r.layers[0].features[0].p.slice(BASE_FIELDS.length)).toEqual([null, '3'])

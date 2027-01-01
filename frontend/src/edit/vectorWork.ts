@@ -3,11 +3,12 @@
 // 每筆以「列號」認：讀入時平面坐標（plane）的順序；地圖上的圖徵帶著同一個列號（__row）。
 // V2（幾何編輯）：幾何也在這裡改（直接改 plane.features，對位、輸出、來源窗格都讀它）。新增的列接在原檔之後，
 // 刪除只標記（feature.deleted），列號不變；幾何與屬性同一條復原。
+import { byteLength, SHP_TEXT_WIDTH, type FieldType, type Value } from '@jamesky98/gdal-vector/names'
 import { t } from '@/shared/i18n'
 import type { ImportField } from '@/shared/edit/api'
 
-export type FieldType = 'text' | 'int' | 'real' | 'date' | 'bool'
-export type Value = string | number | boolean | null
+export { byteLength }
+export type { FieldType, Value }
 /**
  * 欄位：key 是內部代號（原檔的 o0、o1…；新增的 a1、a2…），改名、調順序都不變；name 是顯示與輸出的名稱。
  * width：文字是位元組數、數字是總位數；0＝原檔沒有記（輸出時依內容決定）。precision：小數位
@@ -20,7 +21,7 @@ export const MAX_FIELDS = 255
 /** 欄位名稱最長幾個字（GeoPackage、GeoJSON 沒有限制；Shapefile 另外在輸出時處理） */
 export const MAX_NAME = 64
 /** 文字欄最長的位元組（DBF 的上限） */
-export const MAX_TEXT_WIDTH = 254
+export const MAX_TEXT_WIDTH = SHP_TEXT_WIDTH
 /** 復原最多記幾步 */
 export const UNDO_MAX = 100
 
@@ -73,14 +74,6 @@ export function coerce(type: FieldType, v: unknown): Value {
     default:
       return typeof v === 'string' ? v : String(v)
   }
-}
-
-/** 字串的位元組數：UTF-8 照實算；Big5 是估計（ASCII 1、其他 2） */
-export function byteLength(s: string, enc: 'utf8' | 'big5' = 'utf8'): number {
-  if (enc === 'utf8') return new TextEncoder().encode(s).length
-  let n = 0
-  for (const ch of s) n += ch.charCodeAt(0) < 0x80 ? 1 : 2
-  return n
 }
 
 /** 表格裡顯示的文字（空值顯示成「—」由畫面決定，這裡回空字串） */

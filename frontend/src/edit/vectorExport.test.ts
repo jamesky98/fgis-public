@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { t } from '@/shared/i18n'
 import { cutBytes, exportLayerOf, exportRows, layerOutName, safeName, shpNameProblems, shpNames, textWidths } from './vectorExport'
 import { Work, type FieldDef } from './vectorWork'
 
@@ -29,7 +30,8 @@ describe('Shapefile 的欄位名稱（決策紀錄第 43 條）', () => {
       { key: 'c', name: 'C', bytes: 1, out: 'x' },
       { key: 'd', name: 'D', bytes: 1, out: 'X' },
     ], 'utf8')
-    expect(p).toHaveLength(3)
+    expect(p).toEqual([t('edit.vexport.nameEmpty', { name: 'A' }), t('edit.vexport.nameTooLong', { name: '這個名稱太長了', n: 21 }), t('edit.vexport.nameDuplicate', { name: 'X' })])
+    expect(new Set(p).size).toBe(3)
     expect(shpNameProblems(shpNames([f('a', '公告發布日期'), f('b', '公告發布時間')], 'utf8'), 'utf8')).toEqual([])
   })
 })

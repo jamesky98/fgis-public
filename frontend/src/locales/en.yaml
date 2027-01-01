@@ -4813,6 +4813,8 @@ srv.vector.layerNotValidLonLat:
   text: "Layer “{name}” does not have valid longitude/latitude coordinates and was not loaded: {hasCrs}"
 srv.vector.layerCouldNotConverted:
   text: "Layer “{name}” could not be converted: {message}"
+srv.vector.layerNameDash:
+  text: "The name of layer “{name}” starts with a minus sign, so it was not loaded: rename it and read the file again"
 srv.vector.unknownReason:
   text: "unknown reason"
 srv.vector.thereNoLayersShow:
@@ -5791,28 +5793,22 @@ srv.vector.exportNoLayers:
   text: "There are no layers to export"
 srv.vector.exportTooManyLayers:
   text: "Too many layers (at most {max})"
-srv.vector.exportLayerNoName:
-  text: "A layer has no name"
-srv.vector.exportLayerNoLocated:
-  text: "A layer does not say whether it has a location"
+srv.vector.exportBadLayer:
+  text: "The layer content is incomplete"
 srv.vector.exportTooManyFields:
   text: "At most {max} fields"
 srv.vector.exportFieldName:
   text: "Field names must have 1–64 characters"
+srv.vector.exportFieldChars:
+  text: "The name of field “{name}” cannot contain double quotes or backslashes: rename it before exporting"
 srv.vector.exportFieldType:
   text: "The type of field “{name}” is not valid"
 srv.vector.exportFieldWidth:
   text: "The width or decimals of field “{name}” are not valid"
 srv.vector.exportFieldDuplicate:
   text: "Field “{name}” appears twice"
-srv.vector.exportNoFeatures:
-  text: "A layer has no features"
-srv.vector.exportBadGeometry:
-  text: "A feature geometry is not valid"
-srv.vector.exportValueCount:
-  text: "A feature has a different number of values than fields"
-srv.vector.exportBadValue:
-  text: "A feature value is not valid"
+srv.vector.exportBadFeature:
+  text: "A feature geometry or value is not valid"
 srv.vector.exportMixedGeometry:
   text: "Layer “{name}” mixes geometry types: a Shapefile can hold only one"
 srv.vector.exportTooManyFeatures:

@@ -7166,6 +7166,9 @@ srv.vector.layerNotValidLonLat:
 srv.vector.layerCouldNotConverted:
   en: "Layer “{name}” could not be converted: {message}"
   text: "圖層「{name}」轉不出來：{message}"
+srv.vector.layerNameDash:
+  en: "The name of layer “{name}” starts with a minus sign, so it was not loaded: rename it and read the file again"
+  text: "圖層「{name}」的名稱以減號開頭，沒有載入：請改名再讀"
 srv.vector.unknownReason:
   en: "unknown reason"
   text: "原因不明"
@@ -8632,18 +8635,18 @@ srv.vector.exportNoLayers:
 srv.vector.exportTooManyLayers:
   en: "Too many layers (at most {max})"
   text: "圖層太多（最多 {max} 個）"
-srv.vector.exportLayerNoName:
-  en: "A layer has no name"
-  text: "圖層缺少名稱"
-srv.vector.exportLayerNoLocated:
-  en: "A layer does not say whether it has a location"
-  text: "圖層缺少有沒有位置"
+srv.vector.exportBadLayer:
+  en: "The layer content is incomplete"
+  text: "圖層的內容不完整"
 srv.vector.exportTooManyFields:
   en: "At most {max} fields"
   text: "欄位最多 {max} 個"
 srv.vector.exportFieldName:
   en: "Field names must have 1–64 characters"
   text: "欄位名稱要有 1～64 個字"
+srv.vector.exportFieldChars:
+  en: "The name of field “{name}” cannot contain double quotes or backslashes: rename it before exporting"
+  text: "欄位「{name}」的名稱不能有雙引號、反斜線：請先改名再輸出"
 srv.vector.exportFieldType:
   en: "The type of field “{name}” is not valid"
   text: "欄位「{name}」的型別不對"
@@ -8653,18 +8656,9 @@ srv.vector.exportFieldWidth:
 srv.vector.exportFieldDuplicate:
   en: "Field “{name}” appears twice"
   text: "欄位「{name}」重複"
-srv.vector.exportNoFeatures:
-  en: "A layer has no features"
-  text: "圖層缺少圖徵"
-srv.vector.exportBadGeometry:
-  en: "A feature geometry is not valid"
-  text: "圖徵的幾何不對"
-srv.vector.exportValueCount:
-  en: "A feature has a different number of values than fields"
-  text: "圖徵的值與欄位數不同"
-srv.vector.exportBadValue:
-  en: "A feature value is not valid"
-  text: "圖徵的值不對"
+srv.vector.exportBadFeature:
+  en: "A feature geometry or value is not valid"
+  text: "圖徵的幾何或值不對"
 srv.vector.exportMixedGeometry:
   en: "Layer “{name}” mixes geometry types: a Shapefile can hold only one"
   text: "圖層「{name}」的幾何種類混在一起：Shapefile 一個檔只能一種"

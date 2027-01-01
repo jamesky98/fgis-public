@@ -3,6 +3,7 @@
 // 這裡只檢查輸入、把資料庫的列組成輸出的圖層與欄位，再交給向量檔輸出同一支轉檔（vectorExport.ts 的 parseExportRequest、exportVector）。
 // 一筆圖徵有好幾個形狀時照地圖圖層分開：每個「圖層:點線面」一層，同一個編號出現在好幾層。
 import type pg from 'pg'
+import { textWidths } from '@jamesky98/gdal-vector/names'
 import { isFileSrid, okLat, okLon } from '../crs.js'
 import { parseFilterQuery, type FilterQuery } from '../filter/filter.js'
 import { MAX_EXPORT_FEATURES, parseExportRequest, type ExportRequest, type FieldType } from './vectorExport.js'
@@ -123,18 +124,11 @@ export function parseFeatureExport(b: Record<string, unknown>): FeatureExportBod
 }
 
 /**
- * 文字的寬度（位元組）：轉檔的 OGR SQL 用 CAST(… AS character(寬)) 定欄位，GDAL 以位元組截斷——中文一個字 UTF-8 是 3 個位元組，
- * 用字數算會把「使用中」截成「使」（2026-11-25 部署後實測）。Shapefile 選 Big5 時照 Big5 算（中文 2 個），最多 254；其他格式照 UTF-8
+ * 文字的寬度：內容最長的位元組數，最少 1。規則在套件（textWidths）：選 Big5 也照 UTF-8 算，GDAL 轉檔時照 UTF-8 的位元組截斷，
+ * 照 Big5 算會把「使用中」截成「使用」而且沒有警告（2027-01-01 本機實測）
  */
-function widthOf(values: (string | null)[], format: ExportRequest['format'], encoding: ExportRequest['encoding']): number {
-  let w = 1
-  for (const v of values) {
-    if (v === null) continue
-    const n = format === 'shp' && encoding === 'big5' ? [...v].reduce((a, ch) => a + (ch.charCodeAt(0) < 0x80 ? 1 : 2), 0) : Buffer.byteLength(v, 'utf8')
-    if (n > w) w = n
-  }
-  return format === 'shp' ? Math.min(w, 254) : Math.min(w, 65535)
-}
+const widthOf = (values: (string | null)[], format: ExportRequest['format']): number =>
+  textWidths([{ key: 'v', name: 'v', type: 'text', width: 0 }], values.map((v) => ({ v })), format).widths.v
 
 /** 一個分類屬性的值換成輸出的型別（型別不合的當成沒有值，不讓整個檔失敗） */
 function attrValue(t: FieldType, v: unknown): string | number | boolean | null {
@@ -168,13 +162,13 @@ export function buildExportRequest(rows: ExportRow[], out: NonNullable<FeatureEx
     const fields = [
       ...BASE_FIELDS.map((f, i) => ({
         name: out.fieldNames[f.key] ?? f.key, type: f.type, precision: 0,
-        width: f.type === 'text' ? widthOf(base.map((v) => v[i] as string | null), out.format, out.encoding) : f.type === 'int' ? 10 : 0,
+        width: f.type === 'text' ? widthOf(base.map((v) => v[i] as string | null), out.format) : f.type === 'int' ? 10 : 0,
       })),
       ...used.map((a, j) => {
         const t = ATTR_TYPE[a.dataType]
         return {
           name: out.fieldNames[`a${a.id}`] ?? attrById.get(String(a.id))?.name ?? `a${a.id}`, type: t, precision: 0,
-          width: t === 'text' ? widthOf(attrVals.map((v) => v[j] as string | null), out.format, out.encoding) : 0,
+          width: t === 'text' ? widthOf(attrVals.map((v) => v[j] as string | null), out.format) : 0,
         }
       }),
     ]
