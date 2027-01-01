@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isFileSrid, isPlaneSrid, isUtm } from '../crs.js'
+import { onlyReader } from './vectorImport.js'
 import { zipFiles } from './zip.js'
 
 export type ExportFormat = 'shp' | 'geojson' | 'gpkg'
@@ -208,6 +209,8 @@ export async function exportVector(req: ExportRequest, run: Runner = defaultRunn
       if (l.located) args.push('-s_srs', `EPSG:${from}`, '-t_srs', `EPSG:${req.srs}`)
       // 本地坐標：GDAL 把沒有 crs 的 GeoJSON 當經緯度，照預設會寫出錯的 .prj（WGS84）。-a_srs None 三種格式都不帶坐標系統（NAS 實測）
       else args.push('-a_srs', 'None')
+      // 中繼檔只准當成 GeoJSON 讀（見 onlyReader）
+      args.push(...onlyReader('GeoJSON'))
       try {
         const r = await run('ogr2ogr', args)
         warnings.push(...warningsOf(r.stderr).map((w) => friendlyWarning(l.name, w)))

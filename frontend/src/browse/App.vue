@@ -18,7 +18,7 @@ import SearchBox from '@/shared/components/SearchBox.vue'
 import { DEFAULT_HOME, loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
 import { LAYER_GROUPS, LAYER_TITLES, defaultGroupOn, extraLayerDefs, layerVisibility, pickRank, type LayerGroupKey, type QueryLayer } from '@/shared/map/layers'
 import { accountLabel, can, canQuery, safeNext, splitHashToken, useAuth, type HashTokenKey } from '@/shared/auth'
-import { BASEMAPS, BROWSE_BASEMAP_STORE, basemapDef, probeCrossOrigin, readBasemapKey, type BasemapKey } from '@/shared/map/basemap'
+import { BASEMAPS, BROWSE_BASEMAP_STORE, basemapDef, probeBasemaps, readBasemapKey, type BasemapKey } from '@/shared/map/basemap'
 import { parseViewHash } from '@/shared/map/viewState'
 import BasemapGallery from './BasemapGallery.vue'
 import { displayRows, loadPlaceNames, queryFeature, type QueryResult } from '@/shared/map/featureQuery'
@@ -157,10 +157,9 @@ function afterAuthChange() {
 
 onMounted(async () => {
   try {
-    const probes = Promise.all(BASEMAPS.map((b) => probeCrossOrigin(b.probeUrl)))
-    const [style, corsList] = await Promise.all([loadMapStyle(), probes, auth.refresh(), auth.signupOpen().then((v) => (canApply.value = v))])
-    basemap.crossOrigins = Object.fromEntries(BASEMAPS.map((b, i) => [b.key, corsList[i]]))
-    basemap.crossOrigin = corsList[0]
+    const [style, cors] = await Promise.all([loadMapStyle(), probeBasemaps(BASEMAPS), auth.refresh(), auth.signupOpen().then((v) => (canApply.value = v))])
+    basemap.crossOrigins = cors
+    basemap.crossOrigin = cors.emap_gray
     for (const d of extraLayerDefs(style.layers)) extraOn[d.code] = d.defaultOn
     mapStyle.value = style
   } catch (e) {

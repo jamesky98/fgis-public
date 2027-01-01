@@ -27,7 +27,7 @@ import AppLogo from '@/shared/components/AppLogo.vue'
 import SiteLinks from '@/shared/components/SiteLinks.vue'
 import SearchBox from '@/shared/components/SearchBox.vue'
 import { loadMapStyle, type MapStyleConfig } from '@/shared/map/mapStyle'
-import { basemapDef, BASEMAPS, probeCrossOrigin, type BasemapKey } from '@/shared/map/basemap'
+import { basemapDef, BASEMAPS, probeBasemaps, type BasemapKey } from '@/shared/map/basemap'
 import { accountLabel, can, useAuth } from '@/shared/auth'
 import { fetchOutline, geometryOutline } from '@/shared/map/outline'
 import { outlineCache, overlapItems, withSharers, type OverlapItem, type OverlapRules } from '@/shared/map/overlap'
@@ -264,10 +264,9 @@ function tolAt(key: SettingKey, y: number): number {
 onMounted(async () => {
   try {
     // 國土測繪中心與 OSM 是不同主機，各探測一次（同一台主機的底圖共用結果）
-    const probes = Promise.all(BASEMAPS.map((b) => probeCrossOrigin(b.probeUrl)))
-    const [style, corsList, opts] = await Promise.all([loadMapStyle(), probes, api.options(), auth.refresh()])
-    basemap.crossOrigins = Object.fromEntries(BASEMAPS.map((b, i) => [b.key, corsList[i]]))
-    basemap.crossOrigin = corsList[0]
+    const [style, cors, opts] = await Promise.all([loadMapStyle(), probeBasemaps(BASEMAPS), api.options(), auth.refresh()])
+    basemap.crossOrigins = cors
+    basemap.crossOrigin = cors.emap_gray
     options.value = opts
     sys.value = checkSettings(opts.settings)
     mapStyle.value = style

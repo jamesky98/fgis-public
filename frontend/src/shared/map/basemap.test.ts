@@ -1,58 +1,41 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import XYZ from 'ol/source/XYZ'
-import { BASEMAP_OPACITY, BASEMAP_URL, BASEMAPS, basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
+import { BASEMAPS, basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, probeBasemaps, probeCrossOrigin, basemapThumbUrl, readBasemapKey, tileOf } from './basemap'
 
-type Fake = { crossOrigin: string | null; onload: (() => void) | null; onerror: (() => void) | null; src: string }
-const fake = (): Fake => ({ crossOrigin: null, onload: null, onerror: null, src: '' })
+// 探測的規則（逾時、失敗、先設 crossOrigin）在套件 @jamesky98/basemaps 測；這裡只測本站接得對
+class FakeImage {
+  static urls: string[] = []
+  crossOrigin: string | null = null
+  onload: (() => void) | null = null
+  onerror: (() => void) | null = null
+  set src(url: string) {
+    FakeImage.urls.push(url)
+    queueMicrotask(() => (url.includes('nlsc') ? this.onload : this.onerror)?.())
+  }
+}
+afterEach(() => vi.unstubAllGlobals())
 
-afterEach(() => vi.useRealTimers())
-
-describe('probeCrossOrigin', () => {
-  it('探測圖載入成功 → 帶 CORS（anonymous），而且探測時有設 crossOrigin', async () => {
-    const img = fake()
-    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
-    expect(img.crossOrigin).toBe('anonymous')
-    expect(img.src).toBe('https://example.test/t.jpg')
-    img.onload!()
-    await expect(p).resolves.toBe('anonymous')
-  })
-
-  it('探測圖載入失敗（對方拿掉 CORS 標頭）→ 退回一般載入', async () => {
-    const img = fake()
-    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
-    img.onerror!()
-    await expect(p).resolves.toBeUndefined()
-  })
-
-  it('逾時 → 退回一般載入，不會一直等', async () => {
-    vi.useFakeTimers()
-    const img = fake()
-    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
-    vi.advanceTimersByTime(1000)
-    await expect(p).resolves.toBeUndefined()
-  })
-
-  it('逾時之後才成功，不會改變結果', async () => {
-    vi.useFakeTimers()
-    const img = fake()
-    const p = probeCrossOrigin('https://example.test/t.jpg', 1000, () => img)
-    const onload = img.onload!
-    vi.advanceTimersByTime(1000)
-    onload()
-    await expect(p).resolves.toBeUndefined()
+describe('探測圖磚主機', () => {
+  it('同一台主機只探測一次，四種底圖都有結果；單獨探測時預設灰階', async () => {
+    vi.stubGlobal('Image', FakeImage)
+    FakeImage.urls = []
+    expect(await probeBasemaps(BASEMAPS)).toEqual({ emap_gray: 'anonymous', emap: 'anonymous', photo: 'anonymous', osm: undefined })
+    expect(FakeImage.urls).toEqual([basemapDef('emap_gray').probeUrl, basemapDef('osm').probeUrl])
+    expect(await probeCrossOrigin()).toBe('anonymous')
+    expect(FakeImage.urls[2]).toBe(basemapDef('emap_gray').probeUrl)
+    expect(await probeCrossOrigin(basemapDef('osm').probeUrl)).toBeUndefined()
   })
 })
 
 describe('createBasemapLayer', () => {
   it('灰階 EMAP01、不透明度 0.6、依探測結果設 crossOrigin', () => {
     const withCors = createBasemapLayer('anonymous')
-    expect(withCors.getOpacity()).toBe(BASEMAP_OPACITY)
-    expect(BASEMAP_OPACITY).toBe(0.6)
+    expect(withCors.getOpacity()).toBe(0.6)
     const src = withCors.getSource() as XYZ
-    expect(src.getUrls()).toEqual([BASEMAP_URL])
-    expect(BASEMAP_URL).toContain('/EMAP01/')
+    const url = src.getUrls()![0]
+    expect(url).toContain('/EMAP01/')
     // WMTS 的順序是 z／y（列）／x（行），寫反了圖磚會錯位
-    expect(BASEMAP_URL).toMatch(/\{z\}\/\{y\}\/\{x\}$/)
+    expect(url).toMatch(/\{z\}\/\{y\}\/\{x\}$/)
     expect((src as unknown as { crossOrigin: unknown }).crossOrigin).toBe('anonymous')
     const noCors = createBasemapLayer(undefined).getSource() as XYZ
     expect((noCors as unknown as { crossOrigin: unknown }).crossOrigin).toBeNull()
@@ -95,6 +78,15 @@ describe('可切換的底圖（使用者 2026-10-20）', () => {
     expect(readBasemapKey(() => null)).toBe('emap_gray')
     expect(readBasemapKey(() => 'google')).toBe('emap_gray')
     expect(readBasemapKey(() => { throw new Error('SecurityError') })).toBe('emap_gray')
+  })
+  it('名稱與來源標示各自對應（寫錯會標成別家的底圖），圖磚來源帶著標示與最大級', () => {
+    expect(BASEMAPS.map((b) => [b.title, b.attribution])).toEqual([
+      ['電子地圖（灰階）', '底圖：內政部國土測繪中心 臺灣通用電子地圖（灰階）'], ['電子地圖（彩色）', '底圖：內政部國土測繪中心 臺灣通用電子地圖'],
+      ['正射影像', '底圖：內政部國土測繪中心 正射影像'], ['OpenStreetMap', '底圖：© OpenStreetMap 貢獻者'],
+    ])
+    const s = createBasemapSource('osm', 'anonymous')
+    expect(s.getAttributions()?.(undefined as never)).toEqual(['底圖：© OpenStreetMap 貢獻者'])
+    expect(s.getTileGrid()?.getMaxZoom()).toBe(19)
   })
   it('建立時用指定的底圖與它的預設不透明度；不認得的 key 退回灰階', () => {
     const l = createBasemapLayer('anonymous', 'photo')

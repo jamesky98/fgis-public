@@ -32,6 +32,32 @@ function fakeGdal(layers: { name: string; featureCount?: number; crs?: boolean; 
 const step1 = (calls: { cmd: string; args: string[] }[]) => calls.filter((c) => c.cmd === 'ogr2ogr' && c.args[2] !== '/vsistdout/')
 
 describe('讀入向量檔（決策紀錄第 17 條 2026-10-20 補充）', () => {
+  it('每次叫 GDAL 開檔都限定讀取器（-if）', async () => {
+    const only = (args: string[]) => args.flatMap((a, i) => (a === '-if' ? [args[i + 1]] : []))
+    const want: Record<string, string> = { 'a.json': 'GeoJSON', 'a.GeoJSON': 'GeoJSON', 'a.kml': 'KML', 'a.kmz': 'KML', 'a.dxf': 'DXF', 'a.dgn': 'DGN', 'a.zip': 'ESRI Shapefile' }
+    for (const [name, driver] of Object.entries(want)) {
+      for (const srs of [4326, 'local'] as const) {
+        const g = fakeGdal([{ name: 'x' }])
+        await importVector(Buffer.from('x'), name, srs, 'auto', g.run)
+        expect(g.calls.length).toBe(srs === 'local' ? 2 : 5)
+        // 讀原檔的照副檔名；讀自己寫的中繼檔（layerN.geojson）只准 GeoJSON
+        for (const c of g.calls) expect([name, srs, only(c.args)]).toEqual([name, srs, [/layer\d+\.geojson$/.test(c.args[3] ?? '') ? 'GeoJSON' : driver]])
+      }
+    }
+  })
+
+  it('CAD 讀不到顏色、改用原本方式重讀的那一次也限定讀取器', async () => {
+    const g = fakeGdal([{ name: 'x' }])
+    const calls: string[][] = []
+    await importVector(Buffer.from('x'), 'a.dxf', 'local', 'auto', async (cmd, args) => {
+      calls.push(args)
+      if (args.includes('-sql')) throw Object.assign(new Error('x'), { stderr: 'ERROR 1: y' })
+      return g.run(cmd, args)
+    })
+    expect(calls).toHaveLength(3)
+    for (const a of calls) expect(a[a.indexOf('-if') + 1]).toBe('DXF')
+  })
+
   it('副檔名決定格式；不支援的擋', async () => {
     expect(['a.DGN', 'b.dxf', 'c.geojson', 'd.json', 'e.kml', 'f.KMZ', 'g.zip'].map(fileKindOf)).toEqual(['cad', 'cad', 'geojson', 'geojson', 'kml', 'kmz', 'zip'])
     expect(fileKindOf('h.shp')).toBeNull()

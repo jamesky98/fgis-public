@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { fromLonLat } from 'ol/proj'
+import { planeRange } from '@jamesky98/taiwan-crs'
+import { fromLonLat, transform } from 'ol/proj'
 import { geodesicDistance, mapDistance } from './geodesic'
 import {
-  activeSrid, activeSridAtMap, convertPlane, formatLonLat, isLocalSrid, isPlaneSrid, localCoord, localPref, localSridAt, localToMap, mapToLocal, parseLatLon, parseLocal, planeSridFor, planeSridOf, sridName, utmChoices,
+  activeSrid, activeSridAtMap, convertPlane, ensureUtmProjection, formatLonLat, isLocalSrid, isPlaneSrid, localCoord, localPref, localSridAt, localToMap, mapToLocal, parseLatLon, parseLocal, planeSridFor, planeSridOf, sridName, utmChoices,
 } from './localCoord'
 import { isMiddleButton } from './middlePan'
 
@@ -106,6 +107,13 @@ describe('換算和 PROJ（資料庫、GDAL）一致', () => {
     const m = localToMap([x, y], srid)
     expect(Math.hypot(m[0] - c[0], m[1] - c[1])).toBeLessThan(1e-5)
   })
+  it('向 OpenLayers 登記的（影像重投影用）是同一套：3826 載入就有；UTM 是 proj4 的，不是內建的', () => {
+    ensureUtmProjection(32650) // 這一點在 50 帶的邊緣，內建的會差超過 0.01 mm
+    for (const [srid, x, y] of REF.filter(([n]) => n === 3826 || n === 32650)) {
+      const p = transform(c, 'EPSG:3857', `EPSG:${srid}`)
+      expect(Math.hypot(p[0] - x, p[1] - y), String(srid)).toBeLessThan(1e-5)
+    }
+  })
   it('TWD97 TM2 原樣傳回，不多出尾數', () => {
     expect(convertPlane([217900.123, 2670750.456], 3826, 3826)).toEqual([217900.123, 2670750.456])
     expect(convertPlane([217900.123, 2670750.456], 3826, 3826)).toEqual([217900.123, 2670750.456])
@@ -147,6 +155,26 @@ describe('平面坐標系統的選擇與往返（決策紀錄第 1 條 F2）', (
 })
 
 describe('輸入坐標', () => {
+  it('畫面顯示的坐標貼回來都收：金門、馬祖、澎湖在 TM2 的 X 可以是負的', () => {
+    for (const srid of [3826, 3828]) {
+      for (const [lon, lat] of [[118.32, 24.44], [119.95, 26.16], [119.57, 23.57], [118, 21.5], [122.5, 26.5]]) {
+        const [x, y] = localCoord(lon, lat, srid).text.split(', ')
+        expect(parseLocal(x, y, srid), `${srid} ${lon} ${lat}`).toEqual([Number(x), Number(y)])
+      }
+    }
+    expect(localCoord(118.32, 24.44).text).toBe('-21798.040, 2706384.565')
+  })
+  it('超出範圍的訊息裡，數字和套件實際的範圍一致', () => {
+    const n = (v: number) => v.toLocaleString('en-US')
+    for (const srid of [3826, 3828, 32651]) {
+      const r = planeRange(srid)!
+      const e = parseLocal('21790', '267075', srid)
+      expect(e).toEqual({ error: expect.stringContaining(`X ${n(r.minX)}～${n(r.maxX)}、Y ${n(r.minY)}～${n(r.maxY)}`) })
+    }
+  })
+  it('3825 套件認得，但本站不收（同 core.local_crs_ok、core.plane_crs_ok）', () => {
+    expect([isLocalSrid(3825), isPlaneSrid(3825)]).toEqual([false, false])
+  })
   it('正常輸入，可帶千分位逗號與空白；UTM 用自己的範圍', () => {
     expect(parseLocal('217,900.12', ' 2670750.34 ', 3826)).toEqual([217900.12, 2670750.34])
     expect(parseLocal('875681.57', '2672851.2', 32650)).toEqual([875681.57, 2672851.2])

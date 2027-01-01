@@ -47,6 +47,13 @@ export const MAX_FEATURES = 50_000
 type FileKind = 'cad' | 'geojson' | 'kml' | 'kmz' | 'zip'
 const EXT: Record<string, FileKind> = { dgn: 'cad', dxf: 'cad', geojson: 'geojson', json: 'geojson', kml: 'kml', kmz: 'kmz', zip: 'zip' }
 
+/**
+ * 安全：每次叫 GDAL 開檔都要帶，只准用指定的讀取器（-if），不要拿掉。原檔照副檔名，自己寫出來的中繼檔一律 GeoJSON
+ * （原因見踩過的坑第四節）
+ */
+export const onlyReader = (driver: string): string[] => ['-if', driver]
+const READER: Record<string, string> = { dgn: 'DGN', dxf: 'DXF', geojson: 'GeoJSON', json: 'GeoJSON', kml: 'KML', kmz: 'KML', zip: 'ESRI Shapefile' }
+
 export class ImportError extends Error {
   constructor(message: string, readonly status: number) {
     super(message)
@@ -196,10 +203,12 @@ export async function importVector(data: Buffer, fileName: string, srs: ImportSr
     await writeFile(input, data)
     const src = kind === 'kmz' || kind === 'zip' ? `/vsizip/${input}` : input
     const cfg = configArgs(encoding, ext === 'dxf' && dxfIsUtf8(data))
+    const only = onlyReader(READER[ext])
+    const onlyMid = onlyReader('GeoJSON')   // 中繼檔
 
     let info: { layers?: { name: string; featureCount?: number; geometryFields?: { coordinateSystem?: unknown }[]; fields?: unknown[] }[] }
     try {
-      const r = await run('ogrinfo', ['-ro', '-so', '-json', ...cfg, src])
+      const r = await run('ogrinfo', ['-ro', '-so', '-json', ...only, ...cfg, src])
       info = JSON.parse(r.stdout)
     } catch (e) {
       const msg = firstLine(String((e as { stderr?: string }).stderr ?? ''))
@@ -235,7 +244,7 @@ export async function importVector(data: Buffer, fileName: string, srs: ImportSr
       try {
         if (!hasCrs && srs === 'local') {
           // 本地坐標：照原值輸出（不轉換、不檢查範圍）；沒有幾何的不載入
-          const r = await withStyle((p) => ['-f', 'GeoJSON', '/vsistdout/', src, ...p, '-dim', 'XY', '-skipfailures', ...cfg])
+          const r = await withStyle((p) => ['-f', 'GeoJSON', '/vsistdout/', src, ...p, '-dim', 'XY', '-skipfailures', ...cfg, ...only])
           const features = cadColors(((JSON.parse(r.stdout) as { features?: { geometry?: unknown }[] }).features ?? []).filter((f) => f.geometry))
           if (!features.length) continue
           total += features.length
@@ -251,7 +260,7 @@ export async function importVector(data: Buffer, fileName: string, srs: ImportSr
           if (!hasCrs || !/TWD[_ ]?(97|67|1997|1967)/i.test(file)) {
             try {
               const r = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', src, l.name, '-t_srs', 'EPSG:4326', ...(hasCrs ? [] : ['-s_srs', `EPSG:${srs}`]),
-                '-dim', 'XY', '-skipfailures', '-select', '', '-lco', 'COORDINATE_PRECISION=5', ...cfg])
+                '-dim', 'XY', '-skipfailures', '-select', '', '-lco', 'COORDINATE_PRECISION=5', ...cfg, ...only])
               const box = lonLatBox((JSON.parse(r.stdout) as { features?: unknown[] }).features ?? [])
               if (box) planeSrid = planeSridFor(box)
             } catch { /* 照 3826 */ }
@@ -259,10 +268,10 @@ export async function importVector(data: Buffer, fileName: string, srs: ImportSr
         }
         const tm2 = join(dir, `layer${i}.geojson`)
         await withStyle((p) => ['-f', 'GeoJSON', tm2, src, ...p, '-t_srs', `EPSG:${planeSrid}`, ...(hasCrs ? [] : ['-s_srs', `EPSG:${srs}`]),
-          '-dim', 'XY', '-skipfailures', ...cfg], tm2)
+          '-dim', 'XY', '-skipfailures', ...cfg, ...only], tm2)
         // 平面坐標（對位的來源點）與經緯度（地圖）都從同一個檔讀出，圖徵的順序相同
-        const p = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, ...cfg])
-        const r = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, '-s_srs', `EPSG:${planeSrid}`, '-t_srs', 'EPSG:4326', '-lco', 'COORDINATE_PRECISION=9', ...cfg])
+        const p = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, ...cfg, ...onlyMid])
+        const r = await run('ogr2ogr', ['-f', 'GeoJSON', '/vsistdout/', tm2, '-s_srs', `EPSG:${planeSrid}`, '-t_srs', 'EPSG:4326', '-lco', 'COORDINATE_PRECISION=9', ...cfg, ...onlyMid])
         const planeRaw = (JSON.parse(p.stdout) as { features?: { geometry?: unknown }[] }).features ?? []
         // 坐標轉換失敗的，GDAL 留下幾何是 null 的圖徵（不是丟掉）：不載入、說明（2026-10-25 NAS 實測：TM2 的數字選成經緯度）
         const raw = (JSON.parse(r.stdout) as { features?: { geometry?: unknown }[] }).features ?? []

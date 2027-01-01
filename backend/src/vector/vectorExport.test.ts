@@ -100,6 +100,14 @@ describe('GDAL 的指令', () => {
   it('GDAL 的警告：去掉前綴、重複的只留一次', () => {
     expect(warningsOf('Warning 1: Value x truncated\nERROR 1: y\nWarning 1: Value x truncated\nWarning 6: z')).toEqual(['Value x truncated', 'z'])
   })
+  it('中繼檔只准當成 GeoJSON 讀（-if）', async () => {
+    for (const format of ['shp', 'geojson', 'gpkg'] as const) {
+      const calls: string[][] = []
+      await exportVector(req({ format, layers: [layer(), layer({ name: 'b' })] }), async (_c, a) => { calls.push(a); throw new Error('x') }).catch(() => {})
+      expect(calls.length).toBeGreaterThan(0)
+      for (const a of calls) expect(a.flatMap((x, i) => (x === '-if' ? [a[i + 1]] : []))).toEqual(['GeoJSON'])
+    }
+  })
   it('Shapefile：編碼、由 TM2 轉選的坐標系統、名稱、SQL；整組檔打包成 zip（中文檔名標 UTF-8）；警告帶圖層名稱', async () => {
     const g = fakeGdal('Warning 1: Value 第三種 of field 名稱 truncated')
     const r = await exportVector(req({ srs: 3828, encoding: 'big5' }), g.run)

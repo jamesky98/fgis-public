@@ -78,11 +78,11 @@ allow=()
 [ -n "$me_name" ] && allow+=("github.com/$me_name/fgis-public")
 # 示範網址（使用者 2026-12-02 決定公開）：同樣只在這三個檔放行，程式與其他文件裡出現照樣列出
 allow+=("https://map.fgis.win/")
-# 自己做的 Google 登入套件（使用者 2026-12-31 決定公開）：套件名稱帶帳號名稱，每個檔都放行，但只放行這兩個套件的完整名稱與壓縮檔名；
+# 自己做的套件（使用者決定公開：Google 登入兩個 2026-12-31；taiwan-crs、basemaps 2027-01-01）：套件名稱帶帳號名稱，每個檔都放行，但只放行清單裡套件的完整名稱與壓縮檔名；
 # 帳號名稱單獨出現（含同一行的其他位置）照樣列出。壓縮檔（vendor/*.tgz）掃描看不進去，換版本時要自己解開看過
 pkgs=()
 if [ -n "$me_name" ]; then
-  for p in google-login-server google-login-vue; do pkgs+=("@$me_name/$p" "$me_name-$p-"); done
+  for p in google-login-server google-login-vue taiwan-crs basemaps; do pkgs+=("@$me_name/$p" "$me_name-$p-"); done
 fi
 strip_allowed() {   # 讀「檔案:行號:內容」，公開檔裡拿掉放行字串後還符合樣式的才留下
   local re=$1 line file rest a had
@@ -99,7 +99,9 @@ strip_allowed() {   # 讀「檔案:行號:內容」，公開檔裡拿掉放行�
         printf '%s\n' "$rest" | grep -qE -- "$re" || continue ;;
       deploy/web/html/third-party-licenses.txt)
         # 第三方套件的授權條文（建置時產生），裡面是原作者的 email，條文要原樣保留；只對 email 這條樣式放行
-        [ "$re" = "$gmail_re" ] && continue ;;
+        [ "$re" = "$gmail_re" ] && continue
+        # 自己做的 MIT 套件（taiwan-crs、basemaps）的著作權聲明，MIT 規定要保留；整行剛好是這一句才放行（rest 前面還有行號）
+        [ -n "$me_name" ] && [[ "${rest%$'\r'}" =~ ^[0-9]+:Copyright\ \(c\)\ [0-9]{4}\ (.*)$ ]] && [ "${BASH_REMATCH[1]}" = "$me_name" ] && continue ;;
     esac
     printf '%s\n' "$line"
   done

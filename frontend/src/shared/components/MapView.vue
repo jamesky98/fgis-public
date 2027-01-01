@@ -15,7 +15,7 @@ import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import { createExtraLayers, createTileLayers, setSensitiveTiles, type LayerKey, type QueryLayer, type TileLayers } from '../map/layers'
 import type VectorTileLayer from 'ol/layer/VectorTile'
 import { DEFAULT_HOME, type MapStyleConfig } from '../map/mapStyle'
-import { basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, type BasemapKey } from '../map/basemap'
+import { basemapDef, createBasemapLayer, createBasemapSource, effectiveBasemap, shownOpacity, type BasemapKey } from '../map/basemap'
 import { formatViewHash, parseViewHash } from '../map/viewState'
 import type TileLayer from 'ol/layer/Tile'
 import { createOutlineStyle, outlineFeatures, type Outline } from '../map/outline'
@@ -226,8 +226,7 @@ function applyVisibility() {
   if (basemapLayer && props.basemap) {
     basemapLayer.setVisible(props.basemap.visible)
     // 自動換成 OSM 時最多用 OSM 的預設（正射影像設 100% 不透明，換成 OSM 會蓋過圖徵）
-    const o = props.basemap.opacity ?? basemapDef(props.basemap.key).opacity
-    basemapLayer.setOpacity(shownBasemap === (props.basemap.key ?? 'emap_gray') ? o : Math.min(o, basemapDef(shownBasemap).opacity))
+    basemapLayer.setOpacity(shownOpacity(basemapDef(props.basemap.key), basemapDef(shownBasemap), props.basemap.opacity))
   }
 }
 watch(() => ({ ...props.visible, ...Object.fromEntries(Object.entries(props.opacity ?? {}).map(([k, v]) => [`o_${k}`, v])),
