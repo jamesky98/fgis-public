@@ -152,11 +152,14 @@ export function buildExportRequest(rows: ExportRow[], out: NonNullable<FeatureEx
     if (g) g.push(r)
     else groups.set(k, [r])
   }
+  // 分類路徑的「›」（資料庫 api.export_features 接的）Big5 沒有，GDAL 會整個字拿掉；選 Big5 時換成「＞」（使用者 2027-01-01 決定）
+  const big5 = out.format === 'shp' && out.encoding === 'big5'
+  const typePath = (p: string | null) => (big5 && p !== null ? p.replaceAll(' › ', ' ＞ ') : p)
   const attrById = new Map(out.attrFields.map((a) => [String(a.id), a]))
   const layers = [...groups.entries()].map(([key, rs]) => {
     const used = out.attrFields.filter((a) => rs.some((r) => r.attrs && r.attrs[String(a.id)] !== undefined && r.attrs[String(a.id)] !== null))
     const base = rs.map((r) => [
-      Number(r.feature_id), r.name, r.short_name, r.name_en, r.type_code, r.type_path, r.status, r.exist_from, r.exist_to, r.town, r.village, r.role,
+      Number(r.feature_id), r.name, r.short_name, r.name_en, r.type_code, typePath(r.type_path), r.status, r.exist_from, r.exist_to, r.town, r.village, r.role,
     ] as (string | number | null)[])
     const attrVals = rs.map((r) => used.map((a) => attrValue(ATTR_TYPE[a.dataType], r.attrs?.[String(a.id)])))
     const fields = [

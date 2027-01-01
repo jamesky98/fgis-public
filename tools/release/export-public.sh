@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 產生公開用的乾淨原始碼（決策紀錄第 47 條決定一第 4、6 點；開發期程第 16 項）
 #
-# 用法（Git Bash，專案根目錄）：bash tools/release/export-public.sh <輸出目錄> [commit，預設 HEAD]
+# 用法（Git Bash，在哪個資料夾執行都可以）：bash tools/release/export-public.sh <輸出目錄> [commit，預設 HEAD]
 #   環境變數 FGIS_EXPORT_WEB=1：一併建置前端、放進 deploy/web/html（sync-public.sh 會設）。
 #   1. 用 git archive 取出指定 commit 的檔案（只有已提交的；工作目錄裡沒提交的改動不會帶出去），放到 <輸出目錄>（必須不存在或是空的）。
 #   2. 拿掉不公開的：docs/designs/（論文材料，含 NAS、網域等內部細節）、db/seed/（試作資料，圖徵 id 是這個資料庫專屬的）、
@@ -16,7 +16,9 @@ set -euo pipefail
 
 out=${1:?用法：bash tools/release/export-public.sh <輸出目錄> [commit]}
 rev=${2:-HEAD}
-root=$(git rev-parse --show-toplevel)
+# 依腳本自己的位置決定專案，不看目前所在的資料夾：從別的專案執行時，原本會匯出那個專案
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(git -C "$here" rev-parse --show-toplevel)
 
 if [ -e "$out" ] && [ -n "$(ls -A "$out" 2>/dev/null)" ]; then
   echo "輸出目錄不是空的：$out" >&2

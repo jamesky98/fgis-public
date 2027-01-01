@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 更新公開版 repo（fgis-public）：匯出＋掃描 → 換進公開版的工作資料夾 → commit。**不推送**。
 #
-# 用法（Git Bash，專案根目錄）：bash tools/release/sync-public.sh [公開版資料夾] [commit，預設 HEAD]
+# 用法（Git Bash，在哪個資料夾執行都可以）：bash tools/release/sync-public.sh [公開版資料夾] [commit，預設 HEAD]
 #   公開版資料夾預設是專案旁邊的 ../fgis-public（在專案外：不受 watcher 影響、不會像 scratchpad 被清掉）。
 #
 #   1. 公開版資料夾不存在就 clone（網址：https://github.com/<git config user.name>/fgis-public.git，不寫死帳號；
@@ -15,10 +15,11 @@
 # 主 repo 只讀不改。需要：git、gh（已登入）。
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
+# 依腳本自己的位置決定專案，不看目前所在的資料夾：從別的專案執行時，原本會匯出那個專案
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(git -C "$here" rev-parse --show-toplevel)
 pub=${1:-"$root/../fgis-public"}
 rev=${2:-HEAD}
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 login=$(git -C "$root" config user.name || true)
 url=${FGIS_PUBLIC_REPO:-"https://github.com/$login/fgis-public.git"}

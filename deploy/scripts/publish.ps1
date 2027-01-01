@@ -27,7 +27,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$repo = (git rev-parse --show-toplevel).Trim()
+# 依腳本自己的位置決定專案，不看目前所在的資料夾：從別的專案執行時，原本會打包到那個專案（踩過的坑第九節）
+$repo = git -C $PSScriptRoot rev-parse --show-toplevel
+if ($LASTEXITCODE -or -not $repo) { throw "找不到 fGIS 的 git 專案：$PSScriptRoot" }
+$repo = $repo.Trim()
 # migration 有未提交的修改就不部署：會套用已提交的舊版，而套用過的檔不能再改（踩過的坑第五節，2026-10-17 0031 就這樣被套用）
 $pendingSql = git -C $repo status --porcelain -- db/migrations
 if ($pendingSql) {

@@ -69,6 +69,17 @@ describe('資料庫的列組成輸出的圖層與欄位', () => {
     expect(b.features[0].g).toEqual({ type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] })
     expect(r.layers.every((x) => x.located)).toBe(true)
   })
+  it('分類路徑的「›」Big5 沒有：只有 Big5 的 Shapefile 換成「＞」，每一層都換；名稱裡的不動', () => {
+    const typeOf = (format: 'gpkg' | 'shp', encoding: 'utf8' | 'big5', type_path: string | null = '建物 › 建物 › 大廈') => {
+      const r = buildExportRequest([row({ type_path, name: '甲 › 乙' })], { ...out, format, encoding })
+      if ('error' in r) throw new Error(r.error)
+      return [r.layers[0].features[0].p[5], r.layers[0].features[0].p[1]]
+    }
+    expect(typeOf('shp', 'big5')).toEqual(['建物 ＞ 建物 ＞ 大廈', '甲 › 乙'])
+    expect(typeOf('shp', 'utf8')).toEqual(['建物 › 建物 › 大廈', '甲 › 乙'])
+    expect(typeOf('gpkg', 'big5')).toEqual(['建物 › 建物 › 大廈', '甲 › 乙'])
+    expect(typeOf('shp', 'big5', null)[0]).toBeNull()
+  })
   it('文字寬度（位元組；GDAL 的 character(n) 照 UTF-8 的位元組截）：中文一律算 3，選 Big5 也是；型別不合的值當成沒有值', () => {
     const nameW = (fmt: 'gpkg' | 'shp', enc: 'utf8' | 'big5') => {
       const r = buildExportRequest(rows, { ...out, format: fmt, encoding: enc, layerNames: { 'landmark_point:point': '地標', 'building:area': '建物' } })
